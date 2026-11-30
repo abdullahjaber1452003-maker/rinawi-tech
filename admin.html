@@ -84,7 +84,7 @@
           loyalty: { cashbackPercent: 3, minRedeemUsd: 10, welcomeGiftUsd: 1, referralBonusUsd: 2 },
           banner: { active: true, text: '', theme: 'blue' }
         },
-        customers: [], products: [], repairs: [], warranties: [], transactions: [], redeemRequests: [], sales: [], notifications: []
+        customers: [], products: [], repairs: [], warranties: [], transactions: [], redeemRequests: [], sales: [], notifications: [], orders: []
       }
     };
 
@@ -228,30 +228,40 @@
     let adminPollTimer = null;
     async function loadAdminState(silent = false) {
       const prevPending = (state.db.redeemRequests || []).filter(r => r.status === 'pending').map(r => r.id);
+      const prevOrderIds = new Set((state.db.orders || []).map(o => o.id));
       const data = await adminApi('/api/admin/state');
       state.db = data;
       state.unlocked = true;
-      if (silent && prevPending.length) {
-        prevPending.forEach(id => {
-          const updated = (data.redeemRequests || []).find(r => r.id === id);
-          if (updated && updated.status === 'approved') {
-            showToast(`✓ وافق ${updated.customerName} وتم خصم ${formatUSDFixed(updated.amount)}!`, 'success');
-          } else if (updated && updated.status === 'rejected') {
-            showToast(`✕ رفض ${updated.customerName} طلب خصم ${formatUSDFixed(updated.amount)}`, 'error');
+      if (silent) {
+        if (prevPending.length) {
+          prevPending.forEach(id => {
+            const updated = (data.redeemRequests || []).find(r => r.id === id);
+            if (updated && updated.status === 'approved') {
+              showToast(`✓ وافق ${updated.customerName} وتم خصم ${formatUSDFixed(updated.amount)}!`, 'success');
+            } else if (updated && updated.status === 'rejected') {
+              showToast(`✕ رفض ${updated.customerName} طلب خصم ${formatUSDFixed(updated.amount)}`, 'error');
+            }
+          });
+        }
+        const incoming = (data.orders || []).filter(o => o.status === 'new' && !prevOrderIds.has(o.id));
+        if (incoming.length > 0 && prevOrderIds.size >= 0) {
+          const ord = incoming[0];
+          showToast(`🛎️ طلب جديد من ${ord.customerName} بقيمة ${formatUSD(ord.total)}!`, 'success');
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try { new Notification('🛎️ طلب جديد — Rinawi Tech', { body: `${ord.customerName} طلب بقيمة ${formatUSD(ord.total)}` }); } catch {}
           }
-        });
+        }
       }
       render();
       scheduleAdminPoll();
     }
     function scheduleAdminPoll() {
       if (adminPollTimer) clearTimeout(adminPollTimer);
-      const hasPending = (state.db.redeemRequests || []).some(r => r.status === 'pending');
-      if (state.unlocked && hasPending) {
+      if (state.unlocked) {
         adminPollTimer = setTimeout(() => {
           if (!document.hidden) loadAdminState(true).catch(() => {});
           else scheduleAdminPoll();
-        }, 3500);
+        }, 6000);
       }
     }
 
@@ -396,6 +406,7 @@
       const db = state.db;
       const loyalty = getLoyalty();
       const activeReps = db.repairs.filter(r => !r.delivered).length;
+      const newOrdersCount = (db.orders || []).filter(o => o.status === 'new').length;
 
       const navGroups = [
         {
@@ -409,6 +420,7 @@
         {
           title: 'المتجر والعمليات',
           items: [
+            { id: 'orders', label: 'طلبات الزبائن', icon: 'bell-ring', badge: newOrdersCount, alert: newOrdersCount > 0 },
             { id: 'analytics', label: 'المبيعات والأرباح', icon: 'trending-up' },
             { id: 'products', label: 'إدارة البضاعة', icon: 'package', badge: db.products.length },
             { id: 'repairs', label: 'الصيانة والكفالات', icon: 'wrench', badge: activeReps }
@@ -444,7 +456,7 @@
                         <i data-lucide="${it.icon}" class="w-4 h-4 ${active ? 'text-blue-600' : 'text-sky-300'}"></i>
                         ${it.label}
                       </span>
-                      ${it.badge !== undefined ? `<span class="font-num text-[11px] px-2 py-0.5 rounded-full ${active ? 'bg-blue-100 text-blue-800' : 'bg-white/15 text-sky-200'}">${it.badge}</span>` : ''}
+                      ${it.badge !== undefined ? `<span class="font-num text-[11px] px-2 py-0.5 rounded-full ${it.alert ? 'bg-rose-500 text-white animate-pulse' : (active ? 'bg-blue-100 text-blue-800' : 'bg-white/15 text-sky-200')}">${it.badge}</span>` : ''}
                     </button>
                   `;
                 }).join('')}
@@ -468,6 +480,7 @@
       if (state.tab === 'overview') { pageTitle = 'لوحة الأداء'; contentHtml = renderOverview(db, loyalty); }
       else if (state.tab === 'loyalty') { pageTitle = 'برنامج الولاء والكاش باك'; contentHtml = renderLoyaltyTab(db, loyalty); }
       else if (state.tab === 'customers') { pageTitle = 'الزبائن والفواتير'; contentHtml = renderCustomersTab(db, loyalty); }
+      else if (state.tab === 'orders') { pageTitle = 'طلبات الزبائن الواردة'; contentHtml = renderOrdersTab(db); }
       else if (state.tab === 'analytics') { pageTitle = 'المبيعات والأرباح والتوقعات'; contentHtml = renderAnalyticsTab(db, loyalty); }
       else if (state.tab === 'products') { pageTitle = 'إدارة البضاعة'; contentHtml = renderProductsTab(db, loyalty); }
       else if (state.tab === 'repairs') { pageTitle = 'الصيانة والكفالات'; contentHtml = renderRepairsTab(db); }
@@ -536,6 +549,7 @@
       if (state.tab === 'overview') bindOverview();
       else if (state.tab === 'loyalty') bindLoyaltyTab();
       else if (state.tab === 'customers') bindCustomers(loyalty);
+      else if (state.tab === 'orders') bindOrders(db);
       else if (state.tab === 'analytics') bindAnalytics(db, loyalty);
       else if (state.tab === 'products') bindProducts(loyalty);
       else if (state.tab === 'repairs') bindRepairs();
@@ -1777,6 +1791,97 @@
         const el = document.getElementById('wrnSearchIn');
         if (el) { el.focus(); el.setSelectionRange(pos, pos); }
       });
+    }
+
+    /* ================= 5A. CUSTOMER ORDERS (LIVE INBOX) ================= */
+    function renderOrdersTab(db) {
+      const orders = db.orders || [];
+      const newCount = orders.filter(o => o.status === 'new').length;
+      const canBrowserNotif = 'Notification' in window && Notification.permission !== 'granted';
+
+      return `
+        <div class="space-y-5">
+          <div class="saas-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 ${newCount ? 'border-rose-300 bg-rose-50/40' : 'border-sky-200 bg-sky-50/30'}">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">🛎️ صندوق طلبات الزبائن المباشر (${newCount} طلب جديد)</h3>
+              <p class="text-xs text-slate-600">كل طلب يضغط عليه الزبون في المتجر أو السلة يصل هنا فوراً (يتحدّث تلقائياً كل 6 ثوانٍ)</p>
+            </div>
+            ${canBrowserNotif ? `<button type="button" id="enableAdminNotifBtn" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">🔔 تفعيل تنبيهات المتصفح للطلبات</button>` : ''}
+          </div>
+
+          <div class="space-y-3">
+            ${orders.length ? orders.map(o => {
+              const stMap = {
+                new: { label: '🆕 طلب جديد', cls: 'bg-rose-100 text-rose-700 border-rose-200' },
+                processing: { label: '⏳ قيد التجهيز', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+                completed: { label: '✓ مكتمل', cls: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+                cancelled: { label: '✕ ملغي', cls: 'bg-slate-200 text-slate-600 border-slate-300' }
+              };
+              const st = stMap[o.status] || stMap.new;
+              const itemsHtml = (o.items || []).map(it => `<div class="flex justify-between text-xs py-1 border-b border-slate-100 last:border-0"><span class="font-bold text-slate-800">${escapeHtml(it.name)} ×${it.qty}</span><span class="font-num font-bold text-slate-900">${formatUSD(it.price * it.qty)}</span></div>`).join('');
+              const waReply = `مرحباً ${o.customerName}، استلمنا طلبك #${o.id} في Rinawi Tech بقيمة ${formatUSD(o.total)} وجاري تجهيزه الآن!`;
+
+              return `
+                <div class="saas-card rounded-2xl p-5 space-y-3 ${o.status === 'new' ? 'border-2 border-rose-400 shadow-md' : ''}">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-num text-xs font-black px-2 py-0.5 rounded bg-slate-900 text-white">#${escapeHtml(o.id)}</span>
+                        <button type="button" data-profile="${escapeHtml(o.customerPhone)}" class="profile-btn text-sm font-extrabold text-blue-800 hover:underline">👤 ${escapeHtml(o.customerName)} (${escapeHtml(o.customerPhone)})</button>
+                        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${st.cls}">${st.label}</span>
+                      </div>
+                      <div class="text-[11px] text-slate-400 font-num mt-1">${String(o.createdAt || '').slice(0, 16).replace('T', ' ')}</div>
+                    </div>
+                    <div class="text-left">
+                      <div class="font-num text-xl font-black text-slate-900">${formatUSDFixed(o.total)}</div>
+                      ${Number(o.totalCashback) > 0 ? `<div class="text-[11px] text-emerald-700 font-bold">كاش باك: ${formatUSD(o.totalCashback)}</div>` : ''}
+                    </div>
+                  </div>
+
+                  <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">${itemsHtml}</div>
+
+                  <div class="flex flex-wrap items-center gap-2 pt-1">
+                    ${o.status !== 'completed' ? `
+                      <button type="button" data-ord-done="${o.id}" class="ord-done-btn px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">✓ تم التنفيذ + تسجيل الربح والكاش باك</button>
+                      ${o.status === 'new' ? `<button type="button" data-ord-proc="${o.id}" class="ord-proc-btn px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">⏳ قيد التجهيز</button>` : ''}
+                    ` : `<span class="text-xs font-bold text-emerald-700">✓ تم تسجيل البيعة والكاش باك في الأرباح</span>`}
+                    <a href="https://wa.me/${formatPhoneForWA(o.customerPhone)}?text=${encodeURIComponent(waReply)}" target="_blank" rel="noopener noreferrer" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold">رد واتساب</a>
+                    <button type="button" data-ord-del="${o.id}" class="ord-del-btn px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold mr-auto">حذف</button>
+                  </div>
+                </div>
+              `;
+            }).join('') : '<div class="saas-card rounded-2xl p-10 text-center text-sm text-slate-400">لا توجد طلبات واردة بعد — أي طلب يضغطه الزبون سيظهر هنا فوراً</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function bindOrders(db) {
+      document.getElementById('enableAdminNotifBtn')?.addEventListener('click', async () => {
+        try {
+          const p = await Notification.requestPermission();
+          showToast(p === 'granted' ? 'تم تفعيل تنبيهات الطلبات الجديدة!' : 'لم يتم السماح بالإشعارات', p === 'granted' ? 'success' : 'info');
+          render();
+        } catch {}
+      });
+      document.querySelectorAll('.profile-btn').forEach(b => b.addEventListener('click', () => openCustomerProfileModal(b.dataset.profile)));
+      document.querySelectorAll('.ord-proc-btn').forEach(b => b.addEventListener('click', async () => {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(b.dataset.ordProc)}`, 'PATCH', { status: 'processing' });
+        showToast('تم تحديث حالة الطلب إلى قيد التجهيز', 'success');
+        await loadAdminState();
+      }));
+      document.querySelectorAll('.ord-done-btn').forEach(b => b.addEventListener('click', async () => {
+        try {
+          const r = await adminApi(`/api/admin/orders/${encodeURIComponent(b.dataset.ordDone)}`, 'PATCH', { status: 'completed', recordSale: true, addCashback: true });
+          showToast(r.creditAdded > 0 ? `تم تنفيذ الطلب وتسجيل الربح وإضافة ${formatUSDFixed(r.creditAdded)} كاش باك!` : 'تم تنفيذ الطلب وتسجيله في الأرباح!', 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      }));
+      document.querySelectorAll('.ord-del-btn').forEach(b => b.addEventListener('click', async () => {
+        await adminApi(`/api/admin/orders/${encodeURIComponent(b.dataset.ordDel)}`, 'DELETE');
+        showToast('تم حذف الطلب', 'info');
+        await loadAdminState();
+      }));
     }
 
     /* ================= 5B. ANALYTICS, PROFIT & SMART FORECAST ================= */

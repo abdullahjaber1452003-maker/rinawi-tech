@@ -414,6 +414,27 @@
       renderApp();
     }
 
+    async function placeOrderAndOpenWhatsApp(items, customWaMsg) {
+      let orderTag = '';
+      if (state.session?.phone && state.session?.token && API_BASE) {
+        try {
+          const res = await apiFetch('/api/customer/orders', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Session-Token': state.session.token
+            },
+            body: JSON.stringify({ phone: state.session.phone, items })
+          });
+          if (res.ok && res.order?.id) {
+            orderTag = `\nرقم الطلب: #${res.order.id}`;
+            showToast(`تم إرسال الطلب #${res.order.id} لإدارة المحل!`, 'success');
+          }
+        } catch {}
+      }
+      window.open(buildWhatsAppUrl(customWaMsg + orderTag), '_blank', 'noopener,noreferrer');
+    }
+
     function openCartModal() {
       const total = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
       const totalCb = state.cart.reduce((s, i) => s + i.cashback * i.qty, 0);
@@ -450,15 +471,22 @@
               <div class="font-num text-xl font-black text-slate-900">${formatUSD(total)}</div>
             </div>
             <div class="flex gap-2">
-              <a href="${buildWhatsAppUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
-                <i data-lucide="message-circle" class="w-4 h-4"></i> إرسال الطلب عبر واتساب
-              </a>
+              <button type="button" id="submitCartOrderBtn" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
+                <i data-lucide="message-circle" class="w-4 h-4"></i> تأكيد الطلب عبر واتساب
+              </button>
               <button type="button" id="clearCartBtn" class="px-3.5 py-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">تفريغ</button>
             </div>
           ` : '<p class="text-xs text-slate-400 text-center py-8">السلة فارغة حالياً — أضف منتجات من المتجر</p>'}
         </div>
       `);
       document.getElementById('closeCartBtn')?.addEventListener('click', closeModal);
+      document.getElementById('submitCartOrderBtn')?.addEventListener('click', async () => {
+        const items = state.cart.map(i => ({ id: i.id, name: i.name, price: i.price, cashback: i.cashback, qty: i.qty }));
+        await placeOrderAndOpenWhatsApp(items, waMsg);
+        state.cart = [];
+        closeModal();
+        renderApp();
+      });
       document.getElementById('clearCartBtn')?.addEventListener('click', () => { state.cart = []; closeModal(); renderApp(); });
       document.querySelectorAll('.c-inc').forEach(b => b.addEventListener('click', () => {
         const it = state.cart.find(x => x.id === b.dataset.cartInc);
@@ -657,13 +685,16 @@
           <div class="flex gap-2">
             ${out
               ? `<span class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-400 text-sm font-bold text-center">غير متوفر حالياً</span>`
-              : `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md"><i data-lucide="message-circle" class="w-4 h-4"></i> اطلب الآن عبر واتساب</a>`
+              : `<button type="button" id="modalOrderNowBtn" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md"><i data-lucide="message-circle" class="w-4 h-4"></i> اطلب الآن عبر واتساب</button>`
             }
             <button type="button" id="shareProdBtn" class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">مشاركة</button>
           </div>
         </div>
       `);
       document.getElementById('closeProdModalBtn')?.addEventListener('click', closeModal);
+      document.getElementById('modalOrderNowBtn')?.addEventListener('click', () => {
+        placeOrderAndOpenWhatsApp([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${p.name}\n• السعر: ${formatUSD(p.price)}`);
+      });
       document.getElementById('shareProdBtn')?.addEventListener('click', () => {
         copyText(`${p.name} — السعر: ${formatUSD(p.price)} في Rinawi Tech`, 'تم نسخ تفاصيل المنتج للمشاركة');
       });
@@ -682,8 +713,56 @@
       else if (state.storeSort === 'price_desc') items.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
       else items.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
 
+      const flashDeals = allProducts.filter(p => p.status !== 'نفد' && (Number(p.oldPrice) > Number(p.price) || p.featured)).slice(0, 4);
+      const netCards = allProducts.filter(p => p.category === 'تشريجات إنترنت' && p.status !== 'نفد').slice(0, 10);
+
+      const flashHtml = (state.storeCategory === 'الكل' && !q && flashDeals.length) ? `
+        <div class="rounded-3xl p-4 sm:p-5 text-white shadow-lg" style="background: linear-gradient(135deg, #091d4a 0%, #0e3a8a 58%, #0284c7 100%);">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">⚡ عروض فلاش ومميزة</span>
+              <h3 class="text-sm sm:text-base font-black mt-1">أقوى عروض Rinawi Tech اليوم</h3>
+            </div>
+          </div>
+          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            ${flashDeals.map(fp => `
+              <button type="button" data-open-prod="${fp.id}" class="open-prod-btn shrink-0 w-56 bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-2.5 flex items-center gap-2.5 text-right transition">
+                <img src="${escapeHtml(fp.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" class="w-14 h-14 rounded-xl object-cover shrink-0 bg-white" />
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-white truncate">${escapeHtml(fp.name)}</div>
+                  <div class="flex items-baseline gap-1.5 mt-0.5">
+                    <span class="font-num text-sm font-black text-amber-300">${formatUSD(fp.price)}</span>
+                    ${Number(fp.oldPrice) > Number(fp.price) ? `<span class="font-num text-[10px] line-through text-sky-200">${formatUSD(fp.oldPrice)}</span>` : ''}
+                  </div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      const quickNetHtml = (state.storeCategory === 'الكل' && !q && netCards.length) ? `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-black text-slate-900 flex items-center gap-1.5">📡 شحن الإنترنت السريع</h3>
+            <button type="button" data-cat="تشريجات إنترنت" class="cat-btn text-xs font-bold text-blue-700 hover:underline">عرض الكل ←</button>
+          </div>
+          <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+            ${netCards.map(np => `
+              <button type="button" data-open-prod="${np.id}" class="open-prod-btn shrink-0 w-36 clean-card rounded-2xl p-3 text-right hover:border-rose-300 transition">
+                <div class="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-600 text-white w-fit mb-1.5">alfa</div>
+                <div class="text-xs font-extrabold text-slate-900 line-clamp-2 leading-snug">${escapeHtml(np.name.replace('Alfa Mobile Internet ', '').replace('Alfa ', ''))}</div>
+                <div class="font-num text-sm font-black text-blue-800 mt-1.5">${formatUSD(np.price)}</div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+
       return `
         <section class="space-y-4 fade-in">
+          ${flashHtml}
+          ${quickNetHtml}
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-lg sm:text-xl font-black text-slate-900">متجر Rinawi Tech</h2>
@@ -734,7 +813,7 @@
                       </div>
                       ${out ? `<span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-bold text-center">نفد</span>` : `<div class="flex items-center gap-1">
                         <button type="button" data-add-cart="${p.id}" class="add-cart-btn px-2 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold">+ سلة</button>
-                        <a href="${wa}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></a>
+                        <button type="button" data-quick-order="${p.id}" class="quick-order-btn px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></button>
                       </div>`}
                     </div>
                   </div>
@@ -918,6 +997,11 @@
         });
         document.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => { state.storeCategory = b.dataset.cat; renderApp(); }));
         document.getElementById('storeSortSel')?.addEventListener('change', (e) => { state.storeSort = e.target.value; renderApp(); });
+        document.querySelectorAll('.quick-order-btn').forEach(b => b.addEventListener('click', () => {
+          const p = (state.data.products || []).find(x => x.id === b.dataset.quickOrder);
+          if (!p) return;
+          placeOrderAndOpenWhatsApp([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب: ${p.name} — السعر: ${formatUSD(p.price)}`);
+        }));
         document.querySelectorAll('.add-cart-btn').forEach(b => b.addEventListener('click', () => addToCart(b.dataset.addCart)));
         document.querySelectorAll('.open-prod-btn').forEach(b => b.addEventListener('click', () => openProductModal(b.dataset.openProd)));
       } else if (state.tab === 'repairs') {
