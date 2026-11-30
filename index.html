@@ -681,7 +681,7 @@
       } else if (state.tab === 'card') {
         main.innerHTML = renderCardTab(state.data.customer);
         document.getElementById('whishTopupBtn')?.addEventListener('click', () => {
-          const whish = state.data.settings?.whishNumber || '71906604';
+          const whish = state.data.settings?.whishNumber || '76426252';
           const c = state.data.customer;
           const waMsg = `مرحباً Rinawi Tech، قمت بتحويل مبلغ عبر Whish Money لتعبئة رصيد بطاقتي:\n• الاسم: ${c.name}\n• الرقم: ${c.phone}`;
           openModal(`

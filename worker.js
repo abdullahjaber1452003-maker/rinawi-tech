@@ -47,7 +47,7 @@ function createInitialDB() {
     settings: {
       shopName: 'Rinawi Tech',
       whatsappNumber: '96171906604',
-      whishNumber: '71906604',
+      whishNumber: '76426252',
       loyalty: { ...DEFAULT_LOYALTY },
       banner: {
         active: true,
@@ -123,7 +123,7 @@ function ensureSettingsDefaults(db) {
     referralBonusUsd: Number(db.settings.loyalty.referralBonusUsd ?? DEFAULT_LOYALTY.referralBonusUsd),
   };
   if (!db.settings.banner) db.settings.banner = createInitialDB().settings.banner;
-  if (!db.settings.whishNumber) db.settings.whishNumber = '71906604';
+  if (!db.settings.whishNumber) db.settings.whishNumber = '76426252';
   if (!Array.isArray(db.customers)) db.customers = [];
   if (!Array.isArray(db.products)) db.products = [];
   if (!Array.isArray(db.repairs)) db.repairs = [];
@@ -340,7 +340,7 @@ export default {
         if (request.method === 'PUT' && path === '/api/admin/settings') {
           const body = await request.json().catch(() => ({}));
           if (body.whishNumber !== undefined) {
-            db.settings.whishNumber = normalizePhone(body.whishNumber) || '71906604';
+            db.settings.whishNumber = normalizePhone(body.whishNumber) || '76426252';
           }
           if (body.whatsappNumber !== undefined) {
             db.settings.whatsappNumber = normalizePhone(body.whatsappNumber) || '96171906604';
