@@ -110,6 +110,8 @@ function createInitialDB() {
     warranties: [],
     transactions: [],
     redeemRequests: [],
+    sales: [],
+    notifications: [],
   };
 }
 
@@ -130,6 +132,8 @@ function ensureSettingsDefaults(db) {
   if (!Array.isArray(db.warranties)) db.warranties = [];
   if (!Array.isArray(db.transactions)) db.transactions = [];
   if (!Array.isArray(db.redeemRequests)) db.redeemRequests = [];
+  if (!Array.isArray(db.sales)) db.sales = [];
+  if (!Array.isArray(db.notifications)) db.notifications = [];
   return db;
 }
 
@@ -157,6 +161,33 @@ function isAdmin(request, env) {
   return provided.length > 0 && provided === expected;
 }
 
+function sanitizeProductsForClient(products) {
+  return (products || []).map(p => ({
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    price: Number(p.price) || 0,
+    oldPrice: Number(p.oldPrice) || 0,
+    specs: p.specs || '',
+    status: p.status || 'متوفر',
+    cashback: Number(p.cashback) || 0,
+    featured: Boolean(p.featured),
+    image: p.image || 'assets/phones.jpg',
+  }));
+}
+
+function pushNotification(db, target, title, body, kind = 'info') {
+  db.notifications.unshift({
+    id: 'NTF-' + Date.now() + '-' + Math.floor(Math.random() * 999),
+    target: target || 'ALL',
+    title: String(title || '').trim(),
+    body: String(body || '').trim(),
+    kind,
+    createdAt: new Date().toISOString(),
+  });
+  db.notifications = db.notifications.slice(0, 120);
+}
+
 function sanitizeCustomerForClient(c) {
   return {
     id: c.id,
@@ -172,12 +203,13 @@ function sanitizeCustomerForClient(c) {
 function buildCustomerBundle(db, customer) {
   return {
     settings: db.settings,
-    products: db.products,
+    products: sanitizeProductsForClient(db.products),
     customer: sanitizeCustomerForClient(customer),
     repairs: db.repairs.filter(r => r.customerPhone === customer.phone),
     warranties: db.warranties.filter(w => w.customerPhone === customer.phone),
     transactions: db.transactions.filter(t => t.customerPhone === customer.phone),
     pendingRedeemRequests: db.redeemRequests.filter(r => r.customerPhone === customer.phone && r.status === 'pending'),
+    notifications: db.notifications.filter(n => n.target === 'ALL' || n.target === customer.phone).slice(0, 25),
   };
 }
 
@@ -198,7 +230,7 @@ export default {
       // 1) Public catalog & settings
       if (request.method === 'GET' && path === '/api/public') {
         const db = await loadDB(env);
-        return json({ settings: db.settings, products: db.products });
+        return json({ settings: db.settings, products: sanitizeProductsForClient(db.products) });
       }
 
       // 2) Customer login / registration
@@ -333,6 +365,8 @@ export default {
             warranties: db.warranties,
             transactions: db.transactions,
             redeemRequests: db.redeemRequests.slice(0, 30),
+            sales: db.sales,
+            notifications: db.notifications.slice(0, 40),
           });
         }
 
@@ -577,6 +611,8 @@ export default {
             name: String(body.name || '').trim(),
             category: String(body.category || 'موبايلات جديدة'),
             price: Number(body.price) || 0,
+            costPrice: Math.max(0, Number(body.costPrice) || 0),
+            stockQty: body.stockQty !== undefined && body.stockQty !== '' ? Math.max(0, Number(body.stockQty) || 0) : null,
             oldPrice: Math.max(0, Number(body.oldPrice) || 0),
             specs: String(body.specs || '').trim(),
             cashback: Math.max(0, Number(body.cashback) || 0),
@@ -600,6 +636,8 @@ export default {
             if (body.name !== undefined && String(body.name).trim()) prod.name = String(body.name).trim();
             if (body.category !== undefined) prod.category = String(body.category);
             if (body.price !== undefined && Number(body.price) > 0) prod.price = Number(body.price);
+            if (body.costPrice !== undefined) prod.costPrice = Math.max(0, Number(body.costPrice) || 0);
+            if (body.stockQty !== undefined) prod.stockQty = body.stockQty === '' || body.stockQty === null ? null : Math.max(0, Number(body.stockQty) || 0);
             if (body.oldPrice !== undefined) prod.oldPrice = Math.max(0, Number(body.oldPrice) || 0);
             if (body.specs !== undefined) prod.specs = String(body.specs).trim();
             if (body.cashback !== undefined) prod.cashback = Math.max(0, Number(body.cashback) || 0);
@@ -675,6 +713,7 @@ export default {
             balance = Number(cust.balance) || 0;
           }
 
+          pushNotification(db, rep.customerPhone, `تم تسليم جهازك: ${rep.deviceName}`, credit > 0 ? `تمت إضافة ${credit}$ كاش باك إلى بطاقتك!` : 'شكراً لتعاملك مع Rinawi Tech', 'repair');
           await saveDB(env, db);
           return json({ ok: true, repair: rep, credit, balance });
         }
@@ -697,6 +736,10 @@ export default {
             if (body.delivered !== undefined) {
               rep.delivered = Boolean(body.delivered);
               if (rep.delivered && !rep.deliveredAt) rep.deliveredAt = todayISO();
+            }
+            if (body.stageIndex !== undefined) {
+              const stageNames = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
+              pushNotification(db, rep.customerPhone, `تحديث صيانة: ${rep.deviceName}`, `أصبحت حالة جهازك الآن: ${stageNames[rep.stageIndex] || 'قيد العمل'}`, 'repair');
             }
             await saveDB(env, db);
             return json({ ok: true, repair: rep });
@@ -728,6 +771,95 @@ export default {
         if (request.method === 'DELETE' && path.startsWith('/api/admin/warranties/')) {
           const id = decodeURIComponent(path.replace('/api/admin/warranties/', ''));
           db.warranties = db.warranties.filter(w => w.id !== id);
+          await saveDB(env, db);
+          return json({ ok: true });
+        }
+        // Sales & Profit Ledger
+        if (request.method === 'POST' && path === '/api/admin/sales') {
+          const body = await request.json().catch(() => ({}));
+          const qty = Math.max(1, Number(body.qty) || 1);
+          const salePrice = Math.max(0, Number(body.salePrice) || 0);
+          const costPrice = Math.max(0, Number(body.costPrice) || 0);
+          const name = String(body.name || '').trim();
+          const category = String(body.category || 'إكسسوارات').trim();
+          const date = String(body.date || todayISO()).slice(0, 10);
+          const productId = body.productId ? String(body.productId) : '';
+          const customerPhone = normalizePhone(body.customerPhone);
+
+          if (!name || salePrice <= 0) return json({ error: 'يرجى إدخال اسم المنتج وسعر المبيع' }, 400);
+
+          const totalSale = Number((salePrice * qty).toFixed(2));
+          const totalCost = Number((costPrice * qty).toFixed(2));
+          const profit = Number((totalSale - totalCost).toFixed(2));
+
+          const sale = {
+            id: 'SAL-' + Date.now(),
+            productId,
+            name,
+            category,
+            qty,
+            unitPrice: salePrice,
+            unitCost: costPrice,
+            totalSale,
+            totalCost,
+            profit,
+            customerPhone,
+            date,
+          };
+          db.sales.unshift(sale);
+
+          // Decrement stock if linked to a product with tracked stockQty
+          if (productId) {
+            const prod = db.products.find(p => p.id === productId);
+            if (prod && prod.stockQty !== null && prod.stockQty !== undefined) {
+              prod.stockQty = Math.max(0, Number(prod.stockQty) - qty);
+              if (prod.stockQty === 0) prod.status = 'نفد';
+              else if (prod.stockQty === 1) prod.status = 'آخر قطعة';
+            }
+          }
+
+          // Optional cashback for linked customer
+          let credit = 0;
+          if (customerPhone && body.addCashback) {
+            const cust = db.customers.find(c => c.phone === customerPhone);
+            if (cust) {
+              const pct = Number(db.settings.loyalty.cashbackPercent) || 0;
+              credit = Number((totalSale * (pct / 100)).toFixed(2));
+              if (credit > 0) {
+                cust.balance = Number(((Number(cust.balance) || 0) + credit).toFixed(2));
+                db.transactions.unshift({
+                  id: 'TX-' + Date.now(),
+                  customerPhone,
+                  type: 'earn',
+                  title: `شراء: ${name} (×${qty})`,
+                  invoiceAmount: totalSale,
+                  creditDelta: credit,
+                  date,
+                });
+                pushNotification(db, customerPhone, 'رصيد كاش باك جديد!', `تمت إضافة $${credit.toFixed(2)} إلى بطاقتك بعد شراء ${name}`, 'cashback');
+              }
+            }
+          }
+
+          await saveDB(env, db);
+          return json({ ok: true, sale, credit });
+        }
+
+        if (request.method === 'DELETE' && path.startsWith('/api/admin/sales/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/sales/', ''));
+          db.sales = db.sales.filter(s => s.id !== id);
+          await saveDB(env, db);
+          return json({ ok: true });
+        }
+
+        // Broadcast or Targeted Notification
+        if (request.method === 'POST' && path === '/api/admin/notifications') {
+          const body = await request.json().catch(() => ({}));
+          const title = String(body.title || '').trim();
+          const msg = String(body.body || '').trim();
+          const target = body.target && body.target !== 'ALL' ? normalizePhone(body.target) : 'ALL';
+          if (!title || !msg) return json({ error: 'يرجى إدخال عنوان ونص الإشعار' }, 400);
+          pushNotification(db, target, title, msg, 'promo');
           await saveDB(env, db);
           return json({ ok: true });
         }

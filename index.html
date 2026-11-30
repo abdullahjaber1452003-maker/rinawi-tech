@@ -50,7 +50,15 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="cartHeaderBtn" type="button" title="السلة" class="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 transition hidden">
+          <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+          <span id="cartCountBadge" class="hidden absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-num font-bold flex items-center justify-center">0</span>
+        </button>
+        <button id="notifBellBtn" type="button" title="الإشعارات" class="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 transition hidden">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span id="notifCountBadge" class="hidden absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-num font-bold flex items-center justify-center">0</span>
+        </button>
         <button id="refreshBtn" type="button" title="تحديث البيانات" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 transition hidden">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>
@@ -101,7 +109,7 @@
     const CACHE_KEY = 'rinawi_customer_cache_v1';
 
     const REPAIR_STAGES = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
-    const PRODUCT_CATEGORIES = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'صيانة وشاشات'];
+    const PRODUCT_CATEGORIES = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'تشريجات إنترنت', 'صيانة وشاشات'];
     const BANNER_THEMES = {
       blue: 'from-sky-600 via-blue-600 to-blue-800 text-white',
       violet: 'from-indigo-700 via-blue-700 to-sky-600 text-white',
@@ -116,6 +124,8 @@
       storeCategory: 'الكل',
       storeSearch: '',
       storeSort: 'featured',
+      cart: [],
+      seenNotifIds: loadJSON('rinawi_seen_notifs_v1', []),
       needName: false,
       session: loadJSON(SESSION_KEY, null),
       data: loadJSON(CACHE_KEY, {
@@ -129,7 +139,8 @@
         repairs: [],
         warranties: [],
         transactions: [],
-        pendingRedeemRequests: []
+        pendingRedeemRequests: [],
+        notifications: []
       })
     };
 
@@ -228,9 +239,11 @@
             repairs: res.repairs || [],
             warranties: res.warranties || [],
             transactions: res.transactions || [],
-            pendingRedeemRequests: res.pendingRedeemRequests || []
+            pendingRedeemRequests: res.pendingRedeemRequests || [],
+            notifications: res.notifications || []
           };
           saveJSON(CACHE_KEY, state.data);
+          checkAndTriggerBrowserAlerts(res.notifications || []);
           renderApp();
           if (!silent) showToast('تم تحديث بياناتك', 'success');
         }
@@ -263,7 +276,8 @@
             repairs: res.repairs || [],
             warranties: res.warranties || [],
             transactions: res.transactions || [],
-            pendingRedeemRequests: res.pendingRedeemRequests || []
+            pendingRedeemRequests: res.pendingRedeemRequests || [],
+            notifications: res.notifications || []
           };
           state.needName = false;
           saveJSON(SESSION_KEY, state.session);
@@ -304,7 +318,8 @@
             repairs: res.repairs || [],
             warranties: res.warranties || [],
             transactions: res.transactions || [],
-            pendingRedeemRequests: res.pendingRedeemRequests || []
+            pendingRedeemRequests: res.pendingRedeemRequests || [],
+            notifications: res.notifications || []
           };
           saveJSON(CACHE_KEY, state.data);
           showToast(action === 'approve' ? '✓ تمت الموافقة وخصم الرصيد بنجاح' : 'تم رفض طلب الخصم', action === 'approve' ? 'success' : 'info');
@@ -335,6 +350,123 @@
           </div>
         </div>
       `).join('');
+    }
+
+    function checkAndTriggerBrowserAlerts(notifs) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const unseen = (notifs || []).filter(n => !state.seenNotifIds.includes(n.id));
+      if (unseen.length > 0 && state.seenNotifIds.length > 0) {
+        const latest = unseen[0];
+        try { new Notification(latest.title || 'Rinawi Tech', { body: latest.body || '' }); } catch {}
+      }
+    }
+
+    function openNotificationsModal() {
+      const notifs = state.data.notifications || [];
+      state.seenNotifIds = [...new Set([...state.seenNotifIds, ...notifs.map(n => n.id)])].slice(-120);
+      saveJSON('rinawi_seen_notifs_v1', state.seenNotifIds);
+      const canBrowserNotif = 'Notification' in window && Notification.permission !== 'granted';
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-black text-slate-900 flex items-center gap-2">🔔 الإشعارات والتنبيهات</h3>
+            <button type="button" id="closeNtfBtn" class="text-slate-400 hover:text-slate-700">✕</button>
+          </div>
+          ${canBrowserNotif ? `
+            <button type="button" id="enableBrowserNotifBtn" class="w-full py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-blue-800 text-xs font-bold flex items-center justify-center gap-2">
+              <i data-lucide="bell-ring" class="w-4 h-4"></i> تفعيل إشعارات الهاتف/المتصفح الفورية
+            </button>
+          ` : ''}
+          <div class="space-y-2 max-h-80 overflow-y-auto">
+            ${notifs.length ? notifs.map(n => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-xs font-extrabold text-slate-900">${escapeHtml(n.title)}</div>
+                <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(n.body)}</div>
+                <div class="text-[10px] text-slate-400 font-num mt-1">${String(n.createdAt || '').slice(0, 16).replace('T', ' ')}</div>
+              </div>
+            `).join('') : '<p class="text-xs text-slate-400 text-center py-8">لا توجد إشعارات جديدة حالياً</p>'}
+          </div>
+        </div>
+      `);
+      document.getElementById('closeNtfBtn')?.addEventListener('click', () => { closeModal(); renderApp(); });
+      document.getElementById('enableBrowserNotifBtn')?.addEventListener('click', async () => {
+        try {
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') showToast('تم تفعيل الإشعارات بنجاح!', 'success');
+          else showToast('لم يتم السماح بالإشعارات في المتصفح', 'info');
+          openNotificationsModal();
+        } catch {}
+      });
+      renderApp();
+    }
+
+    function addToCart(prodId) {
+      const p = (state.data.products || []).find(x => x.id === prodId);
+      if (!p || p.status === 'نفد') return;
+      const existing = state.cart.find(x => x.id === prodId);
+      if (existing) existing.qty += 1;
+      else state.cart.push({ id: p.id, name: p.name, price: Number(p.price) || 0, cashback: Number(p.cashback) || 0, qty: 1 });
+      showToast(`تمت إضافة "${p.name}" إلى السلة`, 'success');
+      renderApp();
+    }
+
+    function openCartModal() {
+      const total = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const totalCb = state.cart.reduce((s, i) => s + i.cashback * i.qty, 0);
+      const c = state.data.customer;
+      const lines = state.cart.map(i => `• ${i.name} (×${i.qty}) — ${formatUSD(i.price * i.qty)}`).join('\n');
+      const waMsg = `مرحباً Rinawi Tech، أرغب بطلب السلة التالية:\n${lines}\nالمجموع: ${formatUSD(total)}${c ? '\nالزبون: ' + c.name + ' (' + c.phone + ')' : ''}`;
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-black text-slate-900">🛒 سلة المشتريات</h3>
+            <button type="button" id="closeCartBtn" class="text-slate-400 hover:text-slate-700">✕</button>
+          </div>
+          ${state.cart.length ? `
+            <div class="space-y-2 max-h-64 overflow-y-auto">
+              ${state.cart.map(i => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(i.name)}</div>
+                    <div class="text-[11px] text-slate-500 font-num">${formatUSD(i.price)} × ${i.qty} = <strong class="text-slate-900">${formatUSD(i.price * i.qty)}</strong></div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-cart-dec="${i.id}" class="c-dec w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">-</button>
+                    <button type="button" data-cart-inc="${i.id}" class="c-inc w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">+</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between text-xs">
+              <div>
+                <div class="text-slate-600 font-bold">المجموع الكلي:</div>
+                ${totalCb > 0 ? `<div class="text-blue-700 font-bold">تكسب ${formatUSD(totalCb)} كاش باك</div>` : ''}
+              </div>
+              <div class="font-num text-xl font-black text-slate-900">${formatUSD(total)}</div>
+            </div>
+            <div class="flex gap-2">
+              <a href="${buildWhatsAppUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
+                <i data-lucide="message-circle" class="w-4 h-4"></i> إرسال الطلب عبر واتساب
+              </a>
+              <button type="button" id="clearCartBtn" class="px-3.5 py-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">تفريغ</button>
+            </div>
+          ` : '<p class="text-xs text-slate-400 text-center py-8">السلة فارغة حالياً — أضف منتجات من المتجر</p>'}
+        </div>
+      `);
+      document.getElementById('closeCartBtn')?.addEventListener('click', closeModal);
+      document.getElementById('clearCartBtn')?.addEventListener('click', () => { state.cart = []; closeModal(); renderApp(); });
+      document.querySelectorAll('.c-inc').forEach(b => b.addEventListener('click', () => {
+        const it = state.cart.find(x => x.id === b.dataset.cartInc);
+        if (it) it.qty += 1;
+        openCartModal(); renderApp();
+      }));
+      document.querySelectorAll('.c-dec').forEach(b => b.addEventListener('click', () => {
+        const it = state.cart.find(x => x.id === b.dataset.cartDec);
+        if (it) { it.qty -= 1; if (it.qty <= 0) state.cart = state.cart.filter(x => x.id !== it.id); }
+        openCartModal(); renderApp();
+      }));
     }
 
     function renderBanner() {
@@ -597,7 +729,10 @@
                         <span class="font-num text-base sm:text-lg font-black text-slate-900">${formatUSD(p.price)}</span>
                         ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-[11px] line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
                       </div>
-                      ${out ? `<span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-bold text-center">نفد</span>` : `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 shadow-sm"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> اطلب</a>`}
+                      ${out ? `<span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-bold text-center">نفد</span>` : `<div class="flex items-center gap-1">
+                        <button type="button" data-add-cart="${p.id}" class="add-cart-btn px-2 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold">+ سلة</button>
+                        <a href="${wa}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></a>
+                      </div>`}
                     </div>
                   </div>
                 </article>
@@ -711,6 +846,16 @@
       document.getElementById('bottomNav').classList.toggle('hidden', !loggedIn);
       document.getElementById('accountBtn').classList.toggle('hidden', !loggedIn);
       document.getElementById('refreshBtn').classList.toggle('hidden', !loggedIn);
+      document.getElementById('notifBellBtn').classList.toggle('hidden', !loggedIn);
+      document.getElementById('cartHeaderBtn').classList.toggle('hidden', !loggedIn);
+      if (loggedIn) {
+        const unread = (state.data.notifications || []).filter(n => !state.seenNotifIds.includes(n.id)).length;
+        const nb = document.getElementById('notifCountBadge');
+        if (nb) { nb.textContent = unread; nb.classList.toggle('hidden', unread === 0); }
+        const cartQty = state.cart.reduce((s, i) => s + i.qty, 0);
+        const cb = document.getElementById('cartCountBadge');
+        if (cb) { cb.textContent = cartQty; cb.classList.toggle('hidden', cartQty === 0); }
+      }
       if (loggedIn) document.getElementById('headerCustomerName').textContent = state.data.customer.name;
 
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
@@ -770,6 +915,7 @@
         });
         document.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => { state.storeCategory = b.dataset.cat; renderApp(); }));
         document.getElementById('storeSortSel')?.addEventListener('change', (e) => { state.storeSort = e.target.value; renderApp(); });
+        document.querySelectorAll('.add-cart-btn').forEach(b => b.addEventListener('click', () => addToCart(b.dataset.addCart)));
         document.querySelectorAll('.open-prod-btn').forEach(b => b.addEventListener('click', () => openProductModal(b.dataset.openProd)));
       } else if (state.tab === 'repairs') {
         main.innerHTML = renderRepairsTab();
@@ -782,6 +928,8 @@
 
     document.querySelectorAll('.nav-tab-btn').forEach(btn => btn.addEventListener('click', () => { state.tab = btn.dataset.tab; renderApp(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
     document.getElementById('refreshBtn').addEventListener('click', () => syncSessionFromCloud(false));
+    document.getElementById('notifBellBtn').addEventListener('click', openNotificationsModal);
+    document.getElementById('cartHeaderBtn').addEventListener('click', openCartModal);
     document.getElementById('accountBtn').addEventListener('click', () => {
       const c = state.data.customer;
       if (!c) return;

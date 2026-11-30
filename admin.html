@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="config.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -55,7 +56,7 @@
     const PIN_STORAGE_KEY = 'rinawi_admin_pin_v1';
     const REPAIR_STAGES = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
     const REPAIR_CATEGORIES = ['شاشات', 'بطاريات', 'شحن ومداخل', 'سوفتوير', 'لابتوب', 'أخرى'];
-    const PRODUCT_CATEGORIES = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'صيانة وشاشات'];
+    const PRODUCT_CATEGORIES = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'تشريجات إنترنت', 'صيانة وشاشات'];
     const BANNER_THEMES = {
       blue:   { label: 'أزرق ريناوي', classes: 'from-sky-600 via-blue-600 to-blue-800 text-white' },
       violet: { label: 'نيلي تقني', classes: 'from-indigo-700 via-blue-700 to-sky-600 text-white' },
@@ -76,13 +77,14 @@
       repCatFilter: 'الكل',
       repStatusFilter: 'active',
       repSearch: '',
+      analyticsYear: new Date().getFullYear(),
       db: {
         settings: {
           whatsappNumber: '96171906604',
           loyalty: { cashbackPercent: 3, minRedeemUsd: 10, welcomeGiftUsd: 1, referralBonusUsd: 2 },
           banner: { active: true, text: '', theme: 'blue' }
         },
-        customers: [], products: [], repairs: [], warranties: [], transactions: [], redeemRequests: []
+        customers: [], products: [], repairs: [], warranties: [], transactions: [], redeemRequests: [], sales: [], notifications: []
       }
     };
 
@@ -375,6 +377,7 @@
         {
           title: 'المتجر والعمليات',
           items: [
+            { id: 'analytics', label: 'المبيعات والأرباح', icon: 'trending-up' },
             { id: 'products', label: 'إدارة البضاعة', icon: 'package', badge: db.products.length },
             { id: 'repairs', label: 'الصيانة والكفالات', icon: 'wrench', badge: activeReps }
           ]
@@ -433,6 +436,7 @@
       if (state.tab === 'overview') { pageTitle = 'لوحة الأداء'; contentHtml = renderOverview(db, loyalty); }
       else if (state.tab === 'loyalty') { pageTitle = 'برنامج الولاء والكاش باك'; contentHtml = renderLoyaltyTab(db, loyalty); }
       else if (state.tab === 'customers') { pageTitle = 'الزبائن والفواتير'; contentHtml = renderCustomersTab(db, loyalty); }
+      else if (state.tab === 'analytics') { pageTitle = 'المبيعات والأرباح والتوقعات'; contentHtml = renderAnalyticsTab(db, loyalty); }
       else if (state.tab === 'products') { pageTitle = 'إدارة البضاعة'; contentHtml = renderProductsTab(db, loyalty); }
       else if (state.tab === 'repairs') { pageTitle = 'الصيانة والكفالات'; contentHtml = renderRepairsTab(db); }
       else { pageTitle = 'الإعلان والواتساب'; contentHtml = renderBannerTab(db); }
@@ -500,6 +504,7 @@
       if (state.tab === 'overview') bindOverview();
       else if (state.tab === 'loyalty') bindLoyaltyTab();
       else if (state.tab === 'customers') bindCustomers(loyalty);
+      else if (state.tab === 'analytics') bindAnalytics(db, loyalty);
       else if (state.tab === 'products') bindProducts(loyalty);
       else if (state.tab === 'repairs') bindRepairs();
       else bindBannerTab();
@@ -1164,6 +1169,10 @@
                   <input id="pPrice" type="number" step="0.5" min="1" required placeholder="السعر ($)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
                   <input id="pOldPrice" type="number" step="0.5" min="0" placeholder="قبل الخصم (اختياري)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
                 </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="pCost" type="number" step="0.5" min="0" placeholder="رأس المال $ (مخفي عن الزبون)" class="px-3 py-2.5 rounded-xl bg-amber-50/70 border border-amber-300 text-xs font-num font-bold text-amber-950" />
+                  <input id="pStock" type="number" step="1" min="0" placeholder="الكمية بالمخزون (اختياري)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
+                </div>
                 <div class="flex gap-2">
                   <input id="pCash" type="number" step="0.5" min="0" required placeholder="الكاش باك ($)" class="flex-1 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
                   <button type="button" id="autoCalcCashBtn" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-bold whitespace-nowrap">احسب ${loyalty.cashbackPercent}%</button>
@@ -1207,10 +1216,15 @@
                             ${p.oldPrice > p.price ? `<span class="font-num line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
                             <span>•</span>
                             <span class="font-num text-emerald-700 font-bold">كاش باك ${formatUSD(p.cashback)}</span>
+                            ${Number(p.costPrice) > 0 ? `<span>•</span><span class="font-num text-amber-700 font-bold">رأس مال ${formatUSD(p.costPrice)} (ربح ${formatUSD(Number(p.price) - Number(p.costPrice))})</span>` : ''}
+                            ${p.stockQty !== null && p.stockQty !== undefined ? `<span>•</span><span class="font-num px-1.5 py-0.5 rounded ${Number(p.stockQty) <= 2 ? 'bg-rose-100 text-rose-700 font-bold' : 'bg-slate-200 text-slate-700'}">مخزون: ${p.stockQty}</span>` : ''}
                           </div>
                         </div>
                       </div>
-                      <button type="button" data-edit-full="${p.id}" class="edit-full-btn px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold shrink-0">تعديل ✎</button>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-quick-sell="${p.id}" class="quick-sell-btn px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">💵 بيع</button>
+                        <button type="button" data-edit-full="${p.id}" class="edit-full-btn px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold">✎</button>
+                      </div>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
                       <div class="flex items-center gap-1">
@@ -1256,6 +1270,8 @@
             status: document.getElementById('pStatus').value,
             price: Number(document.getElementById('pPrice').value),
             oldPrice: Number(document.getElementById('pOldPrice').value) || 0,
+            costPrice: Number(document.getElementById('pCost').value) || 0,
+            stockQty: document.getElementById('pStock').value !== '' ? Number(document.getElementById('pStock').value) : null,
             cashback: Number(document.getElementById('pCash').value) || 0,
             featured: document.getElementById('pFeatured').checked,
             image: image || 'assets/phones.jpg'
@@ -1272,6 +1288,49 @@
         const el = document.getElementById('prodSearchIn');
         if (el) { el.focus(); el.setSelectionRange(pos, pos); }
       });
+      document.querySelectorAll('.quick-sell-btn').forEach(b => b.addEventListener('click', () => {
+        const p = state.db.products.find(x => x.id === b.dataset.quickSell);
+        if (!p) return;
+        const custOpts = '<option value="">زبون عابر (بدون كاش باك)</option>' + state.db.customers.map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('');
+        openModal(`
+          <h3 class="text-base font-extrabold text-slate-900 mb-1">تسجيل بيعة: ${escapeHtml(p.name)}</h3>
+          <p class="text-xs text-slate-500 mb-4">سيُحسب صافي الربح تلقائياً ويُخصم من المخزون (إن وُجد)</p>
+          <form id="qSellForm" class="space-y-3">
+            <div class="grid grid-cols-3 gap-2">
+              <div><label class="text-[11px] text-slate-500">الكمية</label><input id="qsQty" type="number" min="1" value="1" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" /></div>
+              <div><label class="text-[11px] text-slate-500">سعر المبيع $</label><input id="qsSale" type="number" step="0.5" min="0.5" value="${p.price}" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" /></div>
+              <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $</label><input id="qsCost" type="number" step="0.5" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-sm font-bold" /></div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">ربط بزبون لإضافة كاش باك (اختياري)</label>
+              <select id="qsCust" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${custOpts}</select>
+            </div>
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">✓ تسجيل البيعة</button>
+              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">إلغاء</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('qSellForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const cPhone = document.getElementById('qsCust').value;
+            const r = await adminApi('/api/admin/sales', 'POST', {
+              productId: p.id,
+              name: p.name,
+              category: p.category,
+              qty: Number(document.getElementById('qsQty').value) || 1,
+              salePrice: Number(document.getElementById('qsSale').value) || 0,
+              costPrice: Number(document.getElementById('qsCost').value) || 0,
+              customerPhone: cPhone,
+              addCashback: Boolean(cPhone)
+            });
+            closeModal();
+            showToast(`تم تسجيل البيعة! صافي الربح: ${formatUSDFixed(r.sale.profit)}`, 'success');
+            await loadAdminState();
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      }));
       document.querySelectorAll('.edit-full-btn').forEach(b => b.addEventListener('click', () => {
         const p = state.db.products.find(x => x.id === b.dataset.editFull);
         if (!p) return;
@@ -1292,6 +1351,10 @@
               <div><label class="text-[11px] text-slate-500">قبل الخصم $</label><input id="epOld" type="number" step="0.5" min="0" value="${p.oldPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
               <div><label class="text-[11px] text-slate-500">الكاش باك $</label><input id="epCash" type="number" step="0.5" min="0" value="${p.cashback || 0}" class="w-full px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold" /></div>
             </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $ (مخفي)</label><input id="epCost" type="number" step="0.5" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-sm font-num font-bold" /></div>
+              <div><label class="text-[11px] text-slate-500">الكمية بالمخزون</label><input id="epStock" type="number" step="1" min="0" value="${p.stockQty ?? ''}" placeholder="غير محدد" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
+            </div>
             <label class="flex items-center gap-2 text-xs text-amber-700 font-bold cursor-pointer">
               <input id="epFeat" type="checkbox" ${p.featured ? 'checked' : ''} class="rounded" /> منتج مميز (⭐)
             </label>
@@ -1309,6 +1372,8 @@
               status: document.getElementById('epStatus').value,
               price: Number(document.getElementById('epPrice').value),
               oldPrice: Number(document.getElementById('epOld').value) || 0,
+              costPrice: Number(document.getElementById('epCost').value) || 0,
+              stockQty: document.getElementById('epStock').value !== '' ? Number(document.getElementById('epStock').value) : null,
               cashback: Number(document.getElementById('epCash').value) || 0,
               featured: document.getElementById('epFeat').checked
             };
@@ -1625,6 +1690,299 @@
       });
     }
 
+    /* ================= 5B. ANALYTICS, PROFIT & SMART FORECAST ================= */
+    let monthlyChartInstance = null;
+
+    function renderAnalyticsTab(db, loyalty) {
+      const sales = db.sales || [];
+      const now = new Date();
+      const curYear = now.getFullYear();
+      const curMonth = now.getMonth(); // 0-11
+      const dayOfMonth = Math.max(1, now.getDate());
+      const daysInCurMonth = new Date(curYear, curMonth + 1, 0).getDate();
+
+      const selYear = Number(state.analyticsYear) || curYear;
+      const yearsSet = new Set([curYear, curYear - 1]);
+      sales.forEach(s => { const y = Number(String(s.date || '').slice(0, 4)); if (y >= 2020) yearsSet.add(y); });
+      const years = [...yearsSet].sort((a, b) => b - a);
+
+      // Current month vs previous month stats
+      const ymCur = `${curYear}-${String(curMonth + 1).padStart(2, '0')}`;
+      const prevD = new Date(curYear, curMonth - 1, 1);
+      const ymPrev = `${prevD.getFullYear()}-${String(prevD.getMonth() + 1).padStart(2, '0')}`;
+
+      const curMonthSales = sales.filter(s => String(s.date || '').startsWith(ymCur));
+      const prevMonthSales = sales.filter(s => String(s.date || '').startsWith(ymPrev));
+
+      const curRev = curMonthSales.reduce((acc, s) => acc + (Number(s.totalSale) || 0), 0);
+      const curProfit = curMonthSales.reduce((acc, s) => acc + (Number(s.profit) || 0), 0);
+      const prevProfit = prevMonthSales.reduce((acc, s) => acc + (Number(s.profit) || 0), 0);
+      const marginPct = curRev > 0 ? Math.round((curProfit / curRev) * 100) : 0;
+      const forecastRev = curRev > 0 ? (curRev / dayOfMonth) * daysInCurMonth : 0;
+      const forecastProfit = curProfit > 0 ? (curProfit / dayOfMonth) * daysInCurMonth : 0;
+      const momGrowth = prevProfit > 0 ? Math.round(((curProfit - prevProfit) / prevProfit) * 100) : (curProfit > 0 ? 100 : 0);
+
+      // Smart Insights: Top sellers this month, top profit category, low stock alerts
+      const itemMap = {};
+      const catProfitMap = {};
+      const sourceForInsights = curMonthSales.length ? curMonthSales : sales;
+      sourceForInsights.forEach(s => {
+        const k = s.name || 'غير محدد';
+        if (!itemMap[k]) itemMap[k] = { name: k, qty: 0, profit: 0, rev: 0 };
+        itemMap[k].qty += Number(s.qty) || 1;
+        itemMap[k].profit += Number(s.profit) || 0;
+        itemMap[k].rev += Number(s.totalSale) || 0;
+        const c = s.category || 'أخرى';
+        catProfitMap[c] = (catProfitMap[c] || 0) + (Number(s.profit) || 0);
+      });
+      const topItems = Object.values(itemMap).sort((a, b) => b.qty - a.qty).slice(0, 3);
+      const topCat = Object.entries(catProfitMap).sort((a, b) => b[1] - a[1])[0];
+      const lowStock = (db.products || []).filter(p => p.stockQty !== null && p.stockQty !== undefined && Number(p.stockQty) <= 2);
+
+      // Year-over-year summary table
+      const yoyRows = years.map((yr, idx) => {
+        const ySales = sales.filter(s => String(s.date || '').startsWith(String(yr)));
+        const rev = ySales.reduce((a, s) => a + (Number(s.totalSale) || 0), 0);
+        const cost = ySales.reduce((a, s) => a + (Number(s.totalCost) || 0), 0);
+        const prof = ySales.reduce((a, s) => a + (Number(s.profit) || 0), 0);
+        const prevYrSales = sales.filter(s => String(s.date || '').startsWith(String(yr - 1)));
+        const prevYrProf = prevYrSales.reduce((a, s) => a + (Number(s.profit) || 0), 0);
+        const growth = prevYrProf > 0 ? Math.round(((prof - prevYrProf) / prevYrProf) * 100) : null;
+        return { yr, count: ySales.length, rev, cost, prof, growth };
+      });
+
+      const prodOptions = '<option value="">— منتج مخصص / تشريج إنترنت —</option>' + (db.products || []).map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${formatUSD(p.price)})</option>`).join('');
+      const custOptions = '<option value="">زبون عابر (بدون كاش باك)</option>' + (db.customers || []).map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('');
+
+      return `
+        <div class="space-y-5">
+          <!-- KPI Row -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="saas-card rounded-2xl p-4">
+              <div class="text-xs font-bold text-slate-500">مبيعات هذا الشهر</div>
+              <div class="font-num text-2xl font-black text-slate-900 mt-1">${formatUSDFixed(curRev)}</div>
+              <div class="text-[11px] text-slate-500 mt-1 font-num">${curMonthSales.length} عملية بيع</div>
+            </div>
+            <div class="saas-card rounded-2xl p-4">
+              <div class="text-xs font-bold text-slate-500">صافي الربح هذا الشهر</div>
+              <div class="font-num text-2xl font-black text-emerald-600 mt-1">${formatUSDFixed(curProfit)}</div>
+              <div class="text-[11px] font-bold mt-1 ${momGrowth >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${momGrowth >= 0 ? '↑ +' : '↓ '}${momGrowth}% مقارنة بالشهر الماضي</div>
+            </div>
+            <div class="saas-card rounded-2xl p-4 border-sky-200 bg-sky-50/40">
+              <div class="text-xs font-bold text-blue-800">توقّع مبيعات نهاية الشهر</div>
+              <div class="font-num text-2xl font-black text-blue-700 mt-1">${formatUSDFixed(forecastRev)}</div>
+              <div class="text-[11px] text-blue-700 font-semibold mt-1">ربح متوقّع: <strong class="font-num">${formatUSDFixed(forecastProfit)}</strong></div>
+            </div>
+            <div class="saas-card rounded-2xl p-4">
+              <div class="text-xs font-bold text-slate-500">هامش الربح</div>
+              <div class="font-num text-2xl font-black text-slate-900 mt-1">${marginPct}%</div>
+              <button type="button" id="exportSalesCsvBtn" class="mt-1 text-[11px] font-bold text-blue-700 hover:underline">📥 تصدير Excel (CSV)</button>
+            </div>
+          </div>
+
+          <!-- Smart Recommendations & Alerts -->
+          <div class="saas-card rounded-2xl p-5 border-blue-200 bg-gradient-to-l from-sky-50/70 to-white space-y-3">
+            <h3 class="text-sm font-extrabold text-blue-950 flex items-center gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-blue-600"></i> التوصيات الذكية وتنبيهات المخزون</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-white border border-slate-200">
+                <div class="font-extrabold text-slate-900 mb-1">🔥 الأكثر مبيعاً (كثّر الكمية)</div>
+                ${topItems.length ? topItems.map((it, i) => `<div class="flex justify-between py-0.5"><span class="truncate">${i + 1}. ${escapeHtml(it.name)}</span><strong class="font-num text-blue-700 shrink-0">${it.qty} قطعة</strong></div>`).join('') : '<p class="text-slate-400">سجّل مبيعاتك ليقترح عليك النظام الأصناف الأكثر طلباً</p>'}
+              </div>
+              <div class="p-3.5 rounded-xl bg-white border border-slate-200">
+                <div class="font-extrabold text-slate-900 mb-1">📈 القسم الأعلى ربحاً</div>
+                ${topCat ? `<div class="text-sm font-black text-emerald-700">${escapeHtml(topCat[0])}</div><p class="text-slate-500 mt-0.5">حقّق صافي ربح <strong class="font-num text-slate-800">${formatUSDFixed(topCat[1])}</strong> — ركّز عليه في العروض!</p>` : '<p class="text-slate-400">سيظهر تلقائياً بعد تسجيل المبيعات</p>'}
+              </div>
+              <div class="p-3.5 rounded-xl bg-white border border-slate-200">
+                <div class="font-extrabold text-slate-900 mb-1">⚠️ تنبيهات المخزون المنخفض</div>
+                ${lowStock.length ? lowStock.slice(0, 3).map(p => `<div class="text-rose-700 font-bold py-0.5">• ${escapeHtml(p.name)} (متبقي ${p.stockQty})</div>`).join('') : '<p class="text-emerald-700 font-semibold">المخزون بحالة ممتازة حالياً ✓</p>'}
+              </div>
+            </div>
+          </div>
+
+          <!-- Chart + Quick Sale Form -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 saas-card rounded-2xl p-5">
+              <h3 class="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2"><i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i> تسجيل بيعة جديدة (مبيعات / تشريج)</h3>
+              <form id="recordSaleForm" class="space-y-3">
+                <select id="salProdSel" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs">${prodOptions}</select>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="salName" type="text" required placeholder="اسم الغرض / التشريج" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+                  <select id="salCat" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${PRODUCT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div><label class="text-[10px] text-slate-500">الكمية</label><input id="salQty" type="number" min="1" value="1" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-xs font-bold" /></div>
+                  <div><label class="text-[10px] text-slate-500">المبيع $</label><input id="salPrice" type="number" step="0.5" min="0.5" required placeholder="10" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-xs font-bold" /></div>
+                  <div><label class="text-[10px] text-amber-700 font-bold">رأس المال $</label><input id="salCost" type="number" step="0.5" min="0" placeholder="7" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-xs font-bold" /></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <select id="salCust" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${custOptions}</select>
+                  <input id="salDate" type="date" value="${new Date().toISOString().slice(0, 10)}" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">✓ تسجيل البيعة وحساب الربح</button>
+              </form>
+            </div>
+
+            <div class="lg:col-span-7 saas-card rounded-2xl p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-extrabold text-slate-900">المبيعات مقابل صافي الأرباح (شهر بشهر)</h3>
+                <select id="analyticsYearSel" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num font-bold">
+                  ${years.map(y => `<option value="${y}" ${y === selYear ? 'selected' : ''}>سنة ${y}</option>`).join('')}
+                </select>
+              </div>
+              <div class="relative h-64">
+                <canvas id="monthlyProfitChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Year-over-Year Comparison Table -->
+          <div class="saas-card rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-900">مقارنة الأداء من سنة لسنة (Year-over-Year)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-xs sm:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500">
+                    <th class="py-2 px-3">السنة</th>
+                    <th class="py-2 px-3">عدد المبيعات</th>
+                    <th class="py-2 px-3">إجمالي المبيع</th>
+                    <th class="py-2 px-3">إجمالي رأس المال</th>
+                    <th class="py-2 px-3">صافي الربح</th>
+                    <th class="py-2 px-3">الفرق عن السنة السابقة</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-num">
+                  ${yoyRows.map(r => `
+                    <tr>
+                      <td class="py-2.5 px-3 font-black text-slate-900">${r.yr}</td>
+                      <td class="py-2.5 px-3 text-slate-600">${r.count}</td>
+                      <td class="py-2.5 px-3 font-bold text-slate-900">${formatUSDFixed(r.rev)}</td>
+                      <td class="py-2.5 px-3 text-amber-700">${formatUSDFixed(r.cost)}</td>
+                      <td class="py-2.5 px-3 font-black text-emerald-700">${formatUSDFixed(r.prof)}</td>
+                      <td class="py-2.5 px-3 font-bold ${r.growth === null ? 'text-slate-400' : r.growth >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${r.growth === null ? '—' : (r.growth >= 0 ? '↑ +' : '↓ ') + r.growth + '%'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Recent Sales Log -->
+          <div class="saas-card rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-900">سجل المبيعات الأخيرة (${sales.length})</h3>
+            <div class="space-y-2 max-h-72 overflow-y-auto">
+              ${sales.slice(0, 25).map(s => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div class="font-extrabold text-slate-900">${escapeHtml(s.name)} <span class="text-blue-600 font-normal">(${escapeHtml(s.category)}) ×${s.qty}</span></div>
+                    <div class="text-slate-500 font-num">${escapeHtml(s.date)} • مبيع: <strong>${formatUSDFixed(s.totalSale)}</strong> • رأس مال: ${formatUSDFixed(s.totalCost)}</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-num font-black px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">ربح: ${formatUSDFixed(s.profit)}</span>
+                    <button type="button" data-del-sale="${s.id}" class="del-sale-btn px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف</button>
+                  </div>
+                </div>
+              `).join('') || '<p class="text-xs text-slate-400 text-center py-6">لا توجد مبيعات مسجلة بعد</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindAnalytics(db, loyalty) {
+      const selYear = Number(state.analyticsYear) || new Date().getFullYear();
+      const sales = db.sales || [];
+
+      document.getElementById('analyticsYearSel')?.addEventListener('change', (e) => {
+        state.analyticsYear = Number(e.target.value);
+        render();
+      });
+
+      const prodSel = document.getElementById('salProdSel');
+      prodSel?.addEventListener('change', () => {
+        const p = (db.products || []).find(x => x.id === prodSel.value);
+        if (p) {
+          document.getElementById('salName').value = p.name;
+          document.getElementById('salCat').value = p.category;
+          document.getElementById('salPrice').value = p.price;
+          document.getElementById('salCost').value = p.costPrice || 0;
+        }
+      });
+
+      document.getElementById('recordSaleForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const cPhone = document.getElementById('salCust').value;
+          const r = await adminApi('/api/admin/sales', 'POST', {
+            productId: prodSel.value || '',
+            name: document.getElementById('salName').value.trim(),
+            category: document.getElementById('salCat').value,
+            qty: Number(document.getElementById('salQty').value) || 1,
+            salePrice: Number(document.getElementById('salPrice').value) || 0,
+            costPrice: Number(document.getElementById('salCost').value) || 0,
+            customerPhone: cPhone,
+            addCashback: Boolean(cPhone),
+            date: document.getElementById('salDate').value
+          });
+          showToast(`تم تسجيل البيعة! صافي الربح: ${formatUSDFixed(r.sale.profit)}`, 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+
+      document.querySelectorAll('.del-sale-btn').forEach(b => b.addEventListener('click', async () => {
+        await adminApi(`/api/admin/sales/${encodeURIComponent(b.dataset.delSale)}`, 'DELETE');
+        showToast('تم حذف سجل البيعة', 'info');
+        await loadAdminState();
+      }));
+
+      document.getElementById('exportSalesCsvBtn')?.addEventListener('click', () => {
+        const header = 'التاريخ,المنتج,القسم,الكمية,المبيع,رأس المال,صافي الربح
+';
+        const rows = sales.map(s => `${s.date},"${String(s.name).replace(/"/g, '""')}","${s.category}",${s.qty},${s.totalSale},${s.totalCost},${s.profit}`).join('
+');
+        const blob = new Blob(['﻿' + header + rows], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `rinawi-sales-${selYear}.csv`; a.click();
+        URL.revokeObjectURL(url);
+        showToast('تم تصدير ملف Excel (CSV) بنجاح', 'success');
+      });
+
+      // Render Monthly Chart.js
+      const ctx = document.getElementById('monthlyProfitChart');
+      if (ctx && window.Chart) {
+        if (monthlyChartInstance) monthlyChartInstance.destroy();
+        const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+        const revArr = Array(12).fill(0);
+        const profArr = Array(12).fill(0);
+        sales.forEach(s => {
+          const d = String(s.date || '');
+          if (d.startsWith(String(selYear))) {
+            const m = Number(d.slice(5, 7)) - 1;
+            if (m >= 0 && m < 12) {
+              revArr[m] = Number((revArr[m] + (Number(s.totalSale) || 0)).toFixed(2));
+              profArr[m] = Number((profArr[m] + (Number(s.profit) || 0)).toFixed(2));
+            }
+          }
+        });
+        monthlyChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: months,
+            datasets: [
+              { label: 'المبيعات ($)', data: revArr, backgroundColor: '#1d4ed8', borderRadius: 6 },
+              { label: 'صافي الربح ($)', data: profArr, backgroundColor: '#10b981', borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top' } },
+            scales: { y: { beginAtZero: true } }
+          }
+        });
+      }
+    }
+
     /* ================= 6. BANNER & WHATSAPP ================= */
     function renderBannerTab(db) {
       const b = db.settings.banner || { active: true, text: '', theme: 'blue' };
@@ -1654,10 +2012,32 @@
             <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 text-white font-bold text-sm">حفظ التعديلات</button>
           </form>
         </div>
+
+        <div class="max-w-2xl saas-card rounded-2xl p-6 space-y-4 mt-5 border-blue-200">
+          <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="bell-ring" class="w-5 h-5 text-blue-600"></i> إرسال إشعار فوري للزبائن 📢</h3>
+          <p class="text-xs text-slate-500">يصل الإشعار فوراً إلى جرس الإشعارات وإشعارات المتصفح على هواتف الزبائن (للعروض الجديدة أو التنبيهات)</p>
+          <form id="broadcastNotifForm" class="space-y-3">
+            <input id="ntfTitle" type="text" required placeholder="عنوان الإشعار (مثال: 🔥 وصول دفعة آيفون جديدة!)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
+            <textarea id="ntfBody" rows="2" required placeholder="تفاصيل العرض أو التنبيه..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm"></textarea>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">إرسال الإشعار للجميع الآن</button>
+          </form>
+        </div>
       `;
     }
 
     function bindBannerTab() {
+      document.getElementById('broadcastNotifForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('/api/admin/notifications', 'POST', {
+            target: 'ALL',
+            title: document.getElementById('ntfTitle').value.trim(),
+            body: document.getElementById('ntfBody').value.trim()
+          });
+          showToast('تم إرسال الإشعار لجميع الزبائن بنجاح!', 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      });
       let selectedTheme = state.db.settings.banner?.theme || 'blue';
       let isActive = Boolean(state.db.settings.banner?.active);
       document.getElementById('toggleBnrBtn')?.addEventListener('click', async () => {
