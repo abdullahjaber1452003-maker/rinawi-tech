@@ -654,7 +654,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1.5">نسبة الكاش باك الافتراضية (%)</label>
-                  <input id="lCashPct" type="number" step="0.5" min="0" max="50" required value="${loyalty.cashbackPercent}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none text-sm font-num font-bold text-slate-900" />
+                  <input id="lCashPct" type="number" step="any" min="0" max="50" required value="${loyalty.cashbackPercent}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none text-sm font-num font-bold text-slate-900" />
                   <p class="text-[11px] text-slate-400 mt-1">تُستخدم تلقائياً للفواتير وحساب كاش باك البضاعة</p>
                 </div>
                 <div>
@@ -667,11 +667,11 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1.5">هدية الترحيب للزبون الجديد ($)</label>
-                  <input id="lWelcome" type="number" step="0.5" min="0" required value="${loyalty.welcomeGiftUsd}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none text-sm font-num font-bold text-slate-900" />
+                  <input id="lWelcome" type="number" step="any" min="0" required value="${loyalty.welcomeGiftUsd}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none text-sm font-num font-bold text-slate-900" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 mb-1.5">مكافأة إحالة صديق ($)</label>
-                  <input id="lReferral" type="number" step="0.5" min="0" required value="${loyalty.referralBonusUsd}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none text-sm font-num font-bold text-slate-900" />
+                  <input id="lReferral" type="number" step="any" min="0" required value="${loyalty.referralBonusUsd}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none text-sm font-num font-bold text-slate-900" />
                 </div>
               </div>
 
@@ -805,14 +805,14 @@
                     <option value="fixed">مبلغ ثابت ($)</option>
                   </select>
                   <div id="invPctWrap">
-                    <input id="invPct" type="number" step="0.5" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
+                    <input id="invPct" type="number" step="any" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
                   </div>
                   <div id="invFixWrap" class="hidden">
-                    <input id="invFixed" type="number" step="0.5" min="0" placeholder="كاش باك ثابت $" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-blue-400 text-sm font-num font-bold text-blue-900" />
+                    <input id="invFixed" type="number" step="any" min="0" placeholder="كاش باك ثابت $" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-blue-400 text-sm font-num font-bold text-blue-900" />
                   </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                  <input id="invAmt" type="number" step="0.5" min="1" required placeholder="قيمة الفاتورة $" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num text-slate-900" />
+                  <input id="invAmt" type="number" step="any" min="1" required placeholder="قيمة الفاتورة $" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num text-slate-900" />
                   <div class="px-3 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-num font-extrabold flex items-center justify-between">
                     <span class="text-[11px] font-sans">الرصيد:</span>
                     <span id="invPrevVal">$0.00</span>
@@ -828,7 +828,7 @@
                   </label>
                   <div id="invDeductWrap" class="hidden space-y-2 pt-1">
                     <div class="flex gap-2">
-                      <input id="invDeductAmt" type="number" step="0.01" min="0" placeholder="المبلغ المخصوم من البطاقة $" class="flex-1 px-3 py-2 rounded-lg bg-white border border-blue-300 text-xs font-num font-bold text-slate-900" />
+                      <input id="invDeductAmt" type="number" step="any" min="0" placeholder="المبلغ المخصوم من البطاقة $" class="flex-1 px-3 py-2 rounded-lg bg-white border border-blue-300 text-xs font-num font-bold text-slate-900" />
                       <button type="button" id="invDeductMaxBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 text-[11px] font-bold whitespace-nowrap">كامل الرصيد</button>
                     </div>
                     <div class="flex items-center justify-between text-xs bg-white rounded-lg px-3 py-2 border border-sky-100">
@@ -981,7 +981,7 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">المبلغ المشحون ($)</label>
-              <input id="tuAmt" type="number" step="0.5" min="0.5" required placeholder="مثال: 20" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" />
+              <input id="tuAmt" type="number" step="any" min="0.01" required placeholder="مثال: 20" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" />
             </div>
             <div class="flex gap-2">
               <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">تأكيد شحن البطاقة</button>
@@ -1031,7 +1031,7 @@
         openModal(`
           <h3 class="text-base font-extrabold text-slate-900 mb-2">إضافة رصيد / مكافأة إحالة — ${escapeHtml(c.name)}</h3>
           <form id="bnsForm" class="space-y-3">
-            <input id="bnsAmt" type="number" step="0.5" min="0.5" required value="${loyalty.referralBonusUsd}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm" />
+            <input id="bnsAmt" type="number" step="any" min="0.01" required value="${loyalty.referralBonusUsd}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm" />
             <input id="bnsTitle" type="text" value="مكافأة إحالة صديق جديد" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
             <div class="flex gap-2">
               <button type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-bold text-sm">إضافة الرصيد</button>
@@ -1067,7 +1067,7 @@
           <form id="rdmForm" class="space-y-3">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">المبلغ المراد استخدامه ($)</label>
-              <input id="rdmAmt" type="number" step="0.01" min="0.01" max="${c.balance}" required value="${Math.min(c.balance, loyalty.minRedeemUsd)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm" />
+              <input id="rdmAmt" type="number" step="any" min="0.01" max="${c.balance}" required value="${Math.min(c.balance, loyalty.minRedeemUsd)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">السبب / الفاتورة</label>
@@ -1181,7 +1181,7 @@
                 <option value="الكل">كل البضاعة</option>
                 ${PRODUCT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
               </select>
-              <input id="bulkPct" type="number" step="0.5" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-20 px-2.5 py-2 rounded-xl bg-white border border-blue-400 text-xs font-num font-bold text-slate-900" />
+              <input id="bulkPct" type="number" step="any" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-20 px-2.5 py-2 rounded-xl bg-white border border-blue-400 text-xs font-num font-bold text-slate-900" />
               <span class="text-xs text-slate-700 font-bold">%</span>
               <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">تطبيق الآن</button>
             </form>
@@ -1209,15 +1209,15 @@
                   <select id="pStatus" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs"><option>متوفر</option><option>آخر قطعة</option><option>نفد</option></select>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                  <input id="pPrice" type="number" step="0.5" min="1" required placeholder="السعر ($)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
-                  <input id="pOldPrice" type="number" step="0.5" min="0" placeholder="قبل الخصم (اختياري)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
+                  <input id="pPrice" type="number" step="any" min="0.01" required placeholder="السعر ($)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
+                  <input id="pOldPrice" type="number" step="any" min="0" placeholder="قبل الخصم (اختياري)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                  <input id="pCost" type="number" step="0.5" min="0" placeholder="رأس المال $ (مخفي عن الزبون)" class="px-3 py-2.5 rounded-xl bg-amber-50/70 border border-amber-300 text-xs font-num font-bold text-amber-950" />
+                  <input id="pCost" type="number" step="any" min="0" placeholder="رأس المال $ (مخفي عن الزبون)" class="px-3 py-2.5 rounded-xl bg-amber-50/70 border border-amber-300 text-xs font-num font-bold text-amber-950" />
                   <input id="pStock" type="number" step="1" min="0" placeholder="الكمية بالمخزون (اختياري)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
                 </div>
                 <div class="flex gap-2">
-                  <input id="pCash" type="number" step="0.5" min="0" required placeholder="الكاش باك ($)" class="flex-1 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
+                  <input id="pCash" type="number" step="any" min="0" required placeholder="الكاش باك ($)" class="flex-1 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
                   <button type="button" id="autoCalcCashBtn" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-bold whitespace-nowrap">احسب ${loyalty.cashbackPercent}%</button>
                 </div>
                 <label class="flex items-center gap-2 text-xs text-amber-700 font-bold cursor-pointer">
@@ -1387,8 +1387,8 @@
           <form id="qSellForm" class="space-y-3">
             <div class="grid grid-cols-3 gap-2">
               <div><label class="text-[11px] text-slate-500">الكمية</label><input id="qsQty" type="number" min="1" value="1" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" /></div>
-              <div><label class="text-[11px] text-slate-500">سعر المبيع $</label><input id="qsSale" type="number" step="0.5" min="0.5" value="${p.price}" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" /></div>
-              <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $</label><input id="qsCost" type="number" step="0.5" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-sm font-bold" /></div>
+              <div><label class="text-[11px] text-slate-500">سعر المبيع $</label><input id="qsSale" type="number" step="any" min="0.01" value="${p.price}" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" /></div>
+              <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $</label><input id="qsCost" type="number" step="any" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-sm font-bold" /></div>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">ربط بزبون لإضافة كاش باك (اختياري)</label>
@@ -1436,12 +1436,12 @@
               <select id="epStatus" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${['متوفر', 'آخر قطعة', 'نفد'].map(s => `<option ${p.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
             </div>
             <div class="grid grid-cols-3 gap-2">
-              <div><label class="text-[11px] text-slate-500">السعر $</label><input id="epPrice" type="number" step="0.5" min="1" required value="${p.price}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
-              <div><label class="text-[11px] text-slate-500">قبل الخصم $</label><input id="epOld" type="number" step="0.5" min="0" value="${p.oldPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
-              <div><label class="text-[11px] text-slate-500">الكاش باك $</label><input id="epCash" type="number" step="0.5" min="0" value="${p.cashback || 0}" class="w-full px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold" /></div>
+              <div><label class="text-[11px] text-slate-500">السعر $</label><input id="epPrice" type="number" step="any" min="0.01" required value="${p.price}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
+              <div><label class="text-[11px] text-slate-500">قبل الخصم $</label><input id="epOld" type="number" step="any" min="0" value="${p.oldPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
+              <div><label class="text-[11px] text-slate-500">الكاش باك $</label><input id="epCash" type="number" step="any" min="0" value="${p.cashback || 0}" class="w-full px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold" /></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $ (مخفي)</label><input id="epCost" type="number" step="0.5" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-sm font-num font-bold" /></div>
+              <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $ (مخفي)</label><input id="epCost" type="number" step="any" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-sm font-num font-bold" /></div>
               <div><label class="text-[11px] text-slate-500">الكمية بالمخزون</label><input id="epStock" type="number" step="1" min="0" value="${p.stockQty ?? ''}" placeholder="غير محدد" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
             </div>
             <label class="flex items-center gap-2 text-xs text-amber-700 font-bold cursor-pointer">
@@ -1548,7 +1548,7 @@
                   </div>
                   <input id="rIssue" type="text" required placeholder="العطل المطلوب إصلاحه" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
                   <div class="grid grid-cols-2 gap-2">
-                    <input id="rCost" type="number" min="0" step="0.5" placeholder="التكلفة ($)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
+                    <input id="rCost" type="number" min="0" step="any" placeholder="التكلفة ($)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
                     <input id="rNotes" type="text" placeholder="ملاحظة للزبون" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
                   </div>
                   <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 text-white font-bold text-sm">إضافة للصيانة</button>
@@ -1677,11 +1677,11 @@
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">المبلغ النهائي ($)</label>
-                <input id="dlvAmt" type="number" step="0.5" min="0" required value="${r.estimatedCost || 0}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" />
+                <input id="dlvAmt" type="number" step="any" min="0" required value="${r.estimatedCost || 0}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">نسبة الكاش باك (%)</label>
-                <input id="dlvPct" type="number" step="0.5" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 font-num text-sm font-bold text-blue-900" />
+                <input id="dlvPct" type="number" step="any" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 font-num text-sm font-bold text-blue-900" />
               </div>
             </div>
             <label class="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 p-3 rounded-xl cursor-pointer">
@@ -1722,7 +1722,7 @@
             </div>
             <input id="erIssue" type="text" required value="${escapeHtml(r.issue)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
             <div class="grid grid-cols-2 gap-2">
-              <input id="erCost" type="number" step="0.5" min="0" value="${r.estimatedCost || 0}" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
+              <input id="erCost" type="number" step="any" min="0" value="${r.estimatedCost || 0}" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
               <input id="erNotes" type="text" value="${escapeHtml(r.notes || '')}" placeholder="ملاحظة للزبون" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
             </div>
             <div class="flex gap-2">
@@ -1900,8 +1900,8 @@
                 </div>
                 <div class="grid grid-cols-3 gap-2">
                   <div><label class="text-[10px] text-slate-500">الكمية</label><input id="salQty" type="number" min="1" value="1" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-xs font-bold" /></div>
-                  <div><label class="text-[10px] text-slate-500">المبيع $</label><input id="salPrice" type="number" step="0.5" min="0.5" required placeholder="10" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-xs font-bold" /></div>
-                  <div><label class="text-[10px] text-amber-700 font-bold">رأس المال $</label><input id="salCost" type="number" step="0.5" min="0" placeholder="7" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-xs font-bold" /></div>
+                  <div><label class="text-[10px] text-slate-500">المبيع $</label><input id="salPrice" type="number" step="any" min="0.01" required placeholder="10" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-xs font-bold" /></div>
+                  <div><label class="text-[10px] text-amber-700 font-bold">رأس المال $</label><input id="salCost" type="number" step="any" min="0" placeholder="7" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-xs font-bold" /></div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <select id="salCust" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${custOptions}</select>
