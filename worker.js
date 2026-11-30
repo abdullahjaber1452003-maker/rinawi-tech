@@ -1,11 +1,9 @@
 /**
- * Rinawi Tech — Cloudflare Worker Backend (KV)
- * --------------------------------------------
+ * Rinawi Tech — Cloudflare Worker Backend (KV) v2
+ * -----------------------------------------------
  * Bindings required in Cloudflare Dashboard -> Worker -> Settings:
- *   1) KV Namespace Binding:
- *      Variable name: RINAWI_KV
- *   2) Environment Variable / Secret:
- *      Variable name: ADMIN_PIN   (e.g. 4829 or any secret PIN you choose)
+ *   1) KV Namespace Binding: Variable name = RINAWI_KV
+ *   2) Secret / Variable:    Variable name = ADMIN_PIN
  */
 
 const DB_KEY = 'rinawi_db_v1';
@@ -19,10 +17,7 @@ const CORS_HEADERS = {
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      ...CORS_HEADERS,
-    },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS_HEADERS },
   });
 }
 
@@ -40,11 +35,19 @@ function randomToken() {
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 
+const DEFAULT_LOYALTY = {
+  cashbackPercent: 3,   // % تلقائي للإكسسوارات والصيانة
+  minRedeemUsd: 10,     // الحد الأدنى لاستخدام الرصيد ($)
+  welcomeGiftUsd: 1,    // هدية الترحيب للزبون الجديد ($)
+  referralBonusUsd: 2,  // مكافأة الإحالة ($)
+};
+
 function createInitialDB() {
   return {
     settings: {
       shopName: 'Rinawi Tech',
       whatsappNumber: '96171906604',
+      loyalty: { ...DEFAULT_LOYALTY },
       banner: {
         active: true,
         text: '🔥 عرض اليوم من Rinawi Tech: تبديل بطارية آيفون أصلية مع فحص مجاني + كاش باك فوري!',
@@ -58,35 +61,47 @@ function createInitialDB() {
         name: 'iPhone 15 Pro 256GB — جديد مختوم',
         category: 'موبايلات جديدة',
         price: 940,
+        oldPrice: 980,
+        specs: 'جديد مختوم مع كفالة رسمية',
         status: 'متوفر',
         cashback: 15,
+        featured: true,
         image: 'assets/phones.jpg',
       },
       {
         id: 'PRD-2',
-        name: 'iPhone 13 Pro 128GB (بطارية 91% نظافة وكالة)',
+        name: 'iPhone 13 Pro 128GB (بطارية 91%)',
         category: 'مستعملة نظيفة',
         price: 465,
+        oldPrice: 0,
+        specs: 'نظافة وكالة • مفحوص بالكامل',
         status: 'متوفر',
         cashback: 8,
+        featured: false,
         image: 'assets/phones.jpg',
       },
       {
         id: 'PRD-3',
-        name: 'طقم شاحن سريع GaN 65W + كابل USB-C قماشي',
+        name: 'طقم شاحن سريع GaN 65W + كابل USB-C',
         category: 'إكسسوارات',
         price: 28,
+        oldPrice: 35,
+        specs: 'شحن سريع آمن للابتوب والموبايل',
         status: 'متوفر',
         cashback: 1.5,
+        featured: false,
         image: 'assets/accessories.jpg',
       },
       {
         id: 'PRD-4',
-        name: 'تبديل شاشة OLED أصلية مع تركيب وفحص شامل',
+        name: 'تبديل شاشة OLED أصلية مع تركيب',
         category: 'صيانة وشاشات',
         price: 95,
+        oldPrice: 0,
+        specs: 'تركيب فوري مع كفالة 3 أشهر',
         status: 'متوفر',
         cashback: 3,
+        featured: false,
         image: 'assets/repair.jpg',
       },
     ],
@@ -94,6 +109,24 @@ function createInitialDB() {
     warranties: [],
     transactions: [],
   };
+}
+
+function ensureSettingsDefaults(db) {
+  if (!db.settings) db.settings = createInitialDB().settings;
+  if (!db.settings.loyalty) db.settings.loyalty = { ...DEFAULT_LOYALTY };
+  db.settings.loyalty = {
+    cashbackPercent: Number(db.settings.loyalty.cashbackPercent ?? DEFAULT_LOYALTY.cashbackPercent),
+    minRedeemUsd: Number(db.settings.loyalty.minRedeemUsd ?? DEFAULT_LOYALTY.minRedeemUsd),
+    welcomeGiftUsd: Number(db.settings.loyalty.welcomeGiftUsd ?? DEFAULT_LOYALTY.welcomeGiftUsd),
+    referralBonusUsd: Number(db.settings.loyalty.referralBonusUsd ?? DEFAULT_LOYALTY.referralBonusUsd),
+  };
+  if (!db.settings.banner) db.settings.banner = createInitialDB().settings.banner;
+  if (!Array.isArray(db.customers)) db.customers = [];
+  if (!Array.isArray(db.products)) db.products = [];
+  if (!Array.isArray(db.repairs)) db.repairs = [];
+  if (!Array.isArray(db.warranties)) db.warranties = [];
+  if (!Array.isArray(db.transactions)) db.transactions = [];
+  return db;
 }
 
 async function loadDB(env) {
@@ -104,7 +137,7 @@ async function loadDB(env) {
     return fresh;
   }
   try {
-    return JSON.parse(raw);
+    return ensureSettingsDefaults(JSON.parse(raw));
   } catch {
     return createInitialDB();
   }
@@ -128,6 +161,7 @@ function sanitizeCustomerForClient(c) {
     balance: Number(c.balance) || 0,
     referralCode: c.referralCode,
     joinedAt: c.joinedAt,
+    hasPin: Boolean(c.pin),
   };
 }
 
@@ -156,50 +190,41 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     try {
-      // 1) Public catalog & banner
+      // 1) Public catalog & settings
       if (request.method === 'GET' && path === '/api/public') {
         const db = await loadDB(env);
         return json({ settings: db.settings, products: db.products });
       }
 
-      // 2) Customer login / first-time registration (Phone + 4-digit PIN)
+      // 2) Customer login / registration
       if (request.method === 'POST' && path === '/api/customer/auth') {
         const body = await request.json().catch(() => ({}));
         const phone = normalizePhone(body.phone);
         const pin = String(body.pin || '').trim();
         const name = String(body.name || '').trim();
 
-        if (phone.length < 6) {
-          return json({ error: 'يرجى إدخال رقم هاتف صحيح' }, 400);
-        }
-        if (pin.length < 4) {
-          return json({ error: 'يرجى إدخال رمز سري من 4 أرقام على الأقل' }, 400);
-        }
+        if (phone.length < 6) return json({ error: 'يرجى إدخال رقم هاتف صحيح' }, 400);
+        if (pin.length < 4) return json({ error: 'يرجى إدخال رمز سري من 4 أرقام على الأقل' }, 400);
 
         const db = await loadDB(env);
         let customer = db.customers.find(c => c.phone === phone);
 
         if (customer) {
-          // If admin added customer before they chose a PIN, set PIN now
-          if (!customer.pin) {
-            customer.pin = pin;
-          } else if (customer.pin !== pin) {
-            return json({ error: 'الرمز السري غير صحيح لهذا الرقم' }, 401);
-          }
-          if (!customer.sessionToken) {
-            customer.sessionToken = randomToken();
-          }
+          if (!customer.pin) customer.pin = pin;
+          else if (customer.pin !== pin) return json({ error: 'الرمز السري غير صحيح لهذا الرقم' }, 401);
+          if (!customer.sessionToken) customer.sessionToken = randomToken();
           await saveDB(env, db);
-          return json({
-            ok: true,
-            sessionToken: customer.sessionToken,
-            ...buildCustomerBundle(db, customer),
-          });
+          return json({ ok: true, sessionToken: customer.sessionToken, ...buildCustomerBundle(db, customer) });
         }
 
-        // New customer: ask for name if missing
+        const welcome = Math.max(0, Number(db.settings.loyalty.welcomeGiftUsd) || 0);
         if (!name) {
-          return json({ needName: true, message: 'رقم جديد! أدخل اسمك لتفعيل كارتك واستلام هدية $1' }, 200);
+          return json({
+            needName: true,
+            message: welcome > 0
+              ? `رقم جديد! أدخل اسمك لتفعيل كارتك واستلام هدية $${welcome}`
+              : 'رقم جديد! أدخل اسمك لتفعيل كارت Rinawi Tech',
+          }, 200);
         }
 
         customer = {
@@ -207,51 +232,41 @@ export default {
           name,
           phone,
           pin,
-          balance: 1.0,
+          balance: welcome,
           referralCode: 'RTP-' + phone.slice(-4) + Math.floor(10 + Math.random() * 89),
           joinedAt: todayISO(),
           sessionToken: randomToken(),
         };
         db.customers.unshift(customer);
-        db.transactions.unshift({
-          id: 'TX-' + Date.now(),
-          customerPhone: phone,
-          type: 'earn',
-          title: 'هدية ترحيب بانضمامك إلى Rinawi Tech',
-          invoiceAmount: 0,
-          creditDelta: 1.0,
-          date: todayISO(),
-        });
+        if (welcome > 0) {
+          db.transactions.unshift({
+            id: 'TX-' + Date.now(),
+            customerPhone: phone,
+            type: 'earn',
+            title: 'هدية ترحيب بانضمامك إلى Rinawi Tech',
+            invoiceAmount: 0,
+            creditDelta: welcome,
+            date: todayISO(),
+          });
+        }
         await saveDB(env, db);
-
-        return json({
-          ok: true,
-          isNew: true,
-          sessionToken: customer.sessionToken,
-          ...buildCustomerBundle(db, customer),
-        });
+        return json({ ok: true, isNew: true, sessionToken: customer.sessionToken, ...buildCustomerBundle(db, customer) });
       }
 
-      // 3) Persistent customer auto-sync using saved session token
+      // 3) Persistent customer session sync
       if (request.method === 'GET' && path === '/api/customer/me') {
         const token = String(request.headers.get('X-Session-Token') || '').trim();
         const phone = normalizePhone(url.searchParams.get('phone'));
-        if (!token || !phone) {
-          return json({ error: 'جلسة الدخول مفقودة' }, 401);
-        }
+        if (!token || !phone) return json({ error: 'جلسة الدخول مفقودة' }, 401);
         const db = await loadDB(env);
         const customer = db.customers.find(c => c.phone === phone && c.sessionToken === token);
-        if (!customer) {
-          return json({ error: 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً' }, 401);
-        }
+        if (!customer) return json({ error: 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً' }, 401);
         return json({ ok: true, ...buildCustomerBundle(db, customer) });
       }
 
       // ================= ADMIN ENDPOINTS =================
       if (path.startsWith('/api/admin')) {
-        if (!isAdmin(request, env)) {
-          return json({ error: 'رمز الإدارة غير صحيح' }, 401);
-        }
+        if (!isAdmin(request, env)) return json({ error: 'رمز الإدارة غير صحيح' }, 401);
 
         if (request.method === 'POST' && path === '/api/admin/verify') {
           return json({ ok: true });
@@ -270,7 +285,7 @@ export default {
           });
         }
 
-        // Update banner & WhatsApp settings
+        // Update settings (Banner, WhatsApp, Loyalty & Cashback Rules)
         if (request.method === 'PUT' && path === '/api/admin/settings') {
           const body = await request.json().catch(() => ({}));
           if (body.whatsappNumber !== undefined) {
@@ -283,60 +298,108 @@ export default {
               theme: String(body.banner.theme || 'violet'),
             };
           }
+          if (body.loyalty) {
+            db.settings.loyalty = {
+              cashbackPercent: Math.max(0, Math.min(50, Number(body.loyalty.cashbackPercent) || 0)),
+              minRedeemUsd: Math.max(0, Number(body.loyalty.minRedeemUsd) || 0),
+              welcomeGiftUsd: Math.max(0, Number(body.loyalty.welcomeGiftUsd) || 0),
+              referralBonusUsd: Math.max(0, Number(body.loyalty.referralBonusUsd) || 0),
+            };
+          }
           await saveDB(env, db);
           return json({ ok: true, settings: db.settings });
         }
 
-        // Add new customer (+ $1 welcome gift)
+        // Customers: Add
         if (request.method === 'POST' && path === '/api/admin/customers') {
           const body = await request.json().catch(() => ({}));
           const name = String(body.name || '').trim();
           const phone = normalizePhone(body.phone);
-          if (!name || phone.length < 6) {
-            return json({ error: 'الاسم أو رقم الهاتف غير صحيح' }, 400);
-          }
-          if (db.customers.some(c => c.phone === phone)) {
-            return json({ error: 'هذا الرقم مسجل مسبقاً' }, 409);
-          }
+          if (!name || phone.length < 6) return json({ error: 'الاسم أو رقم الهاتف غير صحيح' }, 400);
+          if (db.customers.some(c => c.phone === phone)) return json({ error: 'هذا الرقم مسجل مسبقاً' }, 409);
+
+          const welcome = Math.max(0, Number(db.settings.loyalty.welcomeGiftUsd) || 0);
           const customer = {
             id: 'CUST-' + Math.floor(1000 + Math.random() * 9000),
             name,
             phone,
-            pin: '', // Customer sets their PIN on first login
-            balance: 1.0,
+            pin: '',
+            balance: welcome,
             referralCode: 'RTP-' + phone.slice(-4) + Math.floor(10 + Math.random() * 89),
             joinedAt: todayISO(),
             sessionToken: randomToken(),
           };
           db.customers.unshift(customer);
-          db.transactions.unshift({
-            id: 'TX-' + Date.now(),
-            customerPhone: phone,
-            type: 'earn',
-            title: 'هدية ترحيب بانضمامك إلى Rinawi Tech',
-            invoiceAmount: 0,
-            creditDelta: 1.0,
-            date: todayISO(),
-          });
+          if (welcome > 0) {
+            db.transactions.unshift({
+              id: 'TX-' + Date.now(),
+              customerPhone: phone,
+              type: 'earn',
+              title: 'هدية ترحيب بانضمامك إلى Rinawi Tech',
+              invoiceAmount: 0,
+              creditDelta: welcome,
+              date: todayISO(),
+            });
+          }
           await saveDB(env, db);
           return json({ ok: true, customer: sanitizeCustomerForClient(customer) });
         }
 
-        // Record invoice & add cashback
+        // Customers: Edit / Reset PIN / Delete
+        if (path.startsWith('/api/admin/customers/')) {
+          const phone = normalizePhone(decodeURIComponent(path.replace('/api/admin/customers/', '')));
+          const cust = db.customers.find(c => c.phone === phone);
+          if (!cust) return json({ error: 'الزبون غير موجود' }, 404);
+
+          if (request.method === 'PATCH') {
+            const body = await request.json().catch(() => ({}));
+            if (body.name !== undefined && String(body.name).trim()) cust.name = String(body.name).trim();
+            if (body.resetPin) {
+              cust.pin = '';
+              cust.sessionToken = randomToken();
+            }
+            if (body.bonusDelta !== undefined && Number(body.bonusDelta) !== 0) {
+              const delta = Number(Number(body.bonusDelta).toFixed(2));
+              cust.balance = Math.max(0, Number(((Number(cust.balance) || 0) + delta).toFixed(2)));
+              db.transactions.unshift({
+                id: 'TX-' + Date.now(),
+                customerPhone: cust.phone,
+                type: delta >= 0 ? 'earn' : 'redeem',
+                title: String(body.bonusTitle || (delta >= 0 ? 'مكافأة إضافية من المحل' : 'تعديل رصيد')),
+                invoiceAmount: 0,
+                creditDelta: delta,
+                date: todayISO(),
+              });
+            }
+            await saveDB(env, db);
+            return json({ ok: true, customer: sanitizeCustomerForClient(cust) });
+          }
+
+          if (request.method === 'DELETE') {
+            db.customers = db.customers.filter(c => c.phone !== phone);
+            await saveDB(env, db);
+            return json({ ok: true });
+          }
+        }
+
+        // Invoices: Record & auto-calc cashback (dynamic percent OR custom percent OR fixed $)
         if (request.method === 'POST' && path === '/api/admin/invoices') {
           const body = await request.json().catch(() => ({}));
           const phone = normalizePhone(body.phone);
           const amount = Number(body.amount) || 0;
-          const mode = body.mode === 'fixed' ? 'fixed' : 'percent3';
+          const mode = body.mode === 'fixed' ? 'fixed' : 'percent';
+          const customPercent = body.percent !== undefined ? Number(body.percent) : Number(db.settings.loyalty.cashbackPercent);
           const fixedCredit = Number(body.fixedCredit) || 0;
-          const title = String(body.title || '').trim() || (mode === 'fixed' ? 'شراء جهاز (كاش باك ثابت)' : 'إكسسوارات / صيانة (كاش باك 3%)');
 
           const cust = db.customers.find(c => c.phone === phone);
           if (!cust) return json({ error: 'الزبون غير موجود' }, 404);
 
           const credit = mode === 'fixed'
             ? Math.max(0, Number(fixedCredit.toFixed(2)))
-            : Math.max(0, Number((amount * 0.03).toFixed(2)));
+            : Math.max(0, Number(((amount * (Math.max(0, customPercent) / 100))).toFixed(2)));
+
+          const title = String(body.title || '').trim()
+            || (mode === 'fixed' ? 'شراء جهاز (كاش باك ثابت)' : `فاتورة إكسسوارات/صيانة (كاش باك ${customPercent}%)`);
 
           cust.balance = Number(((Number(cust.balance) || 0) + credit).toFixed(2));
           db.transactions.unshift({
@@ -352,7 +415,7 @@ export default {
           return json({ ok: true, credit, balance: cust.balance });
         }
 
-        // Redeem / deduct balance
+        // Redeem balance
         if (request.method === 'POST' && path === '/api/admin/redeem') {
           const body = await request.json().catch(() => ({}));
           const phone = normalizePhone(body.phone);
@@ -379,6 +442,22 @@ export default {
           return json({ ok: true, balance: cust.balance });
         }
 
+        // Products: Bulk apply cashback % to all or category
+        if (request.method === 'POST' && path === '/api/admin/products/bulk-cashback') {
+          const body = await request.json().catch(() => ({}));
+          const percent = Math.max(0, Math.min(50, Number(body.percent) || 0));
+          const category = String(body.category || 'الكل');
+          let updated = 0;
+          db.products.forEach(p => {
+            if (category === 'الكل' || p.category === category) {
+              p.cashback = Number(((Number(p.price) || 0) * (percent / 100)).toFixed(2));
+              updated += 1;
+            }
+          });
+          await saveDB(env, db);
+          return json({ ok: true, updated });
+        }
+
         // Products: Add
         if (request.method === 'POST' && path === '/api/admin/products') {
           const body = await request.json().catch(() => ({}));
@@ -387,28 +466,35 @@ export default {
             name: String(body.name || '').trim(),
             category: String(body.category || 'موبايلات جديدة'),
             price: Number(body.price) || 0,
-            cashback: Number(body.cashback) || 0,
+            oldPrice: Math.max(0, Number(body.oldPrice) || 0),
+            specs: String(body.specs || '').trim(),
+            cashback: Math.max(0, Number(body.cashback) || 0),
             status: String(body.status || 'متوفر'),
+            featured: Boolean(body.featured),
             image: String(body.image || 'assets/phones.jpg'),
           };
-          if (!prod.name || prod.price <= 0) {
-            return json({ error: 'يرجى إدخال اسم وسعر صحيح للمنتج' }, 400);
-          }
+          if (!prod.name || prod.price <= 0) return json({ error: 'يرجى إدخال اسم وسعر صحيح للمنتج' }, 400);
           db.products.unshift(prod);
           await saveDB(env, db);
           return json({ ok: true, product: prod });
         }
 
-        // Products: Update or Delete
+        // Products: Full edit or delete
         if (path.startsWith('/api/admin/products/')) {
           const id = decodeURIComponent(path.replace('/api/admin/products/', ''));
           if (request.method === 'PATCH') {
             const body = await request.json().catch(() => ({}));
             const prod = db.products.find(p => p.id === id);
             if (!prod) return json({ error: 'المنتج غير موجود' }, 404);
+            if (body.name !== undefined && String(body.name).trim()) prod.name = String(body.name).trim();
+            if (body.category !== undefined) prod.category = String(body.category);
             if (body.price !== undefined && Number(body.price) > 0) prod.price = Number(body.price);
+            if (body.oldPrice !== undefined) prod.oldPrice = Math.max(0, Number(body.oldPrice) || 0);
+            if (body.specs !== undefined) prod.specs = String(body.specs).trim();
+            if (body.cashback !== undefined) prod.cashback = Math.max(0, Number(body.cashback) || 0);
             if (body.status !== undefined) prod.status = String(body.status);
-            if (body.cashback !== undefined) prod.cashback = Number(body.cashback) || 0;
+            if (body.featured !== undefined) prod.featured = Boolean(body.featured);
+            if (body.image !== undefined && String(body.image).trim()) prod.image = String(body.image).trim();
             await saveDB(env, db);
             return json({ ok: true, product: prod });
           }
@@ -419,7 +505,7 @@ export default {
           }
         }
 
-        // Repairs: Add
+        // Repairs: Add / Update / Delete
         if (request.method === 'POST' && path === '/api/admin/repairs') {
           const body = await request.json().catch(() => ({}));
           const rep = {
@@ -432,28 +518,35 @@ export default {
             receivedAt: todayISO(),
             notes: String(body.notes || '').trim(),
           };
-          if (!rep.customerPhone || !rep.deviceName) {
-            return json({ error: 'بيانات الصيانة غير مكتملة' }, 400);
-          }
+          if (!rep.customerPhone || !rep.deviceName) return json({ error: 'بيانات الصيانة غير مكتملة' }, 400);
           db.repairs.unshift(rep);
           await saveDB(env, db);
           return json({ ok: true, repair: rep });
         }
 
-        // Repairs: Update stage
-        if (request.method === 'PATCH' && path.startsWith('/api/admin/repairs/')) {
+        if (path.startsWith('/api/admin/repairs/')) {
           const id = decodeURIComponent(path.replace('/api/admin/repairs/', ''));
-          const body = await request.json().catch(() => ({}));
-          const rep = db.repairs.find(r => r.id === id);
-          if (!rep) return json({ error: 'تذكرة الصيانة غير موجودة' }, 404);
-          const idx = Number(body.stageIndex);
-          if (idx >= 0 && idx <= 3) rep.stageIndex = idx;
-          if (body.notes !== undefined) rep.notes = String(body.notes).trim();
-          await saveDB(env, db);
-          return json({ ok: true, repair: rep });
+          if (request.method === 'PATCH') {
+            const body = await request.json().catch(() => ({}));
+            const rep = db.repairs.find(r => r.id === id);
+            if (!rep) return json({ error: 'تذكرة الصيانة غير موجودة' }, 404);
+            if (body.stageIndex !== undefined) {
+              const idx = Number(body.stageIndex);
+              if (idx >= 0 && idx <= 3) rep.stageIndex = idx;
+            }
+            if (body.estimatedCost !== undefined) rep.estimatedCost = Math.max(0, Number(body.estimatedCost) || 0);
+            if (body.notes !== undefined) rep.notes = String(body.notes).trim();
+            await saveDB(env, db);
+            return json({ ok: true, repair: rep });
+          }
+          if (request.method === 'DELETE') {
+            db.repairs = db.repairs.filter(r => r.id !== id);
+            await saveDB(env, db);
+            return json({ ok: true });
+          }
         }
 
-        // Warranties: Issue
+        // Warranties: Add / Delete
         if (request.method === 'POST' && path === '/api/admin/warranties') {
           const body = await request.json().catch(() => ({}));
           const wrn = {
@@ -464,12 +557,17 @@ export default {
             purchaseDate: String(body.purchaseDate || todayISO()),
             durationMonths: Number(body.durationMonths) || 3,
           };
-          if (!wrn.customerPhone || !wrn.itemName || !wrn.imei) {
-            return json({ error: 'بيانات الكفالة غير مكتملة' }, 400);
-          }
+          if (!wrn.customerPhone || !wrn.itemName || !wrn.imei) return json({ error: 'بيانات الكفالة غير مكتملة' }, 400);
           db.warranties.unshift(wrn);
           await saveDB(env, db);
           return json({ ok: true, warranty: wrn });
+        }
+
+        if (request.method === 'DELETE' && path.startsWith('/api/admin/warranties/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/warranties/', ''));
+          db.warranties = db.warranties.filter(w => w.id !== id);
+          await saveDB(env, db);
+          return json({ ok: true });
         }
       }
 

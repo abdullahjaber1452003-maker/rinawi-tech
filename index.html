@@ -14,12 +14,7 @@
   <script src="config.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      font-family: 'Cairo', 'Inter', sans-serif;
-      background-color: #050814;
-      color: #f1f5f9;
-      overflow-x: hidden;
-    }
+    body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #050814; color: #f1f5f9; overflow-x: hidden; }
     .font-num { font-family: 'Inter', 'Cairo', sans-serif; font-variant-numeric: tabular-nums; }
     .glass-card {
       background: linear-gradient(145deg, rgba(18, 26, 50, 0.88), rgba(11, 16, 33, 0.94));
@@ -36,13 +31,9 @@
     }
     .promo-shimmer { position: relative; overflow: hidden; }
     .promo-shimmer::after {
-      content: '';
-      position: absolute;
-      inset: 0;
+      content: ''; position: absolute; inset: 0;
       background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,0.16) 50%, transparent 75%);
-      transform: translateX(100%);
-      animation: shimmerSlide 4.5s infinite;
-      pointer-events: none;
+      transform: translateX(100%); animation: shimmerSlide 4.5s infinite; pointer-events: none;
     }
     @keyframes shimmerSlide { 0% { transform: translateX(100%); } 45%, 100% { transform: translateX(-100%); } }
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -57,10 +48,8 @@
     <div class="absolute top-1/3 -left-24 w-80 h-80 bg-blue-600/15 rounded-full blur-3xl"></div>
   </div>
 
-  <!-- Top Promo Banner -->
   <div id="promoBannerWrap" class="w-full z-40"></div>
 
-  <!-- Customer-Only Header (No Admin Button!) -->
   <header class="sticky top-0 z-30 backdrop-blur-xl bg-[#050814]/85 border-b border-slate-800/80">
     <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -87,7 +76,6 @@
 
   <main id="appMain" class="max-w-5xl mx-auto px-4 pt-5 pb-28 min-h-[calc(100vh-5rem)]"></main>
 
-  <!-- Customer Bottom Nav -->
   <nav id="bottomNav" class="fixed bottom-0 inset-x-0 z-30 bg-[#080d1d]/95 backdrop-blur-xl border-t border-slate-800/90 hidden">
     <div class="max-w-lg mx-auto grid grid-cols-4 h-16 px-2">
       <button type="button" data-tab="card" class="nav-tab-btn flex flex-col items-center justify-center gap-1 text-slate-400 transition">
@@ -109,12 +97,9 @@
     </div>
   </nav>
 
-  <!-- Modal -->
   <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
     <div id="modalContent" class="w-full max-w-md glass-card rounded-2xl p-5 border border-violet-500/30 shadow-2xl fade-in"></div>
   </div>
-
-  <!-- Toast -->
   <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
 
   <script>
@@ -122,7 +107,6 @@
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
     const SESSION_KEY = 'rinawi_customer_session_v1';
     const CACHE_KEY = 'rinawi_customer_cache_v1';
-    const MIN_REDEEM_USD = 10;
 
     const REPAIR_STAGES = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
     const PRODUCT_CATEGORIES = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'صيانة وشاشات'];
@@ -139,12 +123,12 @@
       bannerDismissed: false,
       storeCategory: 'الكل',
       storeSearch: '',
-      loading: false,
       needName: false,
       session: loadJSON(SESSION_KEY, null),
       data: loadJSON(CACHE_KEY, {
         settings: {
           whatsappNumber: CONFIG.DEFAULT_WHATSAPP || '96171906604',
+          loyalty: { cashbackPercent: 3, minRedeemUsd: 10, welcomeGiftUsd: 1, referralBonusUsd: 2 },
           banner: { active: false, text: '', theme: 'violet' }
         },
         customer: null,
@@ -155,27 +139,14 @@
       })
     };
 
-    function loadJSON(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : fallback;
-      } catch { return fallback; }
-    }
-    function saveJSON(key, val) {
-      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
-    }
-    function removeKey(key) {
-      try { localStorage.removeItem(key); } catch {}
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
+    function loadJSON(key, fallback) { try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; } catch { return fallback; } }
+    function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} }
+    function removeKey(key) { try { localStorage.removeItem(key); } catch {} }
+    function escapeHtml(str) { return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function normalizePhone(p) { return String(p || '').replace(/[^\d]/g, '').trim(); }
     function formatUSD(n) { const v = Number(n) || 0; return '$' + v.toFixed(2).replace(/\.00$/, ''); }
     function formatUSDFixed(n) { const v = Number(n) || 0; return '$' + v.toFixed(2); }
+    function getLoyalty() { return state.data.settings?.loyalty || { cashbackPercent: 3, minRedeemUsd: 10, welcomeGiftUsd: 1, referralBonusUsd: 2 }; }
     function buildWhatsAppUrl(msg) {
       const num = normalizePhone(state.data.settings?.whatsappNumber) || CONFIG.DEFAULT_WHATSAPP || '96171906604';
       return `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
@@ -183,11 +154,9 @@
 
     function showToast(message, type = 'info') {
       const box = document.getElementById('toastContainer');
-      const cls = type === 'success'
-        ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100'
-        : type === 'error'
-          ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
-          : 'bg-slate-900/95 border-violet-500/50 text-slate-100';
+      const cls = type === 'success' ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100'
+        : type === 'error' ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+        : 'bg-slate-900/95 border-violet-500/50 text-slate-100';
       const el = document.createElement('div');
       el.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold fade-in ${cls}`;
       el.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : 'sparkles'}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
@@ -197,9 +166,8 @@
     }
 
     function copyText(text, okMsg) {
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(okMsg, 'success')).catch(() => fallbackCopy(text, okMsg));
-      } else fallbackCopy(text, okMsg);
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => showToast(okMsg, 'success')).catch(() => fallbackCopy(text, okMsg));
+      else fallbackCopy(text, okMsg);
     }
     function fallbackCopy(text, okMsg) {
       const ta = document.createElement('textarea');
@@ -246,7 +214,6 @@
       return `<svg viewBox="0 0 ${size + 2} ${size + 2}" class="w-full h-full"><rect width="${size + 2}" height="${size + 2}" rx="1.5" fill="#fff"/>${rects}</svg>`;
     }
 
-    // ================= API LAYER (Cloudflare Worker) =================
     async function apiFetch(path, options = {}) {
       if (!API_BASE) throw new Error('لم يتم ربط رابط Cloudflare Worker في ملف config.js بعد');
       const res = await fetch(API_BASE + path, options);
@@ -275,11 +242,8 @@
           if (!silent) showToast('تم تحديث بياناتك من السحابة', 'success');
         }
       } catch (err) {
-        if (String(err.message).includes('الجلسة')) {
-          logoutCustomer();
-        } else if (!silent) {
-          showToast(err.message, 'error');
-        }
+        if (String(err.message).includes('الجلسة')) logoutCustomer();
+        else if (!silent) showToast(err.message, 'error');
       }
     }
 
@@ -310,7 +274,7 @@
           state.needName = false;
           saveJSON(SESSION_KEY, state.session);
           saveJSON(CACHE_KEY, state.data);
-          showToast(res.isNew ? 'أهلاً بك! تم إنشاء كارتك وإضافة هدية $1' : `أهلاً بعودتك، ${res.customer.name}!`, 'success');
+          showToast(res.isNew ? 'أهلاً بك! تم إنشاء كارت Rinawi Tech بنجاح' : `أهلاً بعودتك، ${res.customer.name}!`, 'success');
           renderApp();
         }
       } catch (err) {
@@ -327,7 +291,6 @@
       renderApp();
     }
 
-    // ================= RENDERING =================
     function renderBanner() {
       const wrap = document.getElementById('promoBannerWrap');
       const b = state.data.settings?.banner;
@@ -358,12 +321,6 @@
             <h2 class="text-xl font-extrabold text-center text-white mb-1">كارت الولاء — Rinawi Tech</h2>
             <p class="text-xs sm:text-sm text-slate-400 text-center mb-5">سجّل دخولك مرة واحدة فقط وسيبقى حسابك مفتوحاً تلقائياً على هاتفك</p>
 
-            ${!API_BASE ? `
-              <div class="mb-4 p-3 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-200 text-xs leading-relaxed">
-                <strong>تنبيه لصاحب المحل:</strong> ضع رابط Cloudflare Worker داخل ملف <code class="font-num">config.js</code> لتفعيل تسجيل الدخول والمزامنة السحابية.
-              </div>
-            ` : ''}
-
             <form id="customerAuthForm" class="space-y-3.5">
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1.5">رقم الهاتف</label>
@@ -374,11 +331,11 @@
                 <input id="loginPinIn" type="password" inputmode="numeric" minlength="4" maxlength="6" required placeholder="••••" class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-sky-400 focus:outline-none text-white font-num text-sm tracking-widest" />
               </div>
               <div class="${state.needName ? '' : 'hidden'}">
-                <label class="block text-xs font-bold text-emerald-300 mb-1.5">الاسم الكامل (زبون جديد — تحصل على هدية $1)</label>
+                <label class="block text-xs font-bold text-emerald-300 mb-1.5">الاسم الكامل (حساب جديد)</label>
                 <input id="loginNameIn" type="text" placeholder="اكتب اسمك الكامل" class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-emerald-500/60 focus:border-emerald-400 focus:outline-none text-white text-sm" />
               </div>
               <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-l from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-violet-600/25 transition">
-                ${state.needName ? 'إنشاء حسابي واستلام $1' : 'دخول دائم إلى حسابي'}
+                ${state.needName ? 'إنشاء حسابي الآن' : 'دخول دائم إلى حسابي'}
               </button>
             </form>
           </div>
@@ -387,10 +344,12 @@
     }
 
     function renderCardTab(c) {
+      const loyalty = getLoyalty();
+      const minRedeem = Math.max(1, Number(loyalty.minRedeemUsd) || 10);
       const bal = Number(c.balance) || 0;
-      const pct = Math.min(100, Math.round((bal / MIN_REDEEM_USD) * 100));
-      const rem = Math.max(0, MIN_REDEEM_USD - bal);
-      const canRedeem = bal >= MIN_REDEEM_USD;
+      const pct = Math.min(100, Math.round((bal / minRedeem) * 100));
+      const rem = Math.max(0, minRedeem - bal);
+      const canRedeem = bal >= minRedeem;
       return `
         <div class="max-w-2xl mx-auto space-y-5 fade-in">
           <div class="loyalty-card-bg rounded-3xl p-5 sm:p-7">
@@ -425,7 +384,7 @@
                 <div class="h-full rounded-full ${canRedeem ? 'bg-gradient-to-l from-emerald-400 to-cyan-400' : 'bg-gradient-to-l from-violet-500 to-sky-400'}" style="width:${pct}%"></div>
               </div>
               <div class="flex justify-between text-[11px] text-slate-400 mt-1.5 font-num">
-                <span>$0</span><span>الحد الأدنى للاستخدام: $${MIN_REDEEM_USD} (${pct}%)</span>
+                <span>$0</span><span>الحد الأدنى للاستخدام: $${minRedeem} (${pct}%)</span>
               </div>
             </div>
           </div>
@@ -436,7 +395,7 @@
                 <i data-lucide="gift" class="w-5 h-5"></i>
               </div>
               <div>
-                <h3 class="text-sm sm:text-base font-extrabold text-white">ادعو رفيقك واكسبوا معاً!</h3>
+                <h3 class="text-sm sm:text-base font-extrabold text-white">ادعو رفيقك واكسبوا ${formatUSD(loyalty.referralBonusUsd)}!</h3>
                 <p class="text-xs text-slate-400 mt-0.5">كود الإحالة: <strong class="font-num text-violet-300">${escapeHtml(c.referralCode)}</strong></p>
               </div>
             </div>
@@ -451,10 +410,12 @@
     function renderStoreTab() {
       const cats = ['الكل', ...PRODUCT_CATEGORIES];
       const q = state.storeSearch.trim().toLowerCase();
-      const items = (state.data.products || []).filter(p =>
-        (state.storeCategory === 'الكل' || p.category === state.storeCategory) &&
-        (!q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
-      );
+      const items = [...(state.data.products || [])]
+        .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0))
+        .filter(p =>
+          (state.storeCategory === 'الكل' || p.category === state.storeCategory) &&
+          (!q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.specs || '').toLowerCase().includes(q))
+        );
 
       return `
         <section class="space-y-4 fade-in">
@@ -476,20 +437,25 @@
               const badge = p.status === 'متوفر' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35' : p.status === 'آخر قطعة' ? 'bg-amber-500/20 text-amber-300 border-amber-500/35' : 'bg-rose-500/20 text-rose-300 border-rose-500/35';
               const wa = buildWhatsAppUrl(`مرحباً Rinawi Tech، أرغب بطلب: ${p.name} — السعر: ${formatUSD(p.price)}`);
               return `
-                <article class="glass-card rounded-2xl overflow-hidden flex flex-col">
+                <article class="glass-card rounded-2xl overflow-hidden flex flex-col ${p.featured ? 'border-amber-500/40' : ''}">
                   <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
                     <img src="${escapeHtml(p.image || 'assets/phones.jpg')}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-45 grayscale' : ''}" />
                     <span class="absolute top-2.5 right-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-md ${badge}">${escapeHtml(p.status)}</span>
-                    <span class="absolute bottom-2.5 left-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-violet-600/90 text-white border border-white/20">تكسب <span class="font-num">${formatUSD(p.cashback)}</span> رصيد</span>
+                    ${p.featured ? `<span class="absolute top-2.5 left-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/90 text-slate-950">⭐ مميز</span>` : ''}
+                    ${Number(p.cashback) > 0 ? `<span class="absolute bottom-2.5 left-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-violet-600/90 text-white border border-white/20">تكسب <span class="font-num">${formatUSD(p.cashback)}</span> رصيد</span>` : ''}
                   </div>
                   <div class="p-4 flex flex-col flex-1 justify-between gap-3">
                     <div>
                       <span class="text-[11px] font-semibold text-sky-400">${escapeHtml(p.category)}</span>
                       <h3 class="text-sm sm:text-base font-extrabold text-white mt-0.5">${escapeHtml(p.name)}</h3>
+                      ${p.specs ? `<p class="text-xs text-slate-400 mt-1">${escapeHtml(p.specs)}</p>` : ''}
                     </div>
                     <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
-                      <span class="font-num text-xl font-black text-white">${formatUSD(p.price)}</span>
-                      ${out ? `<span class="px-3 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold">غير متوفر</span>` : `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> اطلب عبر واتساب</a>`}
+                      <div class="flex items-baseline gap-2">
+                        <span class="font-num text-xl font-black text-white">${formatUSD(p.price)}</span>
+                        ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-xs line-through text-slate-500">${formatUSD(p.oldPrice)}</span>` : ''}
+                      </div>
+                      ${out ? `<span class="px-3 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold">غير متوفر</span>` : `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> اطلب واتساب</a>`}
                     </div>
                   </div>
                 </article>
@@ -528,6 +494,7 @@
                     `).join('')}
                   </div>
                 </div>
+                ${r.notes ? `<div class="text-xs text-sky-200 bg-slate-900/90 border border-slate-800 rounded-xl p-3">${escapeHtml(r.notes)}</div>` : ''}
               </div>
             `).join('') : `<div class="glass-card rounded-2xl p-8 text-center text-sm text-slate-400">لا توجد أجهزة بالصيانة حالياً</div>`}
           </section>
@@ -593,9 +560,7 @@
       document.getElementById('bottomNav').classList.toggle('hidden', !loggedIn);
       document.getElementById('accountBtn').classList.toggle('hidden', !loggedIn);
       document.getElementById('refreshBtn').classList.toggle('hidden', !loggedIn);
-      if (loggedIn) {
-        document.getElementById('headerCustomerName').textContent = state.data.customer.name;
-      }
+      if (loggedIn) document.getElementById('headerCustomerName').textContent = state.data.customer.name;
 
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
         const active = btn.dataset.tab === state.tab;
