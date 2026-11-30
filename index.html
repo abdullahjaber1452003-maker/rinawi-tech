@@ -458,6 +458,22 @@
             </button>
           </div>
 
+          <!-- Whish Money Wallet Top-Up Card -->
+          <div class="clean-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-emerald-200 bg-emerald-50/40">
+            <div class="flex items-start gap-3">
+              <div class="w-11 h-11 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+                <i data-lucide="wallet" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">تعبئة رصيد بطاقتك عبر Whish Money</h3>
+                <p class="text-xs text-slate-600 mt-0.5">حوّل المبلغ على رقم Whish المحل وأرسل الإيصال لنشحن بطاقتك فوراً</p>
+              </div>
+            </div>
+            <button id="whishTopupBtn" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 shadow-sm">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> شحن عبر Whish
+            </button>
+          </div>
+
           <!-- Invite Friend Card -->
           <div class="clean-card rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div class="flex items-start gap-3">
@@ -664,6 +680,28 @@
         });
       } else if (state.tab === 'card') {
         main.innerHTML = renderCardTab(state.data.customer);
+        document.getElementById('whishTopupBtn')?.addEventListener('click', () => {
+          const whish = state.data.settings?.whishNumber || '71906604';
+          const c = state.data.customer;
+          const waMsg = `مرحباً Rinawi Tech، قمت بتحويل مبلغ عبر Whish Money لتعبئة رصيد بطاقتي:\n• الاسم: ${c.name}\n• الرقم: ${c.phone}`;
+          openModal(`
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="text-base font-extrabold text-slate-900">تعبئة الرصيد عبر Whish Money</h3>
+              <button type="button" id="closeWhishBtn" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center mb-4">
+              <span class="text-xs font-bold text-emerald-800 block mb-1">رقم Whish Money الخاص بمحل Rinawi Tech</span>
+              <div class="font-num text-2xl font-black text-slate-900 tracking-wider">${escapeHtml(whish)}</div>
+              <button type="button" id="copyWhishNumBtn" class="mt-2.5 px-4 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-700 text-xs font-bold hover:bg-emerald-100">نسخ الرقم</button>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed mb-4">بعد التحويل عبر Whish، اضغط الزر أدناه لإرسال صورة الإيصال عبر واتساب وسنقوم بإضافة المبلغ لبطاقتك فوراً.</p>
+            <a href="${buildWhatsAppUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2">
+              <i data-lucide="message-circle" class="w-4 h-4"></i> أرسلت التحويل — تأكيد عبر واتساب
+            </a>
+          `);
+          document.getElementById('closeWhishBtn')?.addEventListener('click', closeModal);
+          document.getElementById('copyWhishNumBtn')?.addEventListener('click', () => copyText(whish, 'تم نسخ رقم Whish Money'));
+        });
         document.getElementById('inviteBtn')?.addEventListener('click', () => {
           copyText(`استخدم كود الإحالة (${state.data.customer.referralCode}) في Rinawi Tech لتكسب كاش باك فوري!`, `تم نسخ الكود: ${state.data.customer.referralCode}`);
         });

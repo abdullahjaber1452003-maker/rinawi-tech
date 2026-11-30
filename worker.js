@@ -47,6 +47,7 @@ function createInitialDB() {
     settings: {
       shopName: 'Rinawi Tech',
       whatsappNumber: '96171906604',
+      whishNumber: '71906604',
       loyalty: { ...DEFAULT_LOYALTY },
       banner: {
         active: true,
@@ -122,6 +123,7 @@ function ensureSettingsDefaults(db) {
     referralBonusUsd: Number(db.settings.loyalty.referralBonusUsd ?? DEFAULT_LOYALTY.referralBonusUsd),
   };
   if (!db.settings.banner) db.settings.banner = createInitialDB().settings.banner;
+  if (!db.settings.whishNumber) db.settings.whishNumber = '71906604';
   if (!Array.isArray(db.customers)) db.customers = [];
   if (!Array.isArray(db.products)) db.products = [];
   if (!Array.isArray(db.repairs)) db.repairs = [];
@@ -337,6 +339,9 @@ export default {
         // Update settings (Banner, WhatsApp, Loyalty & Cashback Rules)
         if (request.method === 'PUT' && path === '/api/admin/settings') {
           const body = await request.json().catch(() => ({}));
+          if (body.whishNumber !== undefined) {
+            db.settings.whishNumber = normalizePhone(body.whishNumber) || '71906604';
+          }
           if (body.whatsappNumber !== undefined) {
             db.settings.whatsappNumber = normalizePhone(body.whatsappNumber) || '96171906604';
           }
@@ -443,25 +448,47 @@ export default {
           const cust = db.customers.find(c => c.phone === phone);
           if (!cust) return json({ error: 'الزبون غير موجود' }, 404);
 
+          const deductFromCard = Math.max(0, Number(Number(body.deductFromCard || 0).toFixed(2)));
+          if (deductFromCard > Number(cust.balance || 0)) {
+            return json({ error: 'مبلغ الخصم من البطاقة أكبر من الرصيد المتاح للزبون' }, 400);
+          }
+
+          const netCash = Math.max(0, Number((amount - deductFromCard).toFixed(2)));
           const credit = mode === 'fixed'
             ? Math.max(0, Number(fixedCredit.toFixed(2)))
-            : Math.max(0, Number(((amount * (Math.max(0, customPercent) / 100))).toFixed(2)));
+            : Math.max(0, Number(((netCash * (Math.max(0, customPercent) / 100))).toFixed(2)));
 
-          const title = String(body.title || '').trim()
+          const baseTitle = String(body.title || '').trim()
             || (mode === 'fixed' ? 'شراء جهاز (كاش باك ثابت)' : `فاتورة إكسسوارات/صيانة (كاش باك ${customPercent}%)`);
 
-          cust.balance = Number(((Number(cust.balance) || 0) + credit).toFixed(2));
-          db.transactions.unshift({
-            id: 'TX-' + Date.now(),
-            customerPhone: phone,
-            type: 'earn',
-            title,
-            invoiceAmount: amount,
-            creditDelta: credit,
-            date: todayISO(),
-          });
+          if (deductFromCard > 0) {
+            cust.balance = Number((Number(cust.balance) - deductFromCard).toFixed(2));
+            db.transactions.unshift({
+              id: 'TX-' + (Date.now() - 1),
+              customerPhone: phone,
+              type: 'redeem',
+              title: `خصم من البطاقة على فاتورة: ${baseTitle}`,
+              invoiceAmount: amount,
+              creditDelta: -deductFromCard,
+              date: todayISO(),
+            });
+          }
+
+          if (credit > 0 || deductFromCard === 0) {
+            cust.balance = Number(((Number(cust.balance) || 0) + credit).toFixed(2));
+            db.transactions.unshift({
+              id: 'TX-' + Date.now(),
+              customerPhone: phone,
+              type: 'earn',
+              title: baseTitle,
+              invoiceAmount: amount,
+              creditDelta: credit,
+              date: todayISO(),
+            });
+          }
+
           await saveDB(env, db);
-          return json({ ok: true, credit, balance: cust.balance });
+          return json({ ok: true, credit, deducted: deductFromCard, netCash, balance: cust.balance });
         }
 
         // Redeem balance

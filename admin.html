@@ -672,8 +672,27 @@
                     <span id="invPrevVal">$0.00</span>
                   </div>
                 </div>
+                <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2.5">
+                  <label class="flex items-center justify-between gap-2 text-xs font-extrabold text-blue-950 cursor-pointer">
+                    <span class="flex items-center gap-2">
+                      <input id="invUseCardCb" type="checkbox" class="rounded border-blue-400 text-blue-700" />
+                      💳 خصم من رصيد بطاقة الزبون مباشرة
+                    </span>
+                    <span id="invCustAvailBadge" class="font-num text-[11px] px-2 py-0.5 rounded-full bg-white border border-sky-200 text-emerald-700">متاح: $0.00</span>
+                  </label>
+                  <div id="invDeductWrap" class="hidden space-y-2 pt-1">
+                    <div class="flex gap-2">
+                      <input id="invDeductAmt" type="number" step="0.01" min="0" placeholder="المبلغ المخصوم من البطاقة $" class="flex-1 px-3 py-2 rounded-lg bg-white border border-blue-300 text-xs font-num font-bold text-slate-900" />
+                      <button type="button" id="invDeductMaxBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 text-[11px] font-bold whitespace-nowrap">كامل الرصيد</button>
+                    </div>
+                    <div class="flex items-center justify-between text-xs bg-white rounded-lg px-3 py-2 border border-sky-100">
+                      <span class="text-slate-600 font-bold">المطلوب كاش من الزبون:</span>
+                      <strong id="invNetCashVal" class="font-num text-blue-800 text-sm">$0.00</strong>
+                    </div>
+                  </div>
+                </div>
                 <input id="invTitle" type="text" placeholder="وصف الفاتورة (مثال: تبديل شاشة / إكسسوارات)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm text-slate-900" />
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 text-white font-bold text-sm shadow-sm">تسجيل وإضافة الرصيد</button>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 text-white font-bold text-sm shadow-sm">تسجيل الفاتورة وتحديث الرصيد</button>
               </form>
             </div>
 
@@ -711,6 +730,7 @@
                     </a>
                   </div>
                   <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200/80">
+                    <button type="button" data-topup="${escapeHtml(c.phone)}" class="topup-btn px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">+ شحن Whish/كاش</button>
                     <button type="button" data-bonus="${escapeHtml(c.phone)}" class="bonus-btn px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold">+ مكافأة/إحالة</button>
                     <button type="button" data-redeem="${escapeHtml(c.phone)}" class="redeem-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold">خصم رصيد</button>
                     <button type="button" data-hist="${escapeHtml(c.phone)}" class="hist-btn px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold">السجل</button>
@@ -725,6 +745,7 @@
     }
 
     function bindCustomers(loyalty) {
+      const custSel = document.getElementById('invCust');
       const modeSel = document.getElementById('invMode');
       const amtIn = document.getElementById('invAmt');
       const pctIn = document.getElementById('invPct');
@@ -732,33 +753,110 @@
       const pctWrap = document.getElementById('invPctWrap');
       const fixWrap = document.getElementById('invFixWrap');
       const prevVal = document.getElementById('invPrevVal');
+      const useCardCb = document.getElementById('invUseCardCb');
+      const deductWrap = document.getElementById('invDeductWrap');
+      const deductAmtIn = document.getElementById('invDeductAmt');
+      const availBadge = document.getElementById('invCustAvailBadge');
+      const netCashVal = document.getElementById('invNetCashVal');
+
+      const getSelectedCustBal = () => {
+        const c = state.db.customers.find(x => x.phone === custSel?.value);
+        return c ? Number(c.balance) || 0 : 0;
+      };
+
       const upd = () => {
+        const bal = getSelectedCustBal();
+        if (availBadge) availBadge.textContent = 'متاح: ' + formatUSDFixed(bal);
         const isFixed = modeSel.value === 'fixed';
         pctWrap.classList.toggle('hidden', isFixed);
         fixWrap.classList.toggle('hidden', !isFixed);
+        const useCard = Boolean(useCardCb?.checked);
+        deductWrap?.classList.toggle('hidden', !useCard);
+        const invAmt = Math.max(0, Number(amtIn.value) || 0);
+        const ded = useCard ? Math.min(bal, Math.max(0, Number(deductAmtIn?.value) || 0)) : 0;
+        const netCash = Math.max(0, invAmt - ded);
+        if (netCashVal) netCashVal.textContent = formatUSDFixed(netCash);
         const val = isFixed
           ? Math.max(0, Number(fixIn.value) || 0)
-          : Math.max(0, (Number(amtIn.value) || 0) * ((Number(pctIn.value) || 0) / 100));
+          : Math.max(0, netCash * ((Number(pctIn.value) || 0) / 100));
         prevVal.textContent = formatUSDFixed(val);
       };
-      [modeSel, amtIn, pctIn, fixIn].forEach(el => el?.addEventListener('input', upd));
-      modeSel?.addEventListener('change', upd);
+      [custSel, modeSel, amtIn, pctIn, fixIn, deductAmtIn].forEach(el => el?.addEventListener('input', upd));
+      [custSel, modeSel, useCardCb].forEach(el => el?.addEventListener('change', () => {
+        if (useCardCb?.checked && (!deductAmtIn.value || Number(deductAmtIn.value) === 0)) {
+          const maxD = Math.min(getSelectedCustBal(), Number(amtIn.value) || getSelectedCustBal());
+          deductAmtIn.value = maxD > 0 ? maxD.toFixed(2) : '';
+        }
+        upd();
+      }));
+      document.getElementById('invDeductMaxBtn')?.addEventListener('click', () => {
+        const maxD = Math.min(getSelectedCustBal(), Number(amtIn.value) || getSelectedCustBal());
+        deductAmtIn.value = maxD.toFixed(2);
+        upd();
+      });
+      upd();
 
       document.getElementById('invForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
+          const deduct = useCardCb?.checked ? Math.max(0, Number(deductAmtIn.value) || 0) : 0;
           const r = await adminApi('/api/admin/invoices', 'POST', {
-            phone: document.getElementById('invCust').value,
+            phone: custSel.value,
             mode: modeSel.value,
             percent: Number(pctIn.value) || 0,
             amount: Number(amtIn.value),
             fixedCredit: Number(fixIn.value) || 0,
+            deductFromCard: deduct,
             title: document.getElementById('invTitle').value.trim()
           });
-          showToast(`تمت إضافة ${formatUSDFixed(r.credit)} رصيد بنجاح`, 'success');
+          const msg = r.deducted > 0
+            ? `تم خصم ${formatUSDFixed(r.deducted)} من البطاقة (المطلوب كاش ${formatUSDFixed(r.netCash)}) وإضافة ${formatUSDFixed(r.credit)} كاش باك`
+            : `تمت إضافة ${formatUSDFixed(r.credit)} رصيد بنجاح`;
+          showToast(msg, 'success');
           await loadAdminState();
         } catch (err) { showToast(err.message, 'error'); }
       });
+
+      // Top-Up (Whish Money / Cash)
+      document.querySelectorAll('.topup-btn').forEach(b => b.addEventListener('click', () => {
+        const c = state.db.customers.find(x => x.phone === b.dataset.topup);
+        if (!c) return;
+        openModal(`
+          <h3 class="text-base font-extrabold text-slate-900 mb-1">شحن رصيد بطاقة — ${escapeHtml(c.name)}</h3>
+          <p class="text-xs text-slate-500 mb-3">الرصيد الحالي: <strong class="font-num text-emerald-600">${formatUSDFixed(c.balance)}</strong></p>
+          <form id="topupForm" class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">طريقة الشحن</label>
+              <select id="tuMethod" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm">
+                <option value="Whish Money">تحويل Whish Money</option>
+                <option value="كاش في المحل">دفع كاش في المحل</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">المبلغ المشحون ($)</label>
+              <input id="tuAmt" type="number" step="0.5" min="0.5" required placeholder="مثال: 20" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" />
+            </div>
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">تأكيد شحن البطاقة</button>
+              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">إلغاء</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('topupForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const amt = Number(document.getElementById('tuAmt').value);
+            const method = document.getElementById('tuMethod').value;
+            await adminApi(`/api/admin/customers/${encodeURIComponent(c.phone)}`, 'PATCH', {
+              bonusDelta: amt,
+              bonusTitle: `شحن رصيد البطاقة (${method})`
+            });
+            closeModal();
+            showToast(`تم شحن ${formatUSDFixed(amt)} في بطاقة ${c.name}`, 'success');
+            await loadAdminState();
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      }));
 
       document.getElementById('addCustForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1274,6 +1372,10 @@
               <label class="block text-xs font-bold text-slate-700 mb-1">رقم واتساب المحل (مع رمز الدولة بدون +)</label>
               <input id="waNum" type="tel" required value="${escapeHtml(db.settings.whatsappNumber)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
             </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">رقم Whish Money لشحن البطاقات</label>
+              <input id="whishNum" type="tel" value="${escapeHtml(db.settings.whishNumber || '71906604')}" placeholder="71906604" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
+            </div>
             <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 text-white font-bold text-sm">حفظ التعديلات</button>
           </form>
         </div>
@@ -1287,6 +1389,7 @@
         isActive = !isActive;
         await adminApi('/api/admin/settings', 'PUT', {
           whatsappNumber: document.getElementById('waNum').value,
+          whishNumber: document.getElementById('whishNum')?.value || '71906604',
           banner: { active: isActive, text: document.getElementById('bnrText').value, theme: selectedTheme }
         });
         showToast(isActive ? 'تم تفعيل الإعلان' : 'تم إخفاء الإعلان', 'success');
@@ -1301,6 +1404,7 @@
         e.preventDefault();
         await adminApi('/api/admin/settings', 'PUT', {
           whatsappNumber: document.getElementById('waNum').value,
+          whishNumber: document.getElementById('whishNum')?.value || '71906604',
           banner: { active: isActive, text: document.getElementById('bnrText').value, theme: selectedTheme }
         });
         showToast('تم حفظ الإعدادات بنجاح', 'success');
