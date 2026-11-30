@@ -78,7 +78,7 @@
           loyalty: { cashbackPercent: 3, minRedeemUsd: 10, welcomeGiftUsd: 1, referralBonusUsd: 2 },
           banner: { active: true, text: '', theme: 'blue' }
         },
-        customers: [], products: [], repairs: [], warranties: [], transactions: []
+        customers: [], products: [], repairs: [], warranties: [], transactions: [], redeemRequests: []
       }
     };
 
@@ -117,11 +117,34 @@
       return data;
     }
 
-    async function loadAdminState() {
+    let adminPollTimer = null;
+    async function loadAdminState(silent = false) {
+      const prevPending = (state.db.redeemRequests || []).filter(r => r.status === 'pending').map(r => r.id);
       const data = await adminApi('/api/admin/state');
       state.db = data;
       state.unlocked = true;
+      if (silent && prevPending.length) {
+        prevPending.forEach(id => {
+          const updated = (data.redeemRequests || []).find(r => r.id === id);
+          if (updated && updated.status === 'approved') {
+            showToast(`✓ وافق ${updated.customerName} وتم خصم ${formatUSDFixed(updated.amount)}!`, 'success');
+          } else if (updated && updated.status === 'rejected') {
+            showToast(`✕ رفض ${updated.customerName} طلب خصم ${formatUSDFixed(updated.amount)}`, 'error');
+          }
+        });
+      }
       render();
+      scheduleAdminPoll();
+    }
+    function scheduleAdminPoll() {
+      if (adminPollTimer) clearTimeout(adminPollTimer);
+      const hasPending = (state.db.redeemRequests || []).some(r => r.status === 'pending');
+      if (state.unlocked && hasPending) {
+        adminPollTimer = setTimeout(() => {
+          if (!document.hidden) loadAdminState(true).catch(() => {});
+          else scheduleAdminPoll();
+        }, 3500);
+      }
     }
 
     function openModal(html) {
@@ -589,7 +612,41 @@
       const q = state.custSearch.trim().toLowerCase();
       const list = db.customers.filter(c => !q || c.phone.includes(q) || c.name.toLowerCase().includes(q));
       const opts = db.customers.map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)}) — ${formatUSDFixed(c.balance)}</option>`).join('');
+      const pendingReqs = (db.redeemRequests || []).filter(r => r.status === 'pending');
+      const recentReqs = (db.redeemRequests || []).slice(0, 4);
+      const reqsPanel = recentReqs.length ? `
+        <div class="saas-card rounded-2xl p-4 mb-5 ${pendingReqs.length ? 'border-amber-300 bg-amber-50/40' : ''}">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <i data-lucide="bell-ring" class="w-4 h-4 ${pendingReqs.length ? 'text-amber-600' : 'text-blue-600'}"></i>
+              طلبات موافقة الزبائن على استخدام الرصيد ${pendingReqs.length ? `<span class="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-num">${pendingReqs.length} بانتظار الموافقة</span>` : ''}
+            </h3>
+            <span class="text-[11px] text-slate-500">${pendingReqs.length ? 'يتحدث تلقائياً كل 3 ثوانٍ...' : 'آخر الطلبات'}</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${recentReqs.map(r => `
+              <div class="p-3 rounded-xl bg-white border ${r.status === 'pending' ? 'border-amber-300' : r.status === 'approved' ? 'border-emerald-200' : 'border-rose-200'} flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(r.customerName)} <span class="font-num text-blue-700">${formatUSDFixed(r.amount)}</span></div>
+                  <div class="text-[11px] text-slate-500 truncate">${escapeHtml(r.title)}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${r.status === 'pending'
+                    ? `<span class="text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-100 text-amber-800">⏳ بانتظار الزبون</span>
+                       <button type="button" data-cancel-req="${r.id}" class="cancel-req-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 text-[11px] font-bold">إلغاء</button>`
+                    : r.status === 'approved'
+                      ? `<span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">✓ وافق وتم الخصم</span>`
+                      : `<span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">✕ مرفوض</span>`
+                  }
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+
       return `
+        ${reqsPanel}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div class="lg:col-span-5 space-y-5">
             <div class="saas-card rounded-2xl p-5">
@@ -641,7 +698,13 @@
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div class="text-sm font-extrabold text-slate-900">${escapeHtml(c.name)} <span class="font-num text-xs text-slate-500">(${escapeHtml(c.phone)})</span></div>
-                      <div class="text-xs text-emerald-700 font-num font-bold mt-0.5">الرصيد: ${formatUSDFixed(c.balance)} • <span class="text-slate-500 font-normal">كود: ${escapeHtml(c.referralCode)}</span></div>
+                      <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span class="text-xs text-emerald-700 font-num font-bold">الرصيد: ${formatUSDFixed(c.balance)}</span>
+                        ${Number(c.balance) >= Number(loyalty.minRedeemUsd)
+                          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">✓ مؤهّل للاستخدام</span>`
+                          : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">أقل من الحد الأدنى (${formatUSD(loyalty.minRedeemUsd)})</span>`
+                        }
+                      </div>
                     </div>
                     <a href="https://wa.me/${formatPhoneForWA(c.phone)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1">
                       <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> واتساب
@@ -743,27 +806,55 @@
         });
       }));
 
+      document.querySelectorAll('.cancel-req-btn').forEach(b => b.addEventListener('click', async () => {
+        await adminApi(`/api/admin/redeem-requests/${encodeURIComponent(b.dataset.cancelReq)}`, 'DELETE');
+        showToast('تم إلغاء طلب الخصم', 'info');
+        await loadAdminState();
+      }));
+
       document.querySelectorAll('.redeem-btn').forEach(b => b.addEventListener('click', () => {
         const c = state.db.customers.find(x => x.phone === b.dataset.redeem);
         if (!c) return;
+        const canUse = Number(c.balance) >= Number(loyalty.minRedeemUsd);
         openModal(`
-          <h3 class="text-base font-extrabold text-slate-900 mb-1">خصم رصيد — ${escapeHtml(c.name)}</h3>
-          <p class="text-xs text-slate-500 mb-3">الرصيد المتاح: <strong class="font-num text-emerald-600">${formatUSDFixed(c.balance)}</strong></p>
+          <h3 class="text-base font-extrabold text-slate-900 mb-1">استخدام / خصم رصيد — ${escapeHtml(c.name)}</h3>
+          <p class="text-xs text-slate-500 mb-3">الرصيد المتاح: <strong class="font-num text-emerald-600">${formatUSDFixed(c.balance)}</strong> ${canUse ? '• <span class="text-emerald-700 font-bold">مؤهّل للاستخدام ✓</span>' : `• <span class="text-amber-700 font-bold">أقل من الحد الأدنى (${formatUSD(loyalty.minRedeemUsd)})</span>`}</p>
           <form id="rdmForm" class="space-y-3">
-            <input id="rdmAmt" type="number" step="0.5" min="0.5" max="${c.balance}" required value="${Math.min(c.balance, loyalty.minRedeemUsd)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm" />
-            <input id="rdmNote" type="text" value="استخدام رصيد كارت الولاء" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm">تأكيد الخصم</button>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">المبلغ المراد استخدامه ($)</label>
+              <input id="rdmAmt" type="number" step="0.01" min="0.01" max="${c.balance}" required value="${Math.min(c.balance, loyalty.minRedeemUsd)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">السبب / الفاتورة</label>
+              <input id="rdmNote" type="text" value="استخدام رصيد كارت الولاء" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-bold text-sm shadow-sm">
+              🔔 إرسال طلب موافقة لهاتف الزبون
+            </button>
+            <button type="button" id="instantDeductBtn" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 font-bold text-xs transition">
+              أو خصم فوري مباشر (بدون انتظار موافقة)
+            </button>
           </form>
         `);
         document.getElementById('rdmForm').addEventListener('submit', async (e) => {
           e.preventDefault();
+          try {
+            await adminApi('/api/admin/redeem-requests', 'POST', {
+              phone: c.phone,
+              amount: Number(document.getElementById('rdmAmt').value),
+              title: document.getElementById('rdmNote').value.trim()
+            });
+            closeModal(); showToast('تم إرسال طلب الموافقة إلى هاتف الزبون', 'success'); await loadAdminState();
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+        document.getElementById('instantDeductBtn').addEventListener('click', async () => {
           try {
             await adminApi('/api/admin/redeem', 'POST', {
               phone: c.phone,
               amount: Number(document.getElementById('rdmAmt').value),
               title: document.getElementById('rdmNote').value.trim()
             });
-            closeModal(); showToast('تم خصم الرصيد بنجاح', 'success'); await loadAdminState();
+            closeModal(); showToast('تم خصم الرصيد فوراً', 'success'); await loadAdminState();
           } catch (err) { showToast(err.message, 'error'); }
         });
       }));

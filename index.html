@@ -127,7 +127,8 @@
         products: [],
         repairs: [],
         warranties: [],
-        transactions: []
+        transactions: [],
+        pendingRedeemRequests: []
       })
     };
 
@@ -225,7 +226,8 @@
             products: res.products || [],
             repairs: res.repairs || [],
             warranties: res.warranties || [],
-            transactions: res.transactions || []
+            transactions: res.transactions || [],
+            pendingRedeemRequests: res.pendingRedeemRequests || []
           };
           saveJSON(CACHE_KEY, state.data);
           renderApp();
@@ -259,7 +261,8 @@
             products: res.products || [],
             repairs: res.repairs || [],
             warranties: res.warranties || [],
-            transactions: res.transactions || []
+            transactions: res.transactions || [],
+            pendingRedeemRequests: res.pendingRedeemRequests || []
           };
           state.needName = false;
           saveJSON(SESSION_KEY, state.session);
@@ -279,6 +282,58 @@
       removeKey(CACHE_KEY);
       closeModal();
       renderApp();
+    }
+
+    async function respondToRedeemRequest(reqId, action) {
+      if (!state.session?.phone || !state.session?.token) return;
+      try {
+        const res = await apiFetch(`/api/customer/redeem-requests/${encodeURIComponent(reqId)}/respond`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Session-Token': state.session.token
+          },
+          body: JSON.stringify({ phone: state.session.phone, action })
+        });
+        if (res.ok) {
+          state.data = {
+            settings: res.settings,
+            customer: res.customer,
+            products: res.products || [],
+            repairs: res.repairs || [],
+            warranties: res.warranties || [],
+            transactions: res.transactions || [],
+            pendingRedeemRequests: res.pendingRedeemRequests || []
+          };
+          saveJSON(CACHE_KEY, state.data);
+          showToast(action === 'approve' ? '✓ تمت الموافقة وخصم الرصيد بنجاح' : 'تم رفض طلب الخصم', action === 'approve' ? 'success' : 'info');
+          renderApp();
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderPendingApprovalBox() {
+      const pending = state.data.pendingRedeemRequests || [];
+      if (!pending.length) return '';
+      return pending.map(r => `
+        <div class="max-w-2xl mx-auto mb-5 bg-white border-2 border-blue-600 rounded-2xl p-5 shadow-xl fade-in">
+          <div class="flex items-start gap-3 mb-4">
+            <div class="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+              <i data-lucide="bell-ring" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-sm sm:text-base font-black text-slate-900">طلب استخدام رصيد من Rinawi Tech</h3>
+              <p class="text-xs sm:text-sm text-slate-600 mt-0.5">يطلب المحل خصم <strong class="font-num text-blue-700 text-base">${formatUSDFixed(r.amount)}</strong> من رصيد كارتك (${escapeHtml(r.title)}).</p>
+            </div>
+          </div>
+          <div class="flex gap-2.5">
+            <button type="button" data-resp-id="${r.id}" data-resp-act="approve" class="resp-req-btn flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">✓ موافق على الخصم</button>
+            <button type="button" data-resp-id="${r.id}" data-resp-act="reject" class="resp-req-btn px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs sm:text-sm transition">✕ رفض</button>
+          </div>
+        </div>
+      `).join('');
     }
 
     function renderBanner() {
@@ -564,6 +619,15 @@
       const ov = document.getElementById('modalOverlay');
       document.getElementById('modalContent').innerHTML = html;
       ov.classList.remove('hidden'); ov.classList.add('flex');
+      if (loggedIn) {
+        const approvalHtml = renderPendingApprovalBox();
+        if (approvalHtml) {
+          main.insertAdjacentHTML('afterbegin', approvalHtml);
+          document.querySelectorAll('.resp-req-btn').forEach(btn => {
+            btn.addEventListener('click', () => respondToRedeemRequest(btn.dataset.respId, btn.dataset.respAct));
+          });
+        }
+      }
       if (window.lucide) lucide.createIcons();
     }
     function closeModal() {
@@ -648,6 +712,9 @@
     window.addEventListener('DOMContentLoaded', () => {
       renderApp();
       if (state.session) syncSessionFromCloud(true);
+      setInterval(() => {
+        if (state.session && !document.hidden) syncSessionFromCloud(true);
+      }, 4500);
     });
   </script>
 </body>

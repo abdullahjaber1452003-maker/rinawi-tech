@@ -108,6 +108,7 @@ function createInitialDB() {
     repairs: [],
     warranties: [],
     transactions: [],
+    redeemRequests: [],
   };
 }
 
@@ -126,6 +127,7 @@ function ensureSettingsDefaults(db) {
   if (!Array.isArray(db.repairs)) db.repairs = [];
   if (!Array.isArray(db.warranties)) db.warranties = [];
   if (!Array.isArray(db.transactions)) db.transactions = [];
+  if (!Array.isArray(db.redeemRequests)) db.redeemRequests = [];
   return db;
 }
 
@@ -173,6 +175,7 @@ function buildCustomerBundle(db, customer) {
     repairs: db.repairs.filter(r => r.customerPhone === customer.phone),
     warranties: db.warranties.filter(w => w.customerPhone === customer.phone),
     transactions: db.transactions.filter(t => t.customerPhone === customer.phone),
+    pendingRedeemRequests: db.redeemRequests.filter(r => r.customerPhone === customer.phone && r.status === 'pending'),
   };
 }
 
@@ -264,6 +267,51 @@ export default {
         return json({ ok: true, ...buildCustomerBundle(db, customer) });
       }
 
+      // 4) Customer approves or rejects a pending redeem request
+      if (request.method === 'POST' && path.startsWith('/api/customer/redeem-requests/') && path.endsWith('/respond')) {
+        const token = String(request.headers.get('X-Session-Token') || '').trim();
+        const body = await request.json().catch(() => ({}));
+        const phone = normalizePhone(body.phone);
+        const action = body.action === 'approve' ? 'approve' : 'reject';
+        const reqId = decodeURIComponent(path.replace('/api/customer/redeem-requests/', '').replace('/respond', ''));
+
+        if (!token || !phone) return json({ error: 'جلسة الدخول مفقودة' }, 401);
+        const db = await loadDB(env);
+        const customer = db.customers.find(c => c.phone === phone && c.sessionToken === token);
+        if (!customer) return json({ error: 'انتهت صلاحية الجلسة' }, 401);
+
+        const reqItem = db.redeemRequests.find(r => r.id === reqId && r.customerPhone === phone);
+        if (!reqItem) return json({ error: 'الطلب غير موجود' }, 404);
+        if (reqItem.status !== 'pending') return json({ error: 'تم الرد على هذا الطلب مسبقاً' }, 409);
+
+        if (action === 'approve') {
+          const amt = Number(reqItem.amount) || 0;
+          if (amt <= 0 || amt > Number(customer.balance)) {
+            reqItem.status = 'rejected';
+            await saveDB(env, db);
+            return json({ error: 'الرصيد الحالي غير كافٍ لإتمام الخصم' }, 400);
+          }
+          customer.balance = Number((Number(customer.balance) - amt).toFixed(2));
+          reqItem.status = 'approved';
+          reqItem.respondedAt = new Date().toISOString();
+          db.transactions.unshift({
+            id: 'TX-' + Date.now(),
+            customerPhone: phone,
+            type: 'redeem',
+            title: reqItem.title || 'استخدام رصيد كارت الولاء (بموافقة الزبون)',
+            invoiceAmount: 0,
+            creditDelta: -amt,
+            date: todayISO(),
+          });
+        } else {
+          reqItem.status = 'rejected';
+          reqItem.respondedAt = new Date().toISOString();
+        }
+
+        await saveDB(env, db);
+        return json({ ok: true, action, ...buildCustomerBundle(db, customer) });
+      }
+
       // ================= ADMIN ENDPOINTS =================
       if (path.startsWith('/api/admin')) {
         if (!isAdmin(request, env)) return json({ error: 'رمز الإدارة غير صحيح' }, 401);
@@ -282,6 +330,7 @@ export default {
             repairs: db.repairs,
             warranties: db.warranties,
             transactions: db.transactions,
+            redeemRequests: db.redeemRequests.slice(0, 30),
           });
         }
 
@@ -440,6 +489,41 @@ export default {
           });
           await saveDB(env, db);
           return json({ ok: true, balance: cust.balance });
+        }
+
+        // Redeem Requests (Require Customer Approval)
+        if (request.method === 'POST' && path === '/api/admin/redeem-requests') {
+          const body = await request.json().catch(() => ({}));
+          const phone = normalizePhone(body.phone);
+          const amount = Number(body.amount) || 0;
+          const title = String(body.title || '').trim() || 'استخدام رصيد كارت الولاء';
+
+          const cust = db.customers.find(c => c.phone === phone);
+          if (!cust) return json({ error: 'الزبون غير موجود' }, 404);
+          if (amount <= 0 || amount > Number(cust.balance)) {
+            return json({ error: 'المبلغ غير صالح أو أكبر من الرصيد المتاح' }, 400);
+          }
+
+          const reqItem = {
+            id: 'RDM-' + Math.floor(1000 + Math.random() * 9000),
+            customerPhone: phone,
+            customerName: cust.name,
+            amount: Number(amount.toFixed(2)),
+            title,
+            status: 'pending',
+            createdAt: new Date().toISOString(),
+          };
+          db.redeemRequests.unshift(reqItem);
+          db.redeemRequests = db.redeemRequests.slice(0, 50);
+          await saveDB(env, db);
+          return json({ ok: true, request: reqItem });
+        }
+
+        if (request.method === 'DELETE' && path.startsWith('/api/admin/redeem-requests/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/redeem-requests/', ''));
+          db.redeemRequests = db.redeemRequests.filter(r => r.id !== id);
+          await saveDB(env, db);
+          return json({ ok: true });
         }
 
         // Products: Bulk apply cashback % to all or category
