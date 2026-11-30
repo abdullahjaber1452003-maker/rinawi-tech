@@ -1935,10 +1935,8 @@
       }));
 
       document.getElementById('exportSalesCsvBtn')?.addEventListener('click', () => {
-        const header = 'التاريخ,المنتج,القسم,الكمية,المبيع,رأس المال,صافي الربح
-';
-        const rows = sales.map(s => `${s.date},"${String(s.name).replace(/"/g, '""')}","${s.category}",${s.qty},${s.totalSale},${s.totalCost},${s.profit}`).join('
-');
+        const header = 'التاريخ,المنتج,القسم,الكمية,المبيع,رأس المال,صافي الربح\n';
+        const rows = sales.map(s => `${s.date},"${String(s.name).replace(/"/g, '""')}","${s.category}",${s.qty},${s.totalSale},${s.totalCost},${s.profit}`).join('\n');
         const blob = new Blob(['﻿' + header + rows], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
