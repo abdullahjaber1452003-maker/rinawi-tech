@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة إدارة المحل | Rinawi Tech Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="config.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #050814; color: #f1f5f9; overflow-x: hidden; }
+    .font-num { font-family: 'Inter', 'Cairo', sans-serif; font-variant-numeric: tabular-nums; }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(18, 26, 50, 0.9), rgba(11, 16, 33, 0.95));
+      border: 1px solid rgba(139, 92, 246, 0.2);
+      box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.75);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#050814] text-slate-100">
+  <header class="sticky top-0 z-30 backdrop-blur-xl bg-[#050814]/90 border-b border-slate-800/80">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-blue-600 to-violet-600 flex items-center justify-center border border-white/15">
+          <span class="font-num font-extrabold text-sm text-white">RTP</span>
+        </div>
+        <div>
+          <h1 class="font-num font-extrabold text-base sm:text-lg text-white">Rinawi Tech <span class="text-xs font-sans px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">لوحة الإدارة</span></h1>
+        </div>
+      </div>
+
+      <div id="adminHeaderActions" class="flex items-center gap-2 hidden">
+        <button id="refreshAdminBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-sky-400"></i> تحديث
+        </button>
+        <button id="logoutAdminBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-xs font-bold text-rose-200">
+          قفل اللوحة
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="adminMain" class="max-w-6xl mx-auto px-4 py-6"></main>
+
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div id="modalContent" class="w-full max-w-md glass-card rounded-2xl p-5 border border-violet-500/30"></div>
+  </div>
+  <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <script>
+    const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
+    const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
+    const PIN_STORAGE_KEY = 'rinawi_admin_pin_v1';
+    const REPAIR_STAGES = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
+    const PRODUCT_CATEGORIES = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'صيانة وشاشات'];
+    const BANNER_THEMES = {
+      violet: { label: 'بنفسجي تقني', classes: 'from-violet-700 via-indigo-700 to-blue-700 text-white' },
+      blue:   { label: 'أزرق كهربائي', classes: 'from-blue-600 via-sky-600 to-cyan-600 text-white' },
+      emerald:{ label: 'أخضر عروض', classes: 'from-emerald-600 via-teal-600 to-cyan-700 text-white' },
+      amber:  { label: 'ذهبي مميز', classes: 'from-amber-600 via-orange-600 to-rose-600 text-white' },
+      rose:   { label: 'أحمر فلاش', classes: 'from-rose-600 via-pink-600 to-purple-700 text-white' }
+    };
+
+    const state = {
+      pin: (() => { try { return localStorage.getItem(PIN_STORAGE_KEY) || sessionStorage.getItem(PIN_STORAGE_KEY) || ''; } catch { return ''; } })(),
+      unlocked: false,
+      tab: 'customers',
+      search: '',
+      editingPriceId: null,
+      db: { settings: { whatsappNumber: '96171906604', banner: { active: true, text: '', theme: 'violet' } }, customers: [], products: [], repairs: [], warranties: [], transactions: [] }
+    };
+
+    function escapeHtml(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function formatUSD(n) { const v = Number(n) || 0; return '$' + v.toFixed(2).replace(/\.00$/, ''); }
+    function formatUSDFixed(n) { const v = Number(n) || 0; return '$' + v.toFixed(2); }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const cls = type === 'success' ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100'
+        : type === 'error' ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+        : 'bg-slate-900/95 border-violet-500/50 text-slate-100';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    async function adminApi(path, method = 'GET', body = null) {
+      if (!API_BASE) throw new Error('ضع رابط Cloudflare Worker في ملف config.js أولاً');
+      const opts = { method, headers: { 'X-Admin-Pin': state.pin } };
+      if (body !== null) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+      const res = await fetch(API_BASE + path, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'خطأ في السيرفر');
+      return data;
+    }
+
+    async function loadAdminState() {
+      const data = await adminApi('/api/admin/state');
+      state.db = data;
+      state.unlocked = true;
+      render();
+    }
+
+    function openModal(html) {
+      const ov = document.getElementById('modalOverlay');
+      document.getElementById('modalContent').innerHTML = html;
+      ov.classList.remove('hidden'); ov.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+    function closeModal() {
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.add('hidden'); ov.classList.remove('flex');
+    }
+    document.getElementById('modalOverlay').addEventListener('click', (e) => { if (e.target.id === 'modalOverlay') closeModal(); });
+
+    // Compress uploaded product image to lightweight JPEG data URL for KV storage
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 720;
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.78));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderLockScreen() {
+      return `
+        <div class="max-w-sm mx-auto py-12">
+          <div class="glass-card rounded-3xl p-6 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-violet-500/20 border border-violet-500/40 text-violet-300 flex items-center justify-center mb-4">
+              <i data-lucide="shield-check" class="w-7 h-7"></i>
+            </div>
+            <h2 class="text-lg font-extrabold text-white mb-1">دخول إدارة Rinawi Tech</h2>
+            <p class="text-xs text-slate-400 mb-5">يتم التحقق من رمز الإدارة مباشرة عبر سيرفر Cloudflare</p>
+            ${!API_BASE ? `<div class="mb-4 p-3 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-200 text-xs">ضع رابط Worker في <code class="font-num">config.js</code> أولاً.</div>` : ''}
+            <form id="adminLoginForm" class="space-y-3 text-right">
+              <input id="adminPinIn" type="password" inputmode="numeric" required placeholder="رمز الإدارة (ADMIN_PIN)" class="w-full text-center tracking-[0.4em] text-lg font-num font-bold py-3 rounded-xl bg-slate-950 border border-slate-700 text-white" />
+              <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input id="rememberDeviceCb" type="checkbox" checked class="rounded border-slate-600" />
+                إبقاء اللوحة مفتوحة على هذا الجهاز (لابتوب المحل)
+              </label>
+              <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-l from-violet-600 to-blue-600 text-white font-bold text-sm">فتح لوحة التحكم</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const main = document.getElementById('adminMain');
+      document.getElementById('adminHeaderActions').classList.toggle('hidden', !state.unlocked);
+
+      if (!state.unlocked) {
+        main.innerHTML = renderLockScreen();
+        document.getElementById('adminLoginForm')?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const pin = document.getElementById('adminPinIn').value.trim();
+          const remember = document.getElementById('rememberDeviceCb').checked;
+          state.pin = pin;
+          try {
+            await adminApi('/api/admin/verify', 'POST');
+            try {
+              if (remember) localStorage.setItem(PIN_STORAGE_KEY, pin);
+              else sessionStorage.setItem(PIN_STORAGE_KEY, pin);
+            } catch {}
+            await loadAdminState();
+            showToast('تم فتح لوحة الإدارة بنجاح', 'success');
+          } catch (err) {
+            state.pin = '';
+            showToast(err.message, 'error');
+          }
+        });
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      const db = state.db;
+      const totalBal = db.customers.reduce((s, c) => s + (Number(c.balance) || 0), 0);
+      const activeReps = db.repairs.filter(r => r.stageIndex < 3).length;
+
+      const tabs = [
+        { id: 'customers', label: 'الزبائن والكاش باك', icon: 'users' },
+        { id: 'products', label: 'إدارة البضاعة', icon: 'package' },
+        { id: 'repairs', label: 'الصيانة والكفالات', icon: 'wrench' },
+        { id: 'banner', label: 'الإعلان والواتساب', icon: 'megaphone' }
+      ];
+
+      let body = '';
+      if (state.tab === 'customers') body = renderCustomersSection(db);
+      else if (state.tab === 'products') body = renderProductsSection(db);
+      else if (state.tab === 'repairs') body = renderRepairsSection(db);
+      else body = renderBannerSection(db);
+
+      main.innerHTML = `
+        <div class="space-y-5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="glass-card rounded-2xl p-4"><span class="text-xs text-slate-400">عدد الزبائن</span><div class="font-num text-2xl font-black text-white mt-1">${db.customers.length}</div></div>
+            <div class="glass-card rounded-2xl p-4"><span class="text-xs text-slate-400">مجموع الرصيد الفعّال</span><div class="font-num text-2xl font-black text-emerald-400 mt-1">${formatUSDFixed(totalBal)}</div></div>
+            <div class="glass-card rounded-2xl p-4"><span class="text-xs text-slate-400">أجهزة قيد الصيانة</span><div class="font-num text-2xl font-black text-amber-300 mt-1">${activeReps}</div></div>
+            <div class="glass-card rounded-2xl p-4"><span class="text-xs text-slate-400">المنتجات المعروضة</span><div class="font-num text-2xl font-black text-violet-300 mt-1">${db.products.length}</div></div>
+          </div>
+
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            ${tabs.map(t => `<button type="button" data-tab="${t.id}" class="adm-tab-btn flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap border ${state.tab === t.id ? 'bg-gradient-to-l from-violet-600 to-blue-600 text-white border-transparent' : 'bg-slate-900 text-slate-300 border-slate-700'}"><i data-lucide="${t.icon}" class="w-4 h-4"></i>${t.label}</button>`).join('')}
+          </div>
+
+          <div>${body}</div>
+        </div>
+      `;
+
+      document.querySelectorAll('.adm-tab-btn').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; render(); }));
+      if (state.tab === 'customers') bindCustomers();
+      else if (state.tab === 'products') bindProducts();
+      else if (state.tab === 'repairs') bindRepairs();
+      else bindBanner();
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderCustomersSection(db) {
+      const q = state.search.trim().toLowerCase();
+      const list = db.customers.filter(c => !q || c.phone.includes(q) || c.name.toLowerCase().includes(q));
+      const opts = db.customers.map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)}) — ${formatUSDFixed(c.balance)}</option>`).join('');
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 space-y-5">
+            <div class="glass-card rounded-2xl p-5">
+              <h3 class="text-sm font-extrabold text-white mb-3">تسجيل فاتورة جديدة</h3>
+              <form id="invForm" class="space-y-3">
+                <select id="invCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm text-white">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
+                <select id="invMode" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm text-white">
+                  <option value="percent3">إكسسوارات / صيانة (كاش باك 3%)</option>
+                  <option value="fixed">جهاز (مبلغ كاش باك ثابت $)</option>
+                </select>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="invAmt" type="number" step="0.5" min="1" required placeholder="قيمة الفاتورة $" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-num" />
+                  <input id="invFixed" type="number" step="0.5" min="0" placeholder="كاش باك ثابت $" class="hidden px-3 py-2.5 rounded-xl bg-slate-950 border border-violet-500 text-sm text-white font-num" />
+                  <div id="invPrev" class="px-3 py-2.5 rounded-xl bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 text-sm font-num font-bold">$0.00</div>
+                </div>
+                <input id="invTitle" type="text" placeholder="وصف الفاتورة (اختياري)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs sm:text-sm text-white" />
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-violet-600 to-blue-600 text-white font-bold text-sm">تسجيل وإضافة الرصيد</button>
+              </form>
+            </div>
+            <div class="glass-card rounded-2xl p-5">
+              <h3 class="text-sm font-extrabold text-white mb-3">إضافة زبون جديد (+ هدية $1)</h3>
+              <form id="addCustForm" class="space-y-3">
+                <input id="ncName" type="text" required placeholder="اسم الزبون" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input id="ncPhone" type="tel" required placeholder="رقم الهاتف" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-num" />
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">حفظ الزبون</button>
+              </form>
+            </div>
+          </div>
+          <div class="lg:col-span-7 glass-card rounded-2xl p-5 space-y-3">
+            <div class="flex flex-col sm:flex-row justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-white">الزبائن (${list.length})</h3>
+              <input id="custSearchIn" type="search" value="${escapeHtml(state.search)}" placeholder="بحث برقم الهاتف أو الاسم..." class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white sm:w-60" />
+            </div>
+            <div class="space-y-2.5 max-h-[540px] overflow-y-auto">
+              ${list.length ? list.map(c => `
+                <div class="p-3.5 rounded-xl bg-slate-950/75 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-extrabold text-white">${escapeHtml(c.name)} <span class="font-num text-xs text-slate-400">(${escapeHtml(c.phone)})</span></div>
+                    <div class="text-xs text-emerald-400 font-num font-bold">الرصيد: ${formatUSDFixed(c.balance)}</div>
+                  </div>
+                  <button type="button" data-redeem="${escapeHtml(c.phone)}" class="redeem-btn px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/40 text-xs font-bold">خصم رصيد</button>
+                </div>
+              `).join('') : '<p class="text-xs text-slate-400 text-center py-8">لا يوجد زبائن بعد</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindCustomers() {
+      const modeSel = document.getElementById('invMode');
+      const amtIn = document.getElementById('invAmt');
+      const fixIn = document.getElementById('invFixed');
+      const prev = document.getElementById('invPrev');
+      const upd = () => {
+        const isFixed = modeSel.value === 'fixed';
+        fixIn.classList.toggle('hidden', !isFixed);
+        prev.classList.toggle('hidden', isFixed);
+        if (!isFixed) prev.textContent = formatUSDFixed((Number(amtIn.value) || 0) * 0.03);
+      };
+      modeSel?.addEventListener('change', upd);
+      amtIn?.addEventListener('input', upd);
+
+      document.getElementById('invForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const r = await adminApi('/api/admin/invoices', 'POST', {
+            phone: document.getElementById('invCust').value,
+            mode: modeSel.value,
+            amount: Number(amtIn.value),
+            fixedCredit: Number(fixIn.value) || 0,
+            title: document.getElementById('invTitle').value.trim()
+          });
+          showToast(`تمت إضافة ${formatUSDFixed(r.credit)} رصيد بنجاح`, 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+
+      document.getElementById('addCustForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('/api/admin/customers', 'POST', {
+            name: document.getElementById('ncName').value.trim(),
+            phone: document.getElementById('ncPhone').value.trim()
+          });
+          showToast('تمت إضافة الزبون مع هدية $1', 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+
+      document.getElementById('custSearchIn')?.addEventListener('input', (e) => {
+        state.search = e.target.value;
+        const pos = e.target.selectionStart;
+        render();
+        const el = document.getElementById('custSearchIn');
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      });
+
+      document.querySelectorAll('.redeem-btn').forEach(b => b.addEventListener('click', () => {
+        const c = state.db.customers.find(x => x.phone === b.dataset.redeem);
+        if (!c) return;
+        openModal(`
+          <h3 class="text-base font-extrabold text-white mb-2">خصم رصيد — ${escapeHtml(c.name)}</h3>
+          <p class="text-xs text-slate-400 mb-3">الرصيد المتاح: <strong class="font-num text-emerald-400">${formatUSDFixed(c.balance)}</strong></p>
+          <form id="rdmForm" class="space-y-3">
+            <input id="rdmAmt" type="number" step="0.5" min="0.5" max="${c.balance}" required value="${Math.min(c.balance, 10)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-num text-sm" />
+            <input id="rdmNote" type="text" value="استخدام رصيد كارت الولاء" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm">تأكيد الخصم</button>
+          </form>
+        `);
+        document.getElementById('rdmForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            await adminApi('/api/admin/redeem', 'POST', {
+              phone: c.phone,
+              amount: Number(document.getElementById('rdmAmt').value),
+              title: document.getElementById('rdmNote').value.trim()
+            });
+            closeModal();
+            showToast('تم خصم الرصيد بنجاح', 'success');
+            await loadAdminState();
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      }));
+    }
+
+    function renderProductsSection(db) {
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 glass-card rounded-2xl p-5 h-fit">
+            <h3 class="text-sm font-extrabold text-white mb-3">إضافة منتج جديد</h3>
+            <form id="addProdForm" class="space-y-3">
+              <input id="pName" type="text" required placeholder="اسم المنتج" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+              <div class="grid grid-cols-2 gap-2">
+                <select id="pCat" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">${PRODUCT_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+                <select id="pStatus" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"><option>متوفر</option><option>آخر قطعة</option><option>نفد</option></select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="pPrice" type="number" step="0.5" min="1" required placeholder="السعر ($)" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-num" />
+                <input id="pCash" type="number" step="0.5" min="0" required placeholder="الكاش باك ($)" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-num" />
+              </div>
+              <input id="pImgUrl" type="url" placeholder="رابط الصورة (اختياري)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-num" />
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">أو اختر صورة مباشرة من جهازك:</label>
+                <input id="pImgFile" type="file" accept="image/*" class="w-full text-xs text-slate-300" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-violet-600 to-blue-600 text-white font-bold text-sm">نشر المنتج</button>
+            </form>
+          </div>
+          <div class="lg:col-span-7 glass-card rounded-2xl p-5 space-y-2.5">
+            <h3 class="text-sm font-extrabold text-white">البضاعة المعروضة (${db.products.length})</h3>
+            ${db.products.map(p => `
+              <div class="p-3 rounded-xl bg-slate-950/75 border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img src="${escapeHtml(p.image || 'assets/phones.jpg')}" class="w-12 h-12 rounded-lg object-cover border border-slate-700 shrink-0" />
+                  <div class="min-w-0">
+                    <div class="text-sm font-bold text-white truncate">${escapeHtml(p.name)}</div>
+                    <div class="text-xs text-slate-400">${escapeHtml(p.category)} • كاش باك ${formatUSD(p.cashback)}</div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${state.editingPriceId === p.id ? `
+                    <input id="ep_${p.id}" type="number" value="${p.price}" class="w-20 px-2 py-1 rounded bg-slate-900 border border-sky-400 text-xs font-num text-white" />
+                    <button type="button" data-save-p="${p.id}" class="save-p-btn px-2 py-1 rounded bg-emerald-600 text-xs font-bold text-white">حفظ</button>
+                  ` : `<button type="button" data-edit-p="${p.id}" class="edit-p-btn px-2.5 py-1 rounded bg-slate-800 text-xs font-num font-bold text-white">${formatUSD(p.price)} ✎</button>`}
+                  ${['متوفر', 'آخر قطعة', 'نفد'].map(st => `<button type="button" data-pid="${p.id}" data-st="${st}" class="st-btn px-2 py-1 rounded text-[11px] font-bold ${p.status === st ? 'bg-violet-600 text-white' : 'bg-slate-900 text-slate-400'}">${st}</button>`).join('')}
+                  <button type="button" data-del-p="${p.id}" class="del-p-btn px-2 py-1 rounded bg-rose-600/20 text-rose-300 text-xs">حذف</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function bindProducts() {
+      document.getElementById('addProdForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          let image = document.getElementById('pImgUrl').value.trim();
+          const file = document.getElementById('pImgFile').files[0];
+          if (file) image = await compressImageFile(file);
+          await adminApi('/api/admin/products', 'POST', {
+            name: document.getElementById('pName').value.trim(),
+            category: document.getElementById('pCat').value,
+            status: document.getElementById('pStatus').value,
+            price: Number(document.getElementById('pPrice').value),
+            cashback: Number(document.getElementById('pCash').value),
+            image: image || 'assets/phones.jpg'
+          });
+          showToast('تمت إضافة المنتج', 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+
+      document.querySelectorAll('.edit-p-btn').forEach(b => b.addEventListener('click', () => { state.editingPriceId = b.dataset.editP; render(); }));
+      document.querySelectorAll('.save-p-btn').forEach(b => b.addEventListener('click', async () => {
+        const id = b.dataset.saveP;
+        const val = Number(document.getElementById('ep_' + id)?.value);
+        if (val > 0) {
+          await adminApi(`/api/admin/products/${encodeURIComponent(id)}`, 'PATCH', { price: val });
+          state.editingPriceId = null;
+          showToast('تم تحديث السعر', 'success');
+          await loadAdminState();
+        }
+      }));
+      document.querySelectorAll('.st-btn').forEach(b => b.addEventListener('click', async () => {
+        await adminApi(`/api/admin/products/${encodeURIComponent(b.dataset.pid)}`, 'PATCH', { status: b.dataset.st });
+        showToast('تم تحديث الحالة', 'success');
+        await loadAdminState();
+      }));
+      document.querySelectorAll('.del-p-btn').forEach(b => b.addEventListener('click', async () => {
+        await adminApi(`/api/admin/products/${encodeURIComponent(b.dataset.delP)}`, 'DELETE');
+        showToast('تم حذف المنتج', 'info');
+        await loadAdminState();
+      }));
+    }
+
+    function renderRepairsSection(db) {
+      const opts = db.customers.map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('');
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 space-y-5">
+            <div class="glass-card rounded-2xl p-5">
+              <h3 class="text-sm font-extrabold text-white mb-3">إضافة جهاز للصيانة</h3>
+              <form id="repForm" class="space-y-3">
+                <select id="rCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
+                <input id="rDev" type="text" required placeholder="اسم الجهاز (مثال: iPhone 15 Pro)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input id="rIssue" type="text" required placeholder="العطل المطلوب إصلاحه" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <input id="rCost" type="number" min="0" placeholder="التكلفة التقديرية ($)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-num" />
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-violet-600 to-blue-600 text-white font-bold text-sm">إضافة للصيانة</button>
+              </form>
+            </div>
+            <div class="glass-card rounded-2xl p-5">
+              <h3 class="text-sm font-extrabold text-white mb-3">إصدار كفالة رقمية لزبون</h3>
+              <form id="wrnForm" class="space-y-3">
+                <select id="wCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
+                <input id="wItem" type="text" required placeholder="اسم الجهاز أو القطعة" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="wImei" type="text" required placeholder="IMEI / السيريال" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white font-num" />
+                  <select id="wMonths" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white"><option value="1">1 شهر</option><option value="3" selected>3 أشهر</option><option value="6">6 أشهر</option><option value="12">12 شهر</option></select>
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">إصدار الكفالة</button>
+              </form>
+            </div>
+          </div>
+          <div class="lg:col-span-7 glass-card rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-white">أجهزة الصيانة (${db.repairs.length})</h3>
+            ${db.repairs.length ? db.repairs.map(r => `
+              <div class="p-4 rounded-xl bg-slate-950/75 border border-slate-800 space-y-3">
+                <div class="flex justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-extrabold text-white">${escapeHtml(r.deviceName)} <span class="text-xs text-sky-400 font-num">(${escapeHtml(r.customerPhone)})</span></div>
+                    <div class="text-xs text-slate-400">${escapeHtml(r.issue)}</div>
+                  </div>
+                  ${r.stageIndex < 3 ? `<button type="button" data-adv="${r.id}" data-next="${r.stageIndex + 1}" class="adv-btn px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-bold">المرحلة التالية ←</button>` : `<span class="text-xs font-bold text-emerald-400">جاهز للتسليم ✓</span>`}
+                </div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  ${REPAIR_STAGES.map((st, idx) => `<button type="button" data-adv="${r.id}" data-next="${idx}" class="adv-btn py-1.5 rounded-lg text-[10px] sm:text-xs font-bold border ${r.stageIndex === idx ? 'bg-sky-500/25 border-sky-400 text-sky-200' : 'bg-slate-900 border-slate-800 text-slate-400'}">${st}</button>`).join('')}
+                </div>
+              </div>
+            `).join('') : '<p class="text-xs text-slate-400 text-center py-8">لا توجد أجهزة بالصيانة حالياً</p>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function bindRepairs() {
+      document.getElementById('repForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('/api/admin/repairs', 'POST', {
+            customerPhone: document.getElementById('rCust').value,
+            deviceName: document.getElementById('rDev').value.trim(),
+            issue: document.getElementById('rIssue').value.trim(),
+            estimatedCost: Number(document.getElementById('rCost').value) || 0
+          });
+          showToast('تمت إضافة الجهاز للصيانة', 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+      document.getElementById('wrnForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('/api/admin/warranties', 'POST', {
+            customerPhone: document.getElementById('wCust').value,
+            itemName: document.getElementById('wItem').value.trim(),
+            imei: document.getElementById('wImei').value.trim(),
+            durationMonths: Number(document.getElementById('wMonths').value)
+          });
+          showToast('تم إصدار الكفالة الرقمية', 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+      document.querySelectorAll('.adv-btn').forEach(b => b.addEventListener('click', async () => {
+        await adminApi(`/api/admin/repairs/${encodeURIComponent(b.dataset.adv)}`, 'PATCH', { stageIndex: Number(b.dataset.next) });
+        showToast('تم تحديث مرحلة الصيانة', 'success');
+        await loadAdminState();
+      }));
+    }
+
+    function renderBannerSection(db) {
+      const b = db.settings.banner || { active: true, text: '', theme: 'violet' };
+      return `
+        <div class="max-w-2xl mx-auto glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">الإعلان الظاهر للزبائن ورقم الواتساب</h3>
+            <button type="button" id="toggleBnrBtn" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${b.active ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-800 text-slate-400 border-slate-700'}">${b.active ? 'مفعّل ✓' : 'مخفي'}</button>
+          </div>
+          <form id="bnrForm" class="space-y-4">
+            <textarea id="bnrText" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white">${escapeHtml(b.text)}</textarea>
+            <div class="flex flex-wrap gap-2">
+              ${Object.entries(BANNER_THEMES).map(([k, v]) => `<button type="button" data-th="${k}" class="th-btn px-3 py-2 rounded-xl text-xs font-bold bg-gradient-to-l ${v.classes} ${b.theme === k ? 'ring-2 ring-white' : 'opacity-70'}">${v.label}</button>`).join('')}
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">رقم واتساب المحل (مع رمز الدولة بدون +)</label>
+              <input id="waNum" type="tel" required value="${escapeHtml(db.settings.whatsappNumber)}" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white font-num" />
+            </div>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-l from-violet-600 to-blue-600 text-white font-bold text-sm">حفظ التعديلات على السحابة</button>
+          </form>
+        </div>
+      `;
+    }
+
+    function bindBanner() {
+      let selectedTheme = state.db.settings.banner?.theme || 'violet';
+      let isActive = Boolean(state.db.settings.banner?.active);
+
+      document.getElementById('toggleBnrBtn')?.addEventListener('click', async () => {
+        isActive = !isActive;
+        await adminApi('/api/admin/settings', 'PUT', {
+          whatsappNumber: document.getElementById('waNum').value,
+          banner: { active: isActive, text: document.getElementById('bnrText').value, theme: selectedTheme }
+        });
+        showToast(isActive ? 'تم تفعيل الإعلان' : 'تم إخفاء الإعلان', 'success');
+        await loadAdminState();
+      });
+
+      document.querySelectorAll('.th-btn').forEach(b => b.addEventListener('click', () => {
+        selectedTheme = b.dataset.th;
+        state.db.settings.banner.theme = selectedTheme;
+        render();
+      }));
+
+      document.getElementById('bnrForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await adminApi('/api/admin/settings', 'PUT', {
+          whatsappNumber: document.getElementById('waNum').value,
+          banner: { active: isActive, text: document.getElementById('bnrText').value, theme: selectedTheme }
+        });
+        showToast('تم حفظ الإعدادات بنجاح', 'success');
+        await loadAdminState();
+      });
+    }
+
+    document.getElementById('refreshAdminBtn').addEventListener('click', () => loadAdminState().then(() => showToast('تم التحديث', 'success')).catch(e => showToast(e.message, 'error')));
+    document.getElementById('logoutAdminBtn').addEventListener('click', () => {
+      state.pin = ''; state.unlocked = false;
+      try { localStorage.removeItem(PIN_STORAGE_KEY); sessionStorage.removeItem(PIN_STORAGE_KEY); } catch {}
+      render();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (state.pin && API_BASE) {
+        loadAdminState().catch(() => { state.pin = ''; state.unlocked = false; render(); });
+      } else {
+        render();
+      }
+    });
+  </script>
+</body>
+</html>
