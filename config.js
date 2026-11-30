@@ -1,7 +1,5 @@
-// ضع رابط الـ Cloudflare Worker الخاص بك هنا بعد نشره (بدون / في النهاية)
-// مثال: 'https://rinawi-api.abdullah.workers.dev'
 window.RINAWI_CONFIG = {
-  API_BASE: '', // اتركه فارغاً للتجربة المحلية فقط، ثم ضع رابط الـ Worker هنا للربط السحابي
+  API_BASE: 'https://rinawi-kv.abdullahjaber1452003.workers.dev',
   SHOP_NAME: 'Rinawi Tech',
   DEFAULT_WHATSAPP: '96171906604'
 };
