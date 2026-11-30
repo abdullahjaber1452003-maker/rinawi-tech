@@ -95,6 +95,31 @@
       return state.db.settings?.loyalty || { cashbackPercent: 3, minRedeemUsd: 10, welcomeGiftUsd: 1, referralBonusUsd: 2 };
     }
 
+    function formatCustomerOption(c, withBalance = false) {
+      const idTag = c.id ? ` • ${c.id}` : '';
+      const balTag = withBalance ? ` — ${formatUSDFixed(c.balance)}` : '';
+      return `${escapeHtml(c.name)} (${escapeHtml(c.phone)}${escapeHtml(idTag)})${balTag}`;
+    }
+
+    function bindCustomerSearchFilter(inputId, selectId, withBalance = false, onChangeCb = null) {
+      const inp = document.getElementById(inputId);
+      const sel = document.getElementById(selectId);
+      if (!inp || !sel) return;
+      inp.addEventListener('input', () => {
+        const q = inp.value.trim().toLowerCase();
+        const matches = state.db.customers.filter(c =>
+          !q ||
+          (c.name || '').toLowerCase().includes(q) ||
+          (c.phone || '').toLowerCase().includes(q) ||
+          (c.id || '').toLowerCase().includes(q)
+        );
+        sel.innerHTML = matches.length
+          ? matches.map(c => `<option value="${escapeHtml(c.phone)}">${formatCustomerOption(c, withBalance)}</option>`).join('')
+          : '<option value="">لا يوجد زبون مطابق للبحث</option>';
+        if (onChangeCb) onChangeCb();
+      });
+    }
+
     function showToast(msg, type = 'info') {
       const box = document.getElementById('toastContainer');
       const cls = type === 'success' ? 'bg-emerald-600 text-white'
@@ -610,8 +635,8 @@
     /* ================= 3. CUSTOMERS & INVOICES ================= */
     function renderCustomersTab(db, loyalty) {
       const q = state.custSearch.trim().toLowerCase();
-      const list = db.customers.filter(c => !q || c.phone.includes(q) || c.name.toLowerCase().includes(q));
-      const opts = db.customers.map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)}) — ${formatUSDFixed(c.balance)}</option>`).join('');
+      const list = db.customers.filter(c => !q || c.phone.includes(q) || c.name.toLowerCase().includes(q) || (c.id || '').toLowerCase().includes(q));
+      const opts = db.customers.map(c => `<option value="${escapeHtml(c.phone)}">${formatCustomerOption(c, true)}</option>`).join('');
       const pendingReqs = (db.redeemRequests || []).filter(r => r.status === 'pending');
       const recentReqs = (db.redeemRequests || []).slice(0, 4);
       const reqsPanel = recentReqs.length ? `
@@ -652,7 +677,10 @@
             <div class="saas-card rounded-2xl p-5">
               <h3 class="text-sm font-extrabold text-slate-900 mb-3.5 flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4 text-blue-600"></i> تسجيل فاتورة وكاش باك</h3>
               <form id="invForm" class="space-y-3">
-                <select id="invCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm text-slate-900">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
+                <div class="space-y-1.5">
+                  <input id="invCustSearch" type="search" placeholder="🔍 ابحث بالاسم أو الهاتف أو الرقم التعريفي (CUST)..." class="w-full px-3 py-2 rounded-xl bg-white border border-sky-200 focus:border-blue-500 focus:outline-none text-xs text-slate-900" />
+                  <select id="invCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm text-slate-900">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                   <select id="invMode" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900">
                     <option value="percent">نسبة مئوية (%)</option>
@@ -709,14 +737,14 @@
           <div class="lg:col-span-7 saas-card rounded-2xl p-5 space-y-4">
             <div class="flex flex-col sm:flex-row justify-between gap-2">
               <h3 class="text-sm font-extrabold text-slate-900">الزبائن (${list.length})</h3>
-              <input id="custSearchIn" type="search" value="${escapeHtml(state.custSearch)}" placeholder="بحث برقم الهاتف أو الاسم..." class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 sm:w-60" />
+              <input id="custSearchIn" type="search" value="${escapeHtml(state.custSearch)}" placeholder="بحث بالاسم، الهاتف، أو CUST-ID..." class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 sm:w-60" />
             </div>
             <div class="space-y-3 max-h-[600px] overflow-y-auto">
               ${list.length ? list.map(c => `
                 <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2.5">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div class="text-sm font-extrabold text-slate-900">${escapeHtml(c.name)} <span class="font-num text-xs text-slate-500">(${escapeHtml(c.phone)})</span></div>
+                      <div class="text-sm font-extrabold text-slate-900">${escapeHtml(c.name)} <span class="font-num text-xs text-slate-500">(${escapeHtml(c.phone)})</span> <span class="font-num text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600">${escapeHtml(c.id || '')}</span></div>
                       <div class="flex flex-wrap items-center gap-1.5 mt-1">
                         <span class="text-xs text-emerald-700 font-num font-bold">الرصيد: ${formatUSDFixed(c.balance)}</span>
                         ${Number(c.balance) >= Number(loyalty.minRedeemUsd)
@@ -795,6 +823,7 @@
         upd();
       });
       upd();
+      bindCustomerSearchFilter('invCustSearch', 'invCust', true, upd);
 
       document.getElementById('invForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1220,7 +1249,7 @@
 
     /* ================= 5. REPAIRS & WARRANTIES ================= */
     function renderRepairsTab(db) {
-      const opts = db.customers.map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('');
+      const opts = db.customers.map(c => `<option value="${escapeHtml(c.phone)}">${formatCustomerOption(c, false)}</option>`).join('');
       const wq = state.wrnSearch.trim().toLowerCase();
       const wrns = db.warranties.filter(w => !wq || w.imei.toLowerCase().includes(wq) || w.itemName.toLowerCase().includes(wq) || w.customerPhone.includes(wq));
 
@@ -1231,7 +1260,10 @@
               <div class="saas-card rounded-2xl p-5">
                 <h3 class="text-sm font-extrabold text-slate-900 mb-3">إضافة جهاز للصيانة</h3>
                 <form id="repForm" class="space-y-3">
-                  <select id="rCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
+                  <div class="space-y-1.5">
+                    <input id="rCustSearch" type="search" placeholder="🔍 ابحث بالاسم أو الهاتف أو الرقم التعريفي (CUST)..." class="w-full px-3 py-2 rounded-xl bg-white border border-sky-200 focus:border-blue-500 focus:outline-none text-xs text-slate-900" />
+                    <select id="rCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
+                  </div>
                   <input id="rDev" type="text" required placeholder="اسم الجهاز" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
                   <input id="rIssue" type="text" required placeholder="العطل المطلوب إصلاحه" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
                   <div class="grid grid-cols-2 gap-2">
@@ -1244,7 +1276,10 @@
               <div class="saas-card rounded-2xl p-5">
                 <h3 class="text-sm font-extrabold text-slate-900 mb-3">إصدار كفالة رقمية</h3>
                 <form id="wrnForm" class="space-y-3">
-                  <select id="wCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
+                  <div class="space-y-1.5">
+                    <input id="wCustSearch" type="search" placeholder="🔍 ابحث بالاسم أو الهاتف أو الرقم التعريفي (CUST)..." class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 focus:border-emerald-500 focus:outline-none text-xs text-slate-900" />
+                    <select id="wCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
+                  </div>
                   <input id="wItem" type="text" required placeholder="اسم الجهاز أو القطعة" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
                   <div class="grid grid-cols-2 gap-2">
                     <input id="wImei" type="text" required placeholder="IMEI / السيريال" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
@@ -1304,6 +1339,8 @@
     }
 
     function bindRepairs() {
+      bindCustomerSearchFilter('rCustSearch', 'rCust', false);
+      bindCustomerSearchFilter('wCustSearch', 'wCust', false);
       document.getElementById('repForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
