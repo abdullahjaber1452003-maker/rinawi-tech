@@ -271,6 +271,34 @@
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0a2052"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><text x="200" y="155" font-family="sans-serif" font-size="36" font-weight="bold" fill="#ffffff" text-anchor="middle">Rinawi Tech</text></svg>'
     );
 
+    const ALFA_CARD_IMG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#c8102e"/><stop offset="100%" stop-color="#8b0018"/></linearGradient></defs><rect width="400" height="300" fill="url(#ag)"/><circle cx="340" cy="50" r="90" fill="rgba(255,255,255,0.08)"/><text x="200" y="138" font-family="sans-serif" font-size="64" font-weight="900" fill="#ffffff" text-anchor="middle">alfa</text><text x="200" y="185" font-family="sans-serif" font-size="22" font-weight="700" fill="#fecdd3" text-anchor="middle">تشريج وباقات إنترنت</text></svg>'
+    );
+
+    const ALFA_PRESET_BUNDLES = [
+      { name: 'Alfa Mobile Internet 1GB (شهري)', price: 3.5, costPrice: 3.5, specs: 'باقة إنترنت شهرية 1GB — ألفا لبنان (MI1)' },
+      { name: 'Alfa Mobile Internet 7GB (شهري)', price: 9, costPrice: 9, specs: 'باقة إنترنت شهرية 7GB — ألفا لبنان (MI7)' },
+      { name: 'Alfa Mobile Internet 25GB (شهري)', price: 14.5, costPrice: 14.5, specs: 'باقة شهرية 25GB • تدعم مشاركة U-Share' },
+      { name: 'Alfa Mobile Internet 50GB (شهري)', price: 21, costPrice: 21, specs: 'باقة شهرية 50GB • تدعم مشاركة U-Share' },
+      { name: 'Alfa Mobile Internet 85GB (شهري)', price: 31, costPrice: 31, specs: 'باقة شهرية 85GB • تدعم مشاركة U-Share' },
+      { name: 'Alfa Mobile Internet 120GB (شهري)', price: 40, costPrice: 40, specs: 'باقة شهرية 120GB • تدعم مشاركة U-Share' },
+      { name: 'Alfa Mobile Internet 475GB (شهري)', price: 129, costPrice: 129, specs: 'باقة شهرية ضخمة 475GB — ألفا لبنان' },
+      { name: 'Alfa 20GB (صلاحية شهرين)', price: 20, costPrice: 20, specs: 'باقة إنترنت 20GB صالحة لمدة شهرين' },
+      { name: 'Alfa 30GB (صلاحية شهرين)', price: 22, costPrice: 22, specs: 'باقة إنترنت 30GB صالحة لمدة شهرين' },
+      { name: 'Alfa 40GB (صلاحية شهرين)', price: 24, costPrice: 24, specs: 'باقة إنترنت 40GB صالحة لمدة شهرين' },
+      { name: 'Alfa 50GB (صلاحية شهرين)', price: 26, costPrice: 26, specs: 'باقة إنترنت 50GB صالحة لمدة شهرين' },
+      { name: 'Alfa 70GB (صلاحية 3 أشهر)', price: 37, costPrice: 37, specs: 'باقة إنترنت 70GB صالحة لمدة 3 أشهر' },
+      { name: 'Alfa 100GB (صلاحية 3 أشهر)', price: 42, costPrice: 42, specs: 'باقة إنترنت 100GB صالحة لمدة 3 أشهر' },
+      { name: 'Alfa 200GB (صلاحية 3 أشهر)', price: 67.5, costPrice: 67.5, specs: 'باقة إنترنت 200GB صالحة لمدة 3 أشهر' },
+      { name: 'Alfa Weekly 500MB (أسبوعي - 7 أيام)', price: 1.67, costPrice: 1.67, specs: 'باقة إنترنت أسبوعية 500MB لمدة 7 أيام' },
+      { name: 'Alfa Weekly 1.5GB (أسبوعي - 7 أيام)', price: 2.34, costPrice: 2.34, specs: 'باقة إنترنت أسبوعية 1.5GB لمدة 7 أيام' },
+      { name: 'Alfa Weekly 5GB (أسبوعي - 7 أيام)', price: 5, costPrice: 5, specs: 'باقة إنترنت أسبوعية 5GB لمدة 7 أيام' },
+      { name: 'Alfa 5x5 (5GB)', price: 1.67, costPrice: 1.67, specs: 'باقة Alfa 5x5 السريعة 5GB' },
+      { name: 'Alfa Night Data Booster 100GB', price: 15, costPrice: 15, specs: 'باقة الإنترنت الليلي 100GB — ألفا لبنان' },
+      { name: 'Alfa Data Booster Unlimited (ساعتين)', price: 1.67, costPrice: 1.67, specs: 'إنترنت غير محدود لمدة ساعتين — ألفا لبنان' },
+      { name: 'Alfa WhatsApp Bundle 300MB (شهري)', price: 1.67, costPrice: 1.67, specs: 'باقة واتساب شهرية 300MB — ألفا لبنان' }
+    ];
+
     function compressImageFile(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1159,6 +1187,17 @@
             </form>
           </div>
 
+          <!-- Quick Import Alfa Lebanon Services -->
+          <div class="saas-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-rose-200 bg-rose-50/40">
+            <div>
+              <h3 class="text-sm font-extrabold text-rose-950">📡 باقات وخدمات ألفا لبنان (alfa.com.lb)</h3>
+              <p class="text-xs text-slate-600">إضافة 21 باقة ألفا الرسمية (شهري، شهرين، 3 أشهر، أسبوعي، بوستر، واتساب) بأسعارها الأساسية لتعدّل عليها لاحقاً</p>
+            </div>
+            <button type="button" id="importAlfaBtn" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap shadow-sm transition">
+              + إضافة باقات ألفا للمتجر
+            </button>
+          </div>
+
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div class="lg:col-span-5 saas-card rounded-2xl p-5 h-fit">
               <h3 class="text-sm font-extrabold text-slate-900 mb-3.5">إضافة منتج جديد</h3>
@@ -1249,6 +1288,35 @@
     }
 
     function bindProducts(loyalty) {
+      document.getElementById('importAlfaBtn')?.addEventListener('click', async () => {
+        const btn = document.getElementById('importAlfaBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'جاري الإضافة...'; }
+        const existingNames = new Set((state.db.products || []).map(p => p.name));
+        let added = 0;
+        try {
+          for (const b of ALFA_PRESET_BUNDLES) {
+            if (existingNames.has(b.name)) continue;
+            await adminApi('/api/admin/products', 'POST', {
+              name: b.name,
+              category: 'تشريجات إنترنت',
+              price: b.price,
+              costPrice: b.costPrice,
+              oldPrice: 0,
+              cashback: Number((b.price * ((loyalty.cashbackPercent || 0) / 100)).toFixed(2)),
+              specs: b.specs,
+              status: 'متوفر',
+              featured: false,
+              image: ALFA_CARD_IMG
+            });
+            added += 1;
+          }
+          showToast(added > 0 ? `تمت إضافة ${added} باقة ألفا بنجاح!` : 'كل باقات ألفا مضافة مسبقاً', 'success');
+          await loadAdminState();
+        } catch (err) {
+          showToast(err.message, 'error');
+          if (btn) { btn.disabled = false; btn.textContent = '+ إضافة باقات ألفا للمتجر'; }
+        }
+      });
       document.getElementById('autoCalcCashBtn')?.addEventListener('click', () => {
         const price = Number(document.getElementById('pPrice').value) || 0;
         document.getElementById('pCash').value = (price * (loyalty.cashbackPercent / 100)).toFixed(2);
