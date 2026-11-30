@@ -54,6 +54,7 @@
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
     const PIN_STORAGE_KEY = 'rinawi_admin_pin_v1';
     const REPAIR_STAGES = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
+    const REPAIR_CATEGORIES = ['شاشات', 'بطاريات', 'شحن ومداخل', 'سوفتوير', 'لابتوب', 'أخرى'];
     const PRODUCT_CATEGORIES = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'صيانة وشاشات'];
     const BANNER_THEMES = {
       blue:   { label: 'أزرق ريناوي', classes: 'from-sky-600 via-blue-600 to-blue-800 text-white' },
@@ -72,6 +73,9 @@
       prodSearch: '',
       prodCatFilter: 'الكل',
       wrnSearch: '',
+      repCatFilter: 'الكل',
+      repStatusFilter: 'active',
+      repSearch: '',
       db: {
         settings: {
           whatsappNumber: '96171906604',
@@ -118,6 +122,83 @@
           : '<option value="">لا يوجد زبون مطابق للبحث</option>';
         if (onChangeCb) onChangeCb();
       });
+    }
+
+    function openCustomerProfileModal(phone) {
+      const c = state.db.customers.find(x => x.phone === phone);
+      if (!c) return;
+      const cReps = state.db.repairs.filter(r => r.customerPhone === phone);
+      const cWrns = state.db.warranties.filter(w => w.customerPhone === phone);
+      const cTxs = state.db.transactions.filter(t => t.customerPhone === phone);
+      const totalSpent = cTxs.reduce((s, t) => s + (Number(t.invoiceAmount) || 0), 0);
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-200">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-base font-black text-slate-900">${escapeHtml(c.name)}</h3>
+                <span class="font-num text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(c.id || '')}</span>
+              </div>
+              <div class="text-xs text-slate-500 font-num mt-0.5">${escapeHtml(c.phone)} • كود: ${escapeHtml(c.referralCode)}</div>
+            </div>
+            <button type="button" onclick="closeModal()" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">✕</button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div class="text-[11px] text-emerald-700 font-bold">الرصيد الحالي</div>
+              <div class="font-num text-base font-black text-emerald-700">${formatUSDFixed(c.balance)}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200">
+              <div class="text-[11px] text-blue-700 font-bold">عدد الصيانات</div>
+              <div class="font-num text-base font-black text-blue-800">${cReps.length}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-[11px] text-slate-600 font-bold">إجمالي الفواتير</div>
+              <div class="font-num text-base font-black text-slate-800">${formatUSD(totalSpent)}</div>
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-extrabold text-slate-800 mb-2 flex items-center gap-1.5">🔧 تاريخ الصيانات (${cReps.length})</h4>
+            <div class="space-y-2 max-h-44 overflow-y-auto">
+              ${cReps.length ? cReps.map(r => `
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold text-slate-900 truncate">
+                      <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] ml-1">${escapeHtml(r.category || 'أخرى')}</span>
+                      ${escapeHtml(r.deviceName)}
+                    </div>
+                    <div class="text-[11px] text-slate-500 truncate">${escapeHtml(r.issue)} • <span class="font-num">${escapeHtml(r.receivedAt)}</span></div>
+                  </div>
+                  <div class="text-left shrink-0">
+                    <div class="font-num text-xs font-black text-slate-900">${r.estimatedCost ? formatUSD(r.estimatedCost) : '—'}</div>
+                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${r.delivered ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${r.delivered ? 'تم التسليم ✓' : (REPAIR_STAGES[r.stageIndex] || 'قيد العمل')}</span>
+                  </div>
+                </div>
+              `).join('') : '<p class="text-xs text-slate-400 text-center py-3">لا توجد صيانات مسجلة لهذا الزبون</p>'}
+            </div>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-extrabold text-slate-800 mb-2">🛡️ الكفالات الرقمية (${cWrns.length})</h4>
+            <div class="space-y-1.5 max-h-32 overflow-y-auto">
+              ${cWrns.length ? cWrns.map(w => `
+                <div class="p-2 rounded-lg bg-emerald-50/50 border border-emerald-200 text-xs flex justify-between gap-2">
+                  <span class="font-bold text-slate-800 truncate">${escapeHtml(w.itemName)}</span>
+                  <span class="font-num text-slate-500 shrink-0">${w.durationMonths} أشهر (${w.purchaseDate})</span>
+                </div>
+              `).join('') : '<p class="text-xs text-slate-400 text-center py-2">لا توجد كفالات</p>'}
+            </div>
+          </div>
+
+          <div class="flex gap-2 pt-2 border-t border-slate-100">
+            <a href="https://wa.me/${formatPhoneForWA(c.phone)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold text-center">مراسلة عبر واتساب</a>
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إغلاق</button>
+          </div>
+        </div>
+      `);
     }
 
     function showToast(msg, type = 'info') {
@@ -280,7 +361,7 @@
 
       const db = state.db;
       const loyalty = getLoyalty();
-      const activeReps = db.repairs.filter(r => r.stageIndex < 3).length;
+      const activeReps = db.repairs.filter(r => !r.delivered).length;
 
       const navGroups = [
         {
@@ -440,7 +521,7 @@
     /* ================= 1. OVERVIEW ================= */
     function renderOverview(db, loyalty) {
       const totalBal = db.customers.reduce((s, c) => s + (Number(c.balance) || 0), 0);
-      const activeReps = db.repairs.filter(r => r.stageIndex < 3).length;
+      const activeReps = db.repairs.filter(r => !r.delivered).length;
       const recentTx = db.transactions.slice(0, 6);
 
       return `
@@ -744,7 +825,7 @@
                 <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2.5">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div class="text-sm font-extrabold text-slate-900">${escapeHtml(c.name)} <span class="font-num text-xs text-slate-500">(${escapeHtml(c.phone)})</span> <span class="font-num text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600">${escapeHtml(c.id || '')}</span></div>
+                      <button type="button" data-profile="${escapeHtml(c.phone)}" class="profile-btn text-right text-sm font-extrabold text-blue-900 hover:text-blue-600 hover:underline">${escapeHtml(c.name)} <span class="font-num text-xs text-slate-500 font-normal">(${escapeHtml(c.phone)})</span> <span class="font-num text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600">${escapeHtml(c.id || '')}</span></button>
                       <div class="flex flex-wrap items-center gap-1.5 mt-1">
                         <span class="text-xs text-emerald-700 font-num font-bold">الرصيد: ${formatUSDFixed(c.balance)}</span>
                         ${Number(c.balance) >= Number(loyalty.minRedeemUsd)
@@ -1008,6 +1089,7 @@
         `);
       }));
 
+      document.querySelectorAll('.profile-btn').forEach(b => b.addEventListener('click', () => openCustomerProfileModal(b.dataset.profile)));
       document.querySelectorAll('.editc-btn').forEach(b => b.addEventListener('click', () => {
         const c = state.db.customers.find(x => x.phone === b.dataset.editc);
         if (!c) return;
@@ -1249,13 +1331,53 @@
 
     /* ================= 5. REPAIRS & WARRANTIES ================= */
     function renderRepairsTab(db) {
+      const loyalty = getLoyalty();
       const opts = db.customers.map(c => `<option value="${escapeHtml(c.phone)}">${formatCustomerOption(c, false)}</option>`).join('');
       const wq = state.wrnSearch.trim().toLowerCase();
       const wrns = db.warranties.filter(w => !wq || w.imei.toLowerCase().includes(wq) || w.itemName.toLowerCase().includes(wq) || w.customerPhone.includes(wq));
 
+      const rq = state.repSearch.trim().toLowerCase();
+      const statusFiltered = db.repairs.filter(r => {
+        if (state.repStatusFilter === 'active') return !r.delivered;
+        if (state.repStatusFilter === 'delivered') return Boolean(r.delivered);
+        return true;
+      });
+      const filteredRepairs = statusFiltered.filter(r => {
+        const cat = r.category || 'أخرى';
+        const matchCat = state.repCatFilter === 'الكل' || cat === state.repCatFilter;
+        const cust = db.customers.find(c => c.phone === r.customerPhone);
+        const hay = `${r.deviceName} ${r.issue} ${r.customerPhone} ${cust ? cust.name + ' ' + (cust.id || '') : ''} ${cat}`.toLowerCase();
+        return matchCat && (!rq || hay.includes(rq));
+      });
+
+      const catPills = ['الكل', ...REPAIR_CATEGORIES].map(cat => {
+        const cnt = cat === 'الكل' ? statusFiltered.length : statusFiltered.filter(r => (r.category || 'أخرى') === cat).length;
+        const active = state.repCatFilter === cat;
+        return `<button type="button" data-rep-cat="${escapeHtml(cat)}" class="rep-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition ${active ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'}">${escapeHtml(cat)} <span class="font-num opacity-80">(${cnt})</span></button>`;
+      }).join('');
+
+      const activeCount = db.repairs.filter(r => !r.delivered).length;
+      const deliveredCount = db.repairs.filter(r => r.delivered).length;
+
       return `
         <div class="space-y-5">
+          <!-- Top Repair Category & Status Filter Bar -->
+          <div class="saas-card rounded-2xl p-4 space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl w-fit">
+                <button type="button" data-rep-st="active" class="rep-st-btn px-3 py-1.5 rounded-lg text-xs font-bold transition ${state.repStatusFilter === 'active' ? 'bg-white text-blue-800 shadow-sm' : 'text-slate-600'}">قيد العمل (${activeCount})</button>
+                <button type="button" data-rep-st="delivered" class="rep-st-btn px-3 py-1.5 rounded-lg text-xs font-bold transition ${state.repStatusFilter === 'delivered' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'}">الأرشيف / المُسلّمة (${deliveredCount})</button>
+                <button type="button" data-rep-st="all" class="rep-st-btn px-3 py-1.5 rounded-lg text-xs font-bold transition ${state.repStatusFilter === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">الكل (${db.repairs.length})</button>
+              </div>
+              <input id="repSearchIn" type="search" value="${escapeHtml(state.repSearch)}" placeholder="🔍 ابحث باسم الزبون، الهاتف، الجهاز، أو العطل..." class="w-full md:w-72 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none text-xs text-slate-900" />
+            </div>
+            <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+              ${catPills}
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left Forms -->
             <div class="lg:col-span-5 space-y-5">
               <div class="saas-card rounded-2xl p-5">
                 <h3 class="text-sm font-extrabold text-slate-900 mb-3">إضافة جهاز للصيانة</h3>
@@ -1264,15 +1386,21 @@
                     <input id="rCustSearch" type="search" placeholder="🔍 ابحث بالاسم أو الهاتف أو الرقم التعريفي (CUST)..." class="w-full px-3 py-2 rounded-xl bg-white border border-sky-200 focus:border-blue-500 focus:outline-none text-xs text-slate-900" />
                     <select id="rCust" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs">${opts || '<option value="">أضف زبوناً أولاً</option>'}</select>
                   </div>
-                  <input id="rDev" type="text" required placeholder="اسم الجهاز" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
+                  <div class="grid grid-cols-2 gap-2">
+                    <input id="rDev" type="text" required placeholder="اسم الجهاز" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
+                    <select id="rCat" class="px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-xs font-bold text-blue-900">
+                      ${REPAIR_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
+                    </select>
+                  </div>
                   <input id="rIssue" type="text" required placeholder="العطل المطلوب إصلاحه" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
                   <div class="grid grid-cols-2 gap-2">
-                    <input id="rCost" type="number" min="0" placeholder="التكلفة ($)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
+                    <input id="rCost" type="number" min="0" step="0.5" placeholder="التكلفة ($)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
                     <input id="rNotes" type="text" placeholder="ملاحظة للزبون" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
                   </div>
                   <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 text-white font-bold text-sm">إضافة للصيانة</button>
                 </form>
               </div>
+
               <div class="saas-card rounded-2xl p-5">
                 <h3 class="text-sm font-extrabold text-slate-900 mb-3">إصدار كفالة رقمية</h3>
                 <form id="wrnForm" class="space-y-3">
@@ -1290,30 +1418,43 @@
               </div>
             </div>
 
+            <!-- Right Repairs List -->
             <div class="lg:col-span-7 saas-card rounded-2xl p-5 space-y-3">
-              <h3 class="text-sm font-extrabold text-slate-900">أجهزة الصيانة (${db.repairs.length})</h3>
-              ${db.repairs.length ? db.repairs.map(r => {
-                const cust = db.customers.find(c => c.phone === r.customerPhone);
-                const stName = REPAIR_STAGES[r.stageIndex] || REPAIR_STAGES[0];
-                const waText = `مرحباً ${cust ? cust.name : ''}، تحديث بخصوص جهازك (${r.deviceName}) في Rinawi Tech:\n• الحالة: ${stName}${r.estimatedCost ? '\n• التكلفة: ' + formatUSD(r.estimatedCost) : ''}`;
-                return `
-                  <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200 space-y-3">
-                    <div class="flex flex-wrap justify-between gap-2">
-                      <div>
-                        <div class="text-sm font-extrabold text-slate-900">${escapeHtml(r.deviceName)} <span class="text-xs text-blue-600">(${cust ? escapeHtml(cust.name) : escapeHtml(r.customerPhone)})</span></div>
-                        <div class="text-xs text-slate-500">${escapeHtml(r.issue)} ${r.estimatedCost ? '• <strong class="text-slate-900 font-num">' + formatUSD(r.estimatedCost) + '</strong>' : ''}</div>
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-slate-900">أجهزة الصيانة (${filteredRepairs.length})</h3>
+                <span class="text-[11px] text-slate-500">اضغط على اسم الزبون لعرض ملفه وتاريخ صياناته</span>
+              </div>
+              <div class="space-y-3 max-h-[650px] overflow-y-auto">
+                ${filteredRepairs.length ? filteredRepairs.map(r => {
+                  const cust = db.customers.find(c => c.phone === r.customerPhone);
+                  const stName = REPAIR_STAGES[r.stageIndex] || REPAIR_STAGES[0];
+                  const waText = `مرحباً ${cust ? cust.name : ''}، تحديث بخصوص جهازك (${r.deviceName}) في Rinawi Tech:\n• الحالة: ${stName}${r.estimatedCost ? '\n• التكلفة: ' + formatUSD(r.estimatedCost) : ''}`;
+                  return `
+                    <div class="p-4 rounded-xl bg-slate-50/90 border ${r.delivered ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-200'} space-y-3">
+                      <div class="flex flex-wrap justify-between gap-2">
+                        <div class="space-y-1">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[11px] font-bold">${escapeHtml(r.category || 'أخرى')}</span>
+                            <span class="text-sm font-extrabold text-slate-900">${escapeHtml(r.deviceName)}</span>
+                            <button type="button" data-profile="${escapeHtml(r.customerPhone)}" class="profile-btn text-xs font-extrabold text-blue-700 hover:underline bg-white px-2 py-0.5 rounded-full border border-blue-200">👤 ${cust ? escapeHtml(cust.name) : escapeHtml(r.customerPhone)}</button>
+                          </div>
+                          <div class="text-xs text-slate-600">${escapeHtml(r.issue)} ${r.estimatedCost ? '• <strong class="text-slate-900 font-num">' + formatUSD(r.estimatedCost) + '</strong>' : ''} • <span class="font-num text-slate-400">${escapeHtml(r.receivedAt)}</span></div>
+                          ${r.notes ? `<div class="text-[11px] text-blue-700 font-semibold">ملاحظة: ${escapeHtml(r.notes)}</div>` : ''}
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 h-fit">
+                          ${!r.delivered ? `<button type="button" data-deliver-rep="${r.id}" class="deliver-rep-btn px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">✓ تسليم + كاش باك</button>` : `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold">✓ مُسلّم ${r.billed ? '(أُضيف كاش باك)' : ''}</span>`}
+                          <button type="button" data-edit-rep="${r.id}" class="edit-rep-btn px-2 py-1.5 rounded-lg bg-white hover:bg-sky-50 text-blue-700 border border-slate-200 text-xs font-bold">✎</button>
+                          <a href="https://wa.me/${formatPhoneForWA(r.customerPhone)}?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold">واتساب</a>
+                          <button type="button" data-del-rep="${r.id}" class="del-rep-btn px-2 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف</button>
+                        </div>
                       </div>
-                      <div class="flex items-center gap-1.5 h-fit">
-                        <a href="https://wa.me/${formatPhoneForWA(r.customerPhone)}?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold">إبلاغ واتساب</a>
-                        <button type="button" data-del-rep="${r.id}" class="del-rep-btn px-2 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف</button>
+                      <div class="grid grid-cols-4 gap-1.5">
+                        ${REPAIR_STAGES.map((st, idx) => `<button type="button" data-adv="${r.id}" data-next="${idx}" class="adv-btn py-1.5 rounded-lg text-[10px] sm:text-xs font-bold border ${r.stageIndex === idx ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}">${st}</button>`).join('')}
                       </div>
                     </div>
-                    <div class="grid grid-cols-4 gap-1.5">
-                      ${REPAIR_STAGES.map((st, idx) => `<button type="button" data-adv="${r.id}" data-next="${idx}" class="adv-btn py-1.5 rounded-lg text-[10px] sm:text-xs font-bold border ${r.stageIndex === idx ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}">${st}</button>`).join('')}
-                    </div>
-                  </div>
-                `;
-              }).join('') : '<p class="text-xs text-slate-400 text-center py-8">لا توجد أجهزة بالصيانة حالياً</p>'}
+                  `;
+                }).join('') : '<p class="text-xs text-slate-400 text-center py-8">لا توجد أجهزة مطابقة للفلتر الحالي</p>'}
+              </div>
             </div>
           </div>
 
@@ -1339,14 +1480,29 @@
     }
 
     function bindRepairs() {
+      const loyalty = getLoyalty();
       bindCustomerSearchFilter('rCustSearch', 'rCust', false);
       bindCustomerSearchFilter('wCustSearch', 'wCust', false);
+
+      document.querySelectorAll('.rep-cat-btn').forEach(b => b.addEventListener('click', () => { state.repCatFilter = b.dataset.repCat; render(); }));
+      document.querySelectorAll('.rep-st-btn').forEach(b => b.addEventListener('click', () => { state.repStatusFilter = b.dataset.repSt; render(); }));
+      document.getElementById('repSearchIn')?.addEventListener('input', (e) => {
+        state.repSearch = e.target.value;
+        const pos = e.target.selectionStart;
+        render();
+        const el = document.getElementById('repSearchIn');
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      });
+
+      document.querySelectorAll('.profile-btn').forEach(b => b.addEventListener('click', () => openCustomerProfileModal(b.dataset.profile)));
+
       document.getElementById('repForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
           await adminApi('/api/admin/repairs', 'POST', {
             customerPhone: document.getElementById('rCust').value,
             deviceName: document.getElementById('rDev').value.trim(),
+            category: document.getElementById('rCat').value,
             issue: document.getElementById('rIssue').value.trim(),
             estimatedCost: Number(document.getElementById('rCost').value) || 0,
             notes: document.getElementById('rNotes').value.trim()
@@ -1354,6 +1510,88 @@
           showToast('تمت إضافة الجهاز للصيانة', 'success'); await loadAdminState();
         } catch (err) { showToast(err.message, 'error'); }
       });
+
+      // Deliver + Auto Cashback Modal
+      document.querySelectorAll('.deliver-rep-btn').forEach(b => b.addEventListener('click', () => {
+        const r = state.db.repairs.find(x => x.id === b.dataset.deliverRep);
+        if (!r) return;
+        const cust = state.db.customers.find(c => c.phone === r.customerPhone);
+        openModal(`
+          <h3 class="text-base font-extrabold text-slate-900 mb-1">تسليم الجهاز وإضافة الكاش باك</h3>
+          <p class="text-xs text-slate-500 mb-4">${escapeHtml(r.deviceName)} • الزبون: <strong>${escapeHtml(cust ? cust.name : r.customerPhone)}</strong></p>
+          <form id="deliverForm" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">المبلغ النهائي ($)</label>
+                <input id="dlvAmt" type="number" step="0.5" min="0" required value="${r.estimatedCost || 0}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">نسبة الكاش باك (%)</label>
+                <input id="dlvPct" type="number" step="0.5" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 font-num text-sm font-bold text-blue-900" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 p-3 rounded-xl cursor-pointer">
+              <input id="dlvAddCb" type="checkbox" checked class="rounded" />
+              إضافة الكاش باك تلقائياً إلى بطاقة الزبون وأرشفة الصيانة في سجله
+            </label>
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">تأكيد التسليم</button>
+              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">إلغاء</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('deliverForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            const res = await adminApi(`/api/admin/repairs/${encodeURIComponent(r.id)}/complete-bill`, 'POST', {
+              amount: Number(document.getElementById('dlvAmt').value) || 0,
+              percent: Number(document.getElementById('dlvPct').value) || 0,
+              addCashback: document.getElementById('dlvAddCb').checked
+            });
+            closeModal();
+            showToast(res.credit > 0 ? `تم التسليم وإضافة ${formatUSDFixed(res.credit)} كاش باك!` : 'تم تسليم وأرشفة الجهاز بنجاح', 'success');
+            await loadAdminState();
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      }));
+
+      // Edit repair modal
+      document.querySelectorAll('.edit-rep-btn').forEach(b => b.addEventListener('click', () => {
+        const r = state.db.repairs.find(x => x.id === b.dataset.editRep);
+        if (!r) return;
+        openModal(`
+          <h3 class="text-base font-extrabold text-slate-900 mb-3">تعديل بيانات الصيانة</h3>
+          <form id="editRepForm" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="erDev" type="text" required value="${escapeHtml(r.deviceName)}" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
+              <select id="erCat" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${REPAIR_CATEGORIES.map(c => `<option value="${c}" ${(r.category || 'أخرى') === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+            </div>
+            <input id="erIssue" type="text" required value="${escapeHtml(r.issue)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="erCost" type="number" step="0.5" min="0" value="${r.estimatedCost || 0}" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
+              <input id="erNotes" type="text" value="${escapeHtml(r.notes || '')}" placeholder="ملاحظة للزبون" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+            </div>
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-700 text-white font-bold text-sm">حفظ التعديلات</button>
+              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold">إلغاء</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('editRepForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          try {
+            await adminApi(`/api/admin/repairs/${encodeURIComponent(r.id)}`, 'PATCH', {
+              deviceName: document.getElementById('erDev').value.trim(),
+              category: document.getElementById('erCat').value,
+              issue: document.getElementById('erIssue').value.trim(),
+              estimatedCost: Number(document.getElementById('erCost').value) || 0,
+              notes: document.getElementById('erNotes').value.trim()
+            });
+            closeModal(); showToast('تم تحديث تذكرة الصيانة', 'success'); await loadAdminState();
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      }));
+
       document.getElementById('wrnForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {

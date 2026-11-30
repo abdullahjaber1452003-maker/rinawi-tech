@@ -115,6 +115,7 @@
       bannerDismissed: false,
       storeCategory: 'الكل',
       storeSearch: '',
+      storeSort: 'featured',
       needName: false,
       session: loadJSON(SESSION_KEY, null),
       data: loadJSON(CACHE_KEY, {
@@ -493,58 +494,110 @@
       `;
     }
 
+    function openProductModal(prodId) {
+      const p = (state.data.products || []).find(x => x.id === prodId);
+      if (!p) return;
+      const out = p.status === 'نفد';
+      const badge = p.status === 'متوفر' ? 'bg-emerald-600 text-white' : p.status === 'آخر قطعة' ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white';
+      const wa = buildWhatsAppUrl(`مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${p.name}\n• السعر: ${formatUSD(p.price)}`);
+      openModal(`
+        <div class="space-y-4">
+          <div class="relative rounded-2xl overflow-hidden bg-slate-100 aspect-[4/3]">
+            <img src="${escapeHtml(p.image || 'assets/phones.jpg')}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-50 grayscale' : ''}" />
+            <button type="button" id="closeProdModalBtn" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 text-slate-800 font-bold shadow">✕</button>
+            <span class="absolute top-3 right-3 text-xs font-bold px-3 py-1 rounded-full shadow ${badge}">${escapeHtml(p.status)}</span>
+          </div>
+          <div>
+            <span class="text-xs font-bold text-blue-600">${escapeHtml(p.category)}</span>
+            <h3 class="text-lg font-black text-slate-900 mt-0.5 leading-snug">${escapeHtml(p.name)}</h3>
+            ${p.specs ? `<p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed bg-slate-50 border border-slate-100 rounded-xl p-3">${escapeHtml(p.specs)}</p>` : ''}
+          </div>
+          <div class="flex items-center justify-between gap-2 bg-sky-50/70 border border-sky-200 rounded-xl p-3.5">
+            <div class="flex items-baseline gap-2">
+              <span class="font-num text-2xl font-black text-slate-900">${formatUSD(p.price)}</span>
+              ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-sm line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
+            </div>
+            ${Number(p.cashback) > 0 ? `<span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-700 text-white">تكسب ${formatUSD(p.cashback)} كاش باك</span>` : ''}
+          </div>
+          <div class="flex gap-2">
+            ${out
+              ? `<span class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-400 text-sm font-bold text-center">غير متوفر حالياً</span>`
+              : `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md"><i data-lucide="message-circle" class="w-4 h-4"></i> اطلب الآن عبر واتساب</a>`
+            }
+            <button type="button" id="shareProdBtn" class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">مشاركة</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('closeProdModalBtn')?.addEventListener('click', closeModal);
+      document.getElementById('shareProdBtn')?.addEventListener('click', () => {
+        copyText(`${p.name} — السعر: ${formatUSD(p.price)} في Rinawi Tech`, 'تم نسخ تفاصيل المنتج للمشاركة');
+      });
+    }
+
     function renderStoreTab() {
+      const allProducts = state.data.products || [];
       const cats = ['الكل', ...PRODUCT_CATEGORIES];
       const q = state.storeSearch.trim().toLowerCase();
-      const items = [...(state.data.products || [])]
-        .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0))
-        .filter(p =>
-          (state.storeCategory === 'الكل' || p.category === state.storeCategory) &&
-          (!q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.specs || '').toLowerCase().includes(q))
-        );
+      let items = allProducts.filter(p =>
+        (state.storeCategory === 'الكل' || p.category === state.storeCategory) &&
+        (!q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.specs || '').toLowerCase().includes(q))
+      );
+
+      if (state.storeSort === 'price_asc') items.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+      else if (state.storeSort === 'price_desc') items.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+      else items.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
 
       return `
         <section class="space-y-4 fade-in">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-lg sm:text-xl font-black text-slate-900">متجر Rinawi Tech</h2>
-              <p class="text-xs text-slate-500">كل عملية شراء تمنحك رصيد كاش باك يُضاف تلقائياً لبطاقتك</p>
+              <p class="text-xs text-slate-500">اضغط على أي منتج لعرض التفاصيل الكاملة أو اطلبه مباشرة عبر واتساب</p>
             </div>
-            <div class="relative w-full sm:w-72">
-              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input id="storeSearchIn" type="search" value="${escapeHtml(state.storeSearch)}" placeholder="ابحث عن جهاز أو إكسسوار..." class="w-full pr-10 pl-3.5 py-2.5 rounded-xl bg-white border border-slate-300 focus:border-blue-600 focus:outline-none text-xs sm:text-sm text-slate-900" />
+            <div class="flex gap-2 w-full sm:w-auto">
+              <div class="relative flex-1 sm:w-56">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="storeSearchIn" type="search" value="${escapeHtml(state.storeSearch)}" placeholder="ابحث عن جهاز أو إكسسوار..." class="w-full pr-9 pl-3 py-2.5 rounded-xl bg-white border border-slate-300 focus:border-blue-600 focus:outline-none text-xs text-slate-900" />
+              </div>
+              <select id="storeSortSel" class="px-2.5 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 focus:border-blue-600 focus:outline-none">
+                <option value="featured" ${state.storeSort === 'featured' ? 'selected' : ''}>المميزة أولاً</option>
+                <option value="price_asc" ${state.storeSort === 'price_asc' ? 'selected' : ''}>الأقل سعراً</option>
+                <option value="price_desc" ${state.storeSort === 'price_desc' ? 'selected' : ''}>الأعلى سعراً</option>
+              </select>
             </div>
           </div>
 
           <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            ${cats.map(c => `<button type="button" data-cat="${escapeHtml(c)}" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${state.storeCategory === c ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'}">${escapeHtml(c)}</button>`).join('')}
+            ${cats.map(c => {
+              const cnt = c === 'الكل' ? allProducts.length : allProducts.filter(p => p.category === c).length;
+              return `<button type="button" data-cat="${escapeHtml(c)}" class="cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${state.storeCategory === c ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'}">${escapeHtml(c)} <span class="font-num opacity-75">(${cnt})</span></button>`;
+            }).join('')}
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             ${items.length ? items.map(p => {
               const out = p.status === 'نفد';
               const badge = p.status === 'متوفر' ? 'bg-emerald-600 text-white' : p.status === 'آخر قطعة' ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white';
               const wa = buildWhatsAppUrl(`مرحباً Rinawi Tech، أرغب بطلب: ${p.name} — السعر: ${formatUSD(p.price)}`);
               return `
-                <article class="clean-card rounded-2xl overflow-hidden flex flex-col ${p.featured ? 'ring-2 ring-sky-400/60' : ''}">
-                  <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                <article class="clean-card rounded-2xl overflow-hidden flex flex-col hover:border-blue-300 transition ${p.featured ? 'ring-2 ring-sky-400/60' : ''}">
+                  <button type="button" data-open-prod="${p.id}" class="open-prod-btn text-right block w-full relative aspect-[4/3] bg-slate-100 overflow-hidden">
                     <img src="${escapeHtml(p.image || 'assets/phones.jpg')}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-45 grayscale' : ''}" />
-                    <span class="absolute top-2.5 right-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm ${badge}">${escapeHtml(p.status)}</span>
-                    ${p.featured ? `<span class="absolute top-2.5 left-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 shadow-sm">⭐ مميز</span>` : ''}
-                    ${Number(p.cashback) > 0 ? `<span class="absolute bottom-2.5 left-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-700/95 text-white shadow">تكسب <span class="font-num">${formatUSD(p.cashback)}</span> رصيد</span>` : ''}
-                  </div>
-                  <div class="p-4 flex flex-col flex-1 justify-between gap-3">
-                    <div>
-                      <span class="text-[11px] font-bold text-blue-600">${escapeHtml(p.category)}</span>
-                      <h3 class="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 leading-snug">${escapeHtml(p.name)}</h3>
-                      ${p.specs ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(p.specs)}</p>` : ''}
-                    </div>
-                    <div class="flex items-center justify-between pt-3 border-t border-slate-100">
-                      <div class="flex items-baseline gap-2">
-                        <span class="font-num text-xl font-black text-slate-900">${formatUSD(p.price)}</span>
-                        ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-xs line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
+                    <span class="absolute top-2 right-2 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full shadow-sm ${badge}">${escapeHtml(p.status)}</span>
+                    ${p.featured ? `<span class="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shadow-sm">⭐</span>` : ''}
+                    ${Number(p.cashback) > 0 ? `<span class="absolute bottom-2 left-2 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-700/95 text-white shadow">+${formatUSD(p.cashback)} كاش باك</span>` : ''}
+                  </button>
+                  <div class="p-3 sm:p-4 flex flex-col flex-1 justify-between gap-2.5">
+                    <button type="button" data-open-prod="${p.id}" class="open-prod-btn text-right">
+                      <span class="text-[10px] sm:text-[11px] font-bold text-blue-600 block">${escapeHtml(p.category)}</span>
+                      <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5 leading-snug line-clamp-2">${escapeHtml(p.name)}</h3>
+                    </button>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                      <div class="flex items-baseline gap-1.5">
+                        <span class="font-num text-base sm:text-lg font-black text-slate-900">${formatUSD(p.price)}</span>
+                        ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-[11px] line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
                       </div>
-                      ${out ? `<span class="px-3 py-2 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold">غير متوفر</span>` : `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"><i data-lucide="message-circle" class="w-4 h-4"></i> اطلب واتساب</a>`}
+                      ${out ? `<span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-bold text-center">نفد</span>` : `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 shadow-sm"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> اطلب</a>`}
                     </div>
                   </div>
                 </article>
@@ -716,6 +769,8 @@
           if (el) { el.focus(); el.setSelectionRange(pos, pos); }
         });
         document.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => { state.storeCategory = b.dataset.cat; renderApp(); }));
+        document.getElementById('storeSortSel')?.addEventListener('change', (e) => { state.storeSort = e.target.value; renderApp(); });
+        document.querySelectorAll('.open-prod-btn').forEach(b => b.addEventListener('click', () => openProductModal(b.dataset.openProd)));
       } else if (state.tab === 'repairs') {
         main.innerHTML = renderRepairsTab();
       } else {

@@ -616,7 +616,7 @@ export default {
           }
         }
 
-        // Repairs: Add / Update / Delete
+        // Repairs: Add / Complete+Bill / Update / Delete
         if (request.method === 'POST' && path === '/api/admin/repairs') {
           const body = await request.json().catch(() => ({}));
           const rep = {
@@ -624,15 +624,59 @@ export default {
             customerPhone: normalizePhone(body.customerPhone),
             deviceName: String(body.deviceName || '').trim(),
             issue: String(body.issue || '').trim(),
+            category: String(body.category || 'أخرى').trim(),
             stageIndex: 0,
             estimatedCost: Number(body.estimatedCost) || 0,
             receivedAt: todayISO(),
+            delivered: false,
+            billed: false,
+            deliveredAt: '',
             notes: String(body.notes || '').trim(),
           };
           if (!rep.customerPhone || !rep.deviceName) return json({ error: 'بيانات الصيانة غير مكتملة' }, 400);
           db.repairs.unshift(rep);
           await saveDB(env, db);
           return json({ ok: true, repair: rep });
+        }
+
+        if (request.method === 'POST' && path.startsWith('/api/admin/repairs/') && path.endsWith('/complete-bill')) {
+          const id = decodeURIComponent(path.replace('/api/admin/repairs/', '').replace('/complete-bill', ''));
+          const body = await request.json().catch(() => ({}));
+          const rep = db.repairs.find(r => r.id === id);
+          if (!rep) return json({ error: 'تذكرة الصيانة غير موجودة' }, 404);
+
+          const finalCost = Math.max(0, Number(body.amount ?? rep.estimatedCost) || 0);
+          const pct = body.percent !== undefined ? Number(body.percent) : Number(db.settings.loyalty.cashbackPercent);
+          const addCashback = body.addCashback !== false;
+
+          rep.stageIndex = 3;
+          rep.delivered = true;
+          rep.deliveredAt = todayISO();
+          rep.estimatedCost = finalCost;
+
+          let credit = 0;
+          let balance = 0;
+          const cust = db.customers.find(c => c.phone === rep.customerPhone);
+          if (cust && addCashback && finalCost > 0 && !rep.billed) {
+            credit = Number((finalCost * (Math.max(0, pct) / 100)).toFixed(2));
+            cust.balance = Number(((Number(cust.balance) || 0) + credit).toFixed(2));
+            balance = cust.balance;
+            rep.billed = true;
+            db.transactions.unshift({
+              id: 'TX-' + Date.now(),
+              customerPhone: cust.phone,
+              type: 'earn',
+              title: `صيانة (${rep.category || 'عام'}): ${rep.deviceName} — ${rep.issue}`,
+              invoiceAmount: finalCost,
+              creditDelta: credit,
+              date: todayISO(),
+            });
+          } else if (cust) {
+            balance = Number(cust.balance) || 0;
+          }
+
+          await saveDB(env, db);
+          return json({ ok: true, repair: rep, credit, balance });
         }
 
         if (path.startsWith('/api/admin/repairs/')) {
@@ -645,8 +689,15 @@ export default {
               const idx = Number(body.stageIndex);
               if (idx >= 0 && idx <= 3) rep.stageIndex = idx;
             }
+            if (body.deviceName !== undefined && String(body.deviceName).trim()) rep.deviceName = String(body.deviceName).trim();
+            if (body.issue !== undefined && String(body.issue).trim()) rep.issue = String(body.issue).trim();
+            if (body.category !== undefined) rep.category = String(body.category).trim() || 'أخرى';
             if (body.estimatedCost !== undefined) rep.estimatedCost = Math.max(0, Number(body.estimatedCost) || 0);
             if (body.notes !== undefined) rep.notes = String(body.notes).trim();
+            if (body.delivered !== undefined) {
+              rep.delivered = Boolean(body.delivered);
+              if (rep.delivered && !rep.deliveredAt) rep.deliveredAt = todayISO();
+            }
             await saveDB(env, db);
             return json({ ok: true, repair: rep });
           }
