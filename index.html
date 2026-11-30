@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="config.js"></script>
+  <script src="config.js?v=3"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
@@ -109,6 +109,9 @@
     const CACHE_KEY = 'rinawi_customer_cache_v1';
 
     const REPAIR_STAGES = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
+    const FALLBACK_PROD_IMG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0a2052"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><text x="200" y="155" font-family="sans-serif" font-size="36" font-weight="bold" fill="#ffffff" text-anchor="middle">Rinawi Tech</text></svg>'
+    );
     const PRODUCT_CATEGORIES = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'تشريجات إنترنت', 'صيانة وشاشات'];
     const BANNER_THEMES = {
       blue: 'from-sky-600 via-blue-600 to-blue-800 text-white',
@@ -635,7 +638,7 @@
       openModal(`
         <div class="space-y-4">
           <div class="relative rounded-2xl overflow-hidden bg-slate-100 aspect-[4/3]">
-            <img src="${escapeHtml(p.image || 'assets/phones.jpg')}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-50 grayscale' : ''}" />
+            <img src="${escapeHtml(p.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-50 grayscale' : ''}" />
             <button type="button" id="closeProdModalBtn" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 text-slate-800 font-bold shadow">✕</button>
             <span class="absolute top-3 right-3 text-xs font-bold px-3 py-1 rounded-full shadow ${badge}">${escapeHtml(p.status)}</span>
           </div>
@@ -714,7 +717,7 @@
               return `
                 <article class="clean-card rounded-2xl overflow-hidden flex flex-col hover:border-blue-300 transition ${p.featured ? 'ring-2 ring-sky-400/60' : ''}">
                   <button type="button" data-open-prod="${p.id}" class="open-prod-btn text-right block w-full relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                    <img src="${escapeHtml(p.image || 'assets/phones.jpg')}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-45 grayscale' : ''}" />
+                    <img src="${escapeHtml(p.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-45 grayscale' : ''}" />
                     <span class="absolute top-2 right-2 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full shadow-sm ${badge}">${escapeHtml(p.status)}</span>
                     ${p.featured ? `<span class="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shadow-sm">⭐</span>` : ''}
                     ${Number(p.cashback) > 0 ? `<span class="absolute bottom-2 left-2 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-700/95 text-white shadow">+${formatUSD(p.cashback)} كاش باك</span>` : ''}
@@ -947,7 +950,15 @@
     });
 
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js?v=3').then((reg) => {
+          reg.update().catch(() => {});
+        }).catch(() => {});
+      });
+      let swReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!swReloaded) { swReloaded = true; window.location.reload(); }
+      });
     }
 
     window.addEventListener('DOMContentLoaded', () => {
