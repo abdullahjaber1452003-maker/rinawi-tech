@@ -1291,26 +1291,21 @@
       document.getElementById('importAlfaBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('importAlfaBtn');
         if (btn) { btn.disabled = true; btn.textContent = 'جاري الإضافة...'; }
-        const existingNames = new Set((state.db.products || []).map(p => p.name));
-        let added = 0;
         try {
-          for (const b of ALFA_PRESET_BUNDLES) {
-            if (existingNames.has(b.name)) continue;
-            await adminApi('/api/admin/products', 'POST', {
-              name: b.name,
-              category: 'تشريجات إنترنت',
-              price: b.price,
-              costPrice: b.costPrice,
-              oldPrice: 0,
-              cashback: Number((b.price * ((loyalty.cashbackPercent || 0) / 100)).toFixed(2)),
-              specs: b.specs,
-              status: 'متوفر',
-              featured: false,
-              image: ALFA_CARD_IMG
-            });
-            added += 1;
-          }
-          showToast(added > 0 ? `تمت إضافة ${added} باقة ألفا بنجاح!` : 'كل باقات ألفا مضافة مسبقاً', 'success');
+          const payload = ALFA_PRESET_BUNDLES.map(b => ({
+            name: b.name,
+            category: 'تشريجات إنترنت',
+            price: b.price,
+            costPrice: b.costPrice,
+            oldPrice: 0,
+            cashback: Number((b.price * ((loyalty.cashbackPercent || 0) / 100)).toFixed(2)),
+            specs: b.specs,
+            status: 'متوفر',
+            featured: false,
+            image: ALFA_CARD_IMG
+          }));
+          const res = await adminApi('/api/admin/products/bulk-add', 'POST', { products: payload });
+          showToast(res.added > 0 ? `تمت إضافة ${res.added} باقة ألفا دفعة واحدة!` : 'كل باقات ألفا مضافة مسبقاً', 'success');
           await loadAdminState();
         } catch (err) {
           showToast(err.message, 'error');

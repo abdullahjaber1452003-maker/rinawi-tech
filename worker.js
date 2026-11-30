@@ -603,6 +603,38 @@ export default {
           return json({ ok: true, updated });
         }
 
+        // Products: Bulk Add (1 single KV write — avoids 429 rate limit)
+        if (request.method === 'POST' && path === '/api/admin/products/bulk-add') {
+          const body = await request.json().catch(() => ({}));
+          const items = Array.isArray(body.products) ? body.products : [];
+          const existingNames = new Set(db.products.map(p => p.name));
+          let added = 0;
+          const now = Date.now();
+          items.forEach((item, idx) => {
+            const name = String(item.name || '').trim();
+            const price = Number(item.price) || 0;
+            if (!name || price <= 0 || existingNames.has(name)) return;
+            existingNames.add(name);
+            db.products.unshift({
+              id: 'PRD-' + now + '-' + idx,
+              name,
+              category: String(item.category || 'تشريجات إنترنت'),
+              price,
+              costPrice: Math.max(0, Number(item.costPrice) || 0),
+              stockQty: item.stockQty !== undefined && item.stockQty !== '' && item.stockQty !== null ? Math.max(0, Number(item.stockQty) || 0) : null,
+              oldPrice: Math.max(0, Number(item.oldPrice) || 0),
+              specs: String(item.specs || '').trim(),
+              cashback: Math.max(0, Number(item.cashback) || 0),
+              status: String(item.status || 'متوفر'),
+              featured: Boolean(item.featured),
+              image: String(item.image || ''),
+            });
+            added += 1;
+          });
+          if (added > 0) await saveDB(env, db);
+          return json({ ok: true, added });
+        }
+
         // Products: Add
         if (request.method === 'POST' && path === '/api/admin/products') {
           const body = await request.json().catch(() => ({}));
