@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" class="dark">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#050814" />
+  <meta name="theme-color" content="#0b2a6b" />
   <title>Rinawi Tech | كارت الولاء والمتجر وتتبع الصيانة</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,60 +15,47 @@
   <script src="config.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #050814; color: #f1f5f9; overflow-x: hidden; }
+    body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
     .font-num { font-family: 'Inter', 'Cairo', sans-serif; font-variant-numeric: tabular-nums; }
-    .glass-card {
-      background: linear-gradient(145deg, rgba(18, 26, 50, 0.88), rgba(11, 16, 33, 0.94));
-      border: 1px solid rgba(139, 92, 246, 0.18);
-      box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.7);
+    .clean-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.07);
     }
-    .loyalty-card-bg {
+    .vip-card {
       background:
-        radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.28), transparent 45%),
-        radial-gradient(circle at 85% 85%, rgba(139, 92, 246, 0.38), transparent 50%),
-        linear-gradient(135deg, #121c3a 0%, #1d1545 52%, #0c1733 100%);
-      border: 1px solid rgba(129, 140, 248, 0.35);
-      box-shadow: 0 20px 45px -15px rgba(79, 70, 229, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        radial-gradient(circle at 16% 18%, rgba(56, 189, 248, 0.34), transparent 46%),
+        radial-gradient(circle at 88% 85%, rgba(14, 165, 233, 0.25), transparent 50%),
+        linear-gradient(135deg, #091d4a 0%, #0e3a8a 55%, #0284c7 100%);
+      box-shadow: 0 22px 42px -16px rgba(11, 99, 214, 0.45);
     }
-    .promo-shimmer { position: relative; overflow: hidden; }
-    .promo-shimmer::after {
-      content: ''; position: absolute; inset: 0;
-      background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,0.16) 50%, transparent 75%);
-      transform: translateX(100%); animation: shimmerSlide 4.5s infinite; pointer-events: none;
-    }
-    @keyframes shimmerSlide { 0% { transform: translateX(100%); } 45%, 100% { transform: translateX(-100%); } }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .fade-in { animation: fadeIn 0.22s ease-out; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
   </style>
 </head>
-<body class="min-h-screen bg-[#050814] text-slate-100">
-  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
-    <div class="absolute -top-32 -right-24 w-96 h-96 bg-violet-600/15 rounded-full blur-3xl"></div>
-    <div class="absolute top-1/3 -left-24 w-80 h-80 bg-blue-600/15 rounded-full blur-3xl"></div>
-  </div>
-
+<body class="min-h-screen bg-[#f4f7fb] text-slate-900">
+  <!-- Promo Banner -->
   <div id="promoBannerWrap" class="w-full z-40"></div>
 
-  <header class="sticky top-0 z-30 backdrop-blur-xl bg-[#050814]/85 border-b border-slate-800/80">
+  <!-- Crisp White Customer Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
     <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-600 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0 border border-white/15">
-          <span class="font-num font-extrabold text-sm tracking-tight text-white">RTP</span>
-        </div>
+        <img src="assets/logo.png" alt="Rinawi Tech" class="w-10 h-10 rounded-full border border-sky-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <h1 class="font-num font-extrabold text-base sm:text-lg tracking-tight text-white truncate">Rinawi Tech</h1>
-          <p class="text-[11px] text-slate-400 truncate">موبايلات • صيانة • كارت الولاء</p>
+          <h1 class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1>
+          <p class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
-        <button id="refreshBtn" type="button" title="تحديث البيانات" class="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 transition hidden">
+        <button id="refreshBtn" type="button" title="تحديث البيانات" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 transition hidden">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>
-        <button id="accountBtn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-xs font-bold text-slate-200 transition hidden">
-          <i data-lucide="user-circle-2" class="w-4 h-4 text-sky-400"></i>
+        <button id="accountBtn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-xs font-bold text-blue-900 transition hidden">
+          <i data-lucide="user-circle-2" class="w-4 h-4 text-blue-600"></i>
           <span id="headerCustomerName" class="max-w-[110px] truncate">حسابي</span>
         </button>
       </div>
@@ -76,7 +64,8 @@
 
   <main id="appMain" class="max-w-5xl mx-auto px-4 pt-5 pb-28 min-h-[calc(100vh-5rem)]"></main>
 
-  <nav id="bottomNav" class="fixed bottom-0 inset-x-0 z-30 bg-[#080d1d]/95 backdrop-blur-xl border-t border-slate-800/90 hidden">
+  <!-- Crisp Light Bottom Navigation -->
+  <nav id="bottomNav" class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_-10px_rgba(15,23,42,0.12)] hidden">
     <div class="max-w-lg mx-auto grid grid-cols-4 h-16 px-2">
       <button type="button" data-tab="card" class="nav-tab-btn flex flex-col items-center justify-center gap-1 text-slate-400 transition">
         <i data-lucide="credit-card" class="w-5 h-5"></i>
@@ -97,9 +86,12 @@
     </div>
   </nav>
 
-  <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-    <div id="modalContent" class="w-full max-w-md glass-card rounded-2xl p-5 border border-violet-500/30 shadow-2xl fade-in"></div>
+  <!-- Modal -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div id="modalContent" class="w-full max-w-md bg-white rounded-2xl p-6 border border-slate-200 shadow-2xl fade-in"></div>
   </div>
+
+  <!-- Toast -->
   <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
 
   <script>
@@ -111,11 +103,11 @@
     const REPAIR_STAGES = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
     const PRODUCT_CATEGORIES = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'صيانة وشاشات'];
     const BANNER_THEMES = {
-      violet: 'from-violet-700 via-indigo-700 to-blue-700 text-white',
-      blue: 'from-blue-600 via-sky-600 to-cyan-600 text-white',
+      blue: 'from-sky-600 via-blue-600 to-blue-800 text-white',
+      violet: 'from-indigo-700 via-blue-700 to-sky-600 text-white',
       emerald: 'from-emerald-600 via-teal-600 to-cyan-700 text-white',
-      amber: 'from-amber-600 via-orange-600 to-rose-600 text-white',
-      rose: 'from-rose-600 via-pink-600 to-purple-700 text-white'
+      amber: 'from-amber-500 via-orange-500 to-rose-600 text-white',
+      rose: 'from-rose-600 via-pink-600 to-indigo-700 text-white'
     };
 
     const state = {
@@ -129,7 +121,7 @@
         settings: {
           whatsappNumber: CONFIG.DEFAULT_WHATSAPP || '96171906604',
           loyalty: { cashbackPercent: 3, minRedeemUsd: 10, welcomeGiftUsd: 1, referralBonusUsd: 2 },
-          banner: { active: false, text: '', theme: 'violet' }
+          banner: { active: false, text: '', theme: 'blue' }
         },
         customer: null,
         products: [],
@@ -154,11 +146,9 @@
 
     function showToast(message, type = 'info') {
       const box = document.getElementById('toastContainer');
-      const cls = type === 'success' ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100'
-        : type === 'error' ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
-        : 'bg-slate-900/95 border-violet-500/50 text-slate-100';
+      const cls = type === 'success' ? 'bg-emerald-600 text-white' : type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white';
       const el = document.createElement('div');
-      el.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold fade-in ${cls}`;
+      el.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-bold fade-in ${cls}`;
       el.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : 'sparkles'}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
       box.appendChild(el);
       if (window.lucide) lucide.createIcons({ nodes: [el] });
@@ -210,12 +200,12 @@
       }
       let rects = '';
       for (let r = 0; r < size; r++) for (let c = 0; c < size; c++)
-        if (g[r][c]) rects += `<rect x="${c + 1}" y="${r + 1}" width="1" height="1" rx="0.18" fill="#0b1021"/>`;
+        if (g[r][c]) rects += `<rect x="${c + 1}" y="${r + 1}" width="1" height="1" rx="0.18" fill="#091d4a"/>`;
       return `<svg viewBox="0 0 ${size + 2} ${size + 2}" class="w-full h-full"><rect width="${size + 2}" height="${size + 2}" rx="1.5" fill="#fff"/>${rects}</svg>`;
     }
 
     async function apiFetch(path, options = {}) {
-      if (!API_BASE) throw new Error('لم يتم ربط رابط Cloudflare Worker في ملف config.js بعد');
+      if (!API_BASE) throw new Error('لم يتم ربط رابط السيرفر في config.js بعد');
       const res = await fetch(API_BASE + path, options);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'حدث خطأ في الاتصال بالسيرفر');
@@ -239,7 +229,7 @@
           };
           saveJSON(CACHE_KEY, state.data);
           renderApp();
-          if (!silent) showToast('تم تحديث بياناتك من السحابة', 'success');
+          if (!silent) showToast('تم تحديث بياناتك', 'success');
         }
       } catch (err) {
         if (String(err.message).includes('الجلسة')) logoutCustomer();
@@ -274,7 +264,7 @@
           state.needName = false;
           saveJSON(SESSION_KEY, state.session);
           saveJSON(CACHE_KEY, state.data);
-          showToast(res.isNew ? 'أهلاً بك! تم إنشاء كارت Rinawi Tech بنجاح' : `أهلاً بعودتك، ${res.customer.name}!`, 'success');
+          showToast(res.isNew ? 'أهلاً بك في Rinawi Tech!' : `أهلاً بعودتك، ${res.customer.name}!`, 'success');
           renderApp();
         }
       } catch (err) {
@@ -295,16 +285,16 @@
       const wrap = document.getElementById('promoBannerWrap');
       const b = state.data.settings?.banner;
       if (!b || !b.active || state.bannerDismissed || !b.text) { wrap.innerHTML = ''; return; }
-      const cls = BANNER_THEMES[b.theme] || BANNER_THEMES.violet;
+      const cls = BANNER_THEMES[b.theme] || BANNER_THEMES.blue;
       const wa = buildWhatsAppUrl(`مرحباً Rinawi Tech، أريد الاستفسار عن العرض: ${b.text}`);
       wrap.innerHTML = `
-        <div class="promo-shimmer bg-gradient-to-l ${cls} border-b border-white/15">
+        <div class="bg-gradient-to-l ${cls}">
           <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
             <a href="${wa}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 text-xs sm:text-sm font-bold hover:underline flex-1 min-w-0">
               <i data-lucide="megaphone" class="w-4 h-4 shrink-0"></i>
               <span class="truncate sm:whitespace-normal">${escapeHtml(b.text)}</span>
             </a>
-            <button id="dismissBannerBtn" type="button" class="p-1 rounded-lg hover:bg-black/20 shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <button id="dismissBannerBtn" type="button" class="p-1 rounded-lg hover:bg-black/15 shrink-0"><i data-lucide="x" class="w-4 h-4"></i></button>
           </div>
         </div>
       `;
@@ -314,27 +304,25 @@
     function renderLoginView() {
       return `
         <section class="max-w-md mx-auto py-8 fade-in">
-          <div class="glass-card rounded-3xl p-6 border border-violet-500/25">
-            <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center shadow-lg shadow-violet-600/30 mb-4">
-              <i data-lucide="smartphone" class="w-7 h-7 text-white"></i>
-            </div>
-            <h2 class="text-xl font-extrabold text-center text-white mb-1">كارت الولاء — Rinawi Tech</h2>
-            <p class="text-xs sm:text-sm text-slate-400 text-center mb-5">سجّل دخولك مرة واحدة فقط وسيبقى حسابك مفتوحاً تلقائياً على هاتفك</p>
+          <div class="clean-card rounded-3xl p-7 text-center">
+            <img src="assets/logo.png" alt="Rinawi Tech" class="w-24 h-24 mx-auto rounded-full border-4 border-sky-100 shadow-md mb-4 object-cover" />
+            <h2 class="text-xl font-black text-slate-900 mb-1">كارت الولاء — Rinawi Tech</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mb-6">سجّل دخولك مرة واحدة فقط وسيبقى حسابك مفتوحاً تلقائياً على هاتفك</p>
 
-            <form id="customerAuthForm" class="space-y-3.5">
+            <form id="customerAuthForm" class="space-y-3.5 text-right">
               <div>
-                <label class="block text-xs font-bold text-slate-300 mb-1.5">رقم الهاتف</label>
-                <input id="loginPhoneIn" type="tel" required placeholder="مثال: 70123456" class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-sky-400 focus:outline-none text-white font-num text-sm" />
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم الهاتف</label>
+                <input id="loginPhoneIn" type="tel" required placeholder="مثال: 70123456" class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none text-slate-900 font-num text-sm" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-300 mb-1.5">الرمز السري (4 أرقام لحماية رصيدك)</label>
-                <input id="loginPinIn" type="password" inputmode="numeric" minlength="4" maxlength="6" required placeholder="••••" class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-sky-400 focus:outline-none text-white font-num text-sm tracking-widest" />
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">الرمز السري (4 أرقام لحماية رصيدك)</label>
+                <input id="loginPinIn" type="password" inputmode="numeric" minlength="4" maxlength="6" required placeholder="••••" class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none text-slate-900 font-num text-sm tracking-widest" />
               </div>
               <div class="${state.needName ? '' : 'hidden'}">
-                <label class="block text-xs font-bold text-emerald-300 mb-1.5">الاسم الكامل (حساب جديد)</label>
-                <input id="loginNameIn" type="text" placeholder="اكتب اسمك الكامل" class="w-full px-4 py-3 rounded-xl bg-slate-950/80 border border-emerald-500/60 focus:border-emerald-400 focus:outline-none text-white text-sm" />
+                <label class="block text-xs font-bold text-emerald-700 mb-1.5">الاسم الكامل (حساب جديد)</label>
+                <input id="loginNameIn" type="text" placeholder="اكتب اسمك الكامل" class="w-full px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-400 focus:outline-none text-slate-900 text-sm" />
               </div>
-              <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-l from-violet-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-violet-600/25 transition">
+              <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-bold text-sm shadow-lg shadow-blue-600/20 transition">
                 ${state.needName ? 'إنشاء حسابي الآن' : 'دخول دائم إلى حسابي'}
               </button>
             </form>
@@ -350,57 +338,84 @@
       const pct = Math.min(100, Math.round((bal / minRedeem) * 100));
       const rem = Math.max(0, minRedeem - bal);
       const canRedeem = bal >= minRedeem;
+      const activeRepairs = (state.data.repairs || []).filter(r => r.stageIndex < 3).length;
+      const warrantiesCount = (state.data.warranties || []).length;
+
       return `
         <div class="max-w-2xl mx-auto space-y-5 fade-in">
-          <div class="loyalty-card-bg rounded-3xl p-5 sm:p-7">
+          <!-- VIP Blue Digital Card -->
+          <div class="vip-card rounded-3xl p-5 sm:p-7 text-white">
             <div class="flex items-start justify-between gap-4 mb-6">
               <div>
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-sky-300 mb-2">
-                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> كارت الولاء الرقمي
+                <div class="flex items-center gap-2.5 mb-2">
+                  <img src="assets/logo.png" alt="Rinawi Tech" class="w-10 h-10 rounded-full bg-white p-0.5 shadow" />
+                  <div>
+                    <h2 class="font-num text-lg sm:text-xl font-black leading-tight">Rinawi Tech <span class="text-sky-300">VIP</span></h2>
+                    <span class="text-[11px] text-sky-200 font-semibold">بطاقة الولاء الرقمية</span>
+                  </div>
                 </div>
-                <h2 class="font-num text-xl sm:text-2xl font-black text-white">Rinawi Tech <span class="text-sky-400">VIP</span></h2>
-                <p class="text-sm text-slate-200 mt-1 font-bold">${escapeHtml(c.name)}</p>
-                <p class="text-xs text-slate-400 font-num">${escapeHtml(c.phone)} • ${escapeHtml(c.id)}</p>
+                <p class="text-sm font-bold text-white mt-2">${escapeHtml(c.name)}</p>
+                <p class="text-xs text-sky-200 font-num">${escapeHtml(c.phone)} • ${escapeHtml(c.id)}</p>
               </div>
-              <div class="w-24 h-24 sm:w-28 sm:h-28 p-2 bg-white rounded-2xl shadow-xl shrink-0 border-2 border-sky-400/40">
+              <div class="w-24 h-24 sm:w-28 sm:h-28 p-2 bg-white rounded-2xl shadow-xl shrink-0">
                 ${generateQrSvg(`${c.id}|${c.phone}|RINAWITECH`)}
               </div>
             </div>
 
-            <div class="bg-black/30 rounded-2xl p-4 border border-white/10">
+            <div class="bg-black/20 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
               <div class="flex items-end justify-between gap-3 mb-3">
                 <div>
-                  <span class="text-xs text-slate-300 block mb-0.5">الرصيد المتاح بالدولار</span>
+                  <span class="text-xs text-sky-100 block mb-0.5">الرصيد المتاح بالدولار</span>
                   <div class="font-num text-3xl sm:text-4xl font-black text-white">${formatUSDFixed(bal)}</div>
                 </div>
                 <div>
                   ${canRedeem
-                    ? `<span class="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> جاهز للاستخدام!</span>`
-                    : `<span class="text-xs font-semibold text-sky-300">متبقي <strong class="font-num">${formatUSDFixed(rem)}</strong> للحد الأدنى</span>`
+                    ? `<span class="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/40">✓ جاهز للاستخدام</span>`
+                    : `<span class="text-xs font-semibold text-sky-100">متبقي <strong class="font-num">${formatUSDFixed(rem)}</strong> للاستخدام</span>`
                   }
                 </div>
               </div>
-              <div class="w-full h-2.5 rounded-full bg-slate-900/90 overflow-hidden border border-white/10">
-                <div class="h-full rounded-full ${canRedeem ? 'bg-gradient-to-l from-emerald-400 to-cyan-400' : 'bg-gradient-to-l from-violet-500 to-sky-400'}" style="width:${pct}%"></div>
+              <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
+                <div class="h-full rounded-full ${canRedeem ? 'bg-emerald-400' : 'bg-sky-300'}" style="width:${pct}%"></div>
               </div>
-              <div class="flex justify-between text-[11px] text-slate-400 mt-1.5 font-num">
+              <div class="flex justify-between text-[11px] text-sky-200 mt-1.5 font-num">
                 <span>$0</span><span>الحد الأدنى للاستخدام: $${minRedeem} (${pct}%)</span>
               </div>
             </div>
           </div>
 
-          <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <!-- Quick Actions Grid -->
+          <div class="grid grid-cols-3 gap-3">
+            <button type="button" data-quick="store" class="q-btn clean-card rounded-2xl p-3.5 text-center hover:border-blue-400 transition">
+              <div class="w-10 h-10 mx-auto rounded-xl bg-sky-50 text-blue-600 flex items-center justify-center mb-1.5"><i data-lucide="shopping-bag" class="w-5 h-5"></i></div>
+              <div class="text-xs font-extrabold text-slate-900">البضاعة</div>
+              <div class="text-[11px] text-slate-500 font-num">${(state.data.products || []).length} منتج</div>
+            </button>
+            <button type="button" data-quick="repairs" class="q-btn clean-card rounded-2xl p-3.5 text-center hover:border-blue-400 transition">
+              <div class="w-10 h-10 mx-auto rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-1.5"><i data-lucide="wrench" class="w-5 h-5"></i></div>
+              <div class="text-xs font-extrabold text-slate-900">الصيانة</div>
+              <div class="text-[11px] text-slate-500 font-num">${activeRepairs} قيد العمل</div>
+            </button>
+            <button type="button" data-quick="repairs" class="q-btn clean-card rounded-2xl p-3.5 text-center hover:border-blue-400 transition">
+              <div class="w-10 h-10 mx-auto rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-1.5"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+              <div class="text-xs font-extrabold text-slate-900">الكفالات</div>
+              <div class="text-[11px] text-slate-500 font-num">${warrantiesCount} كفالة</div>
+            </button>
+          </div>
+
+          <!-- Invite Friend Card -->
+          <div class="clean-card rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div class="flex items-start gap-3">
-              <div class="w-11 h-11 rounded-xl bg-violet-500/20 border border-violet-500/30 flex items-center justify-center text-violet-300 shrink-0">
+              <div class="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-blue-600 shrink-0">
                 <i data-lucide="gift" class="w-5 h-5"></i>
               </div>
               <div>
-                <h3 class="text-sm sm:text-base font-extrabold text-white">ادعو رفيقك واكسبوا ${formatUSD(loyalty.referralBonusUsd)}!</h3>
-                <p class="text-xs text-slate-400 mt-0.5">كود الإحالة: <strong class="font-num text-violet-300">${escapeHtml(c.referralCode)}</strong></p>
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900">ادعو رفيقك واكسبوا ${formatUSD(loyalty.referralBonusUsd)}!</h3>
+                <p class="text-xs text-slate-500 mt-0.5">كود الإحالة الخاص بك: <strong class="font-num text-blue-700">${escapeHtml(c.referralCode)}</strong></p>
               </div>
             </div>
-            <button id="inviteBtn" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-l from-violet-600 to-blue-600 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0">
-              <i data-lucide="copy" class="w-4 h-4"></i> ادعو رفيقك
+            <button id="inviteBtn" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shrink-0 shadow-sm">
+              <i data-lucide="copy" class="w-4 h-4"></i> نسخ كود الإحالة
             </button>
           </div>
         </div>
@@ -420,47 +435,50 @@
       return `
         <section class="space-y-4 fade-in">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 class="text-lg sm:text-xl font-extrabold text-white">بضاعة Rinawi Tech</h2>
+            <div>
+              <h2 class="text-lg sm:text-xl font-black text-slate-900">متجر Rinawi Tech</h2>
+              <p class="text-xs text-slate-500">كل عملية شراء تمنحك رصيد كاش باك يُضاف تلقائياً لبطاقتك</p>
+            </div>
             <div class="relative w-full sm:w-72">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input id="storeSearchIn" type="search" value="${escapeHtml(state.storeSearch)}" placeholder="ابحث عن جهاز أو إكسسوار..." class="w-full pr-10 pl-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 focus:border-sky-400 focus:outline-none text-xs sm:text-sm text-white" />
+              <input id="storeSearchIn" type="search" value="${escapeHtml(state.storeSearch)}" placeholder="ابحث عن جهاز أو إكسسوار..." class="w-full pr-10 pl-3.5 py-2.5 rounded-xl bg-white border border-slate-300 focus:border-blue-600 focus:outline-none text-xs sm:text-sm text-slate-900" />
             </div>
           </div>
 
           <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            ${cats.map(c => `<button type="button" data-cat="${escapeHtml(c)}" class="cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border ${state.storeCategory === c ? 'bg-gradient-to-l from-violet-600 to-blue-600 text-white border-transparent' : 'bg-slate-900 text-slate-300 border-slate-700'}">${escapeHtml(c)}</button>`).join('')}
+            ${cats.map(c => `<button type="button" data-cat="${escapeHtml(c)}" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${state.storeCategory === c ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'}">${escapeHtml(c)}</button>`).join('')}
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             ${items.length ? items.map(p => {
               const out = p.status === 'نفد';
-              const badge = p.status === 'متوفر' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35' : p.status === 'آخر قطعة' ? 'bg-amber-500/20 text-amber-300 border-amber-500/35' : 'bg-rose-500/20 text-rose-300 border-rose-500/35';
+              const badge = p.status === 'متوفر' ? 'bg-emerald-600 text-white' : p.status === 'آخر قطعة' ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white';
               const wa = buildWhatsAppUrl(`مرحباً Rinawi Tech، أرغب بطلب: ${p.name} — السعر: ${formatUSD(p.price)}`);
               return `
-                <article class="glass-card rounded-2xl overflow-hidden flex flex-col ${p.featured ? 'border-amber-500/40' : ''}">
-                  <div class="relative aspect-[4/3] bg-slate-950 overflow-hidden">
+                <article class="clean-card rounded-2xl overflow-hidden flex flex-col ${p.featured ? 'ring-2 ring-sky-400/60' : ''}">
+                  <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
                     <img src="${escapeHtml(p.image || 'assets/phones.jpg')}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-45 grayscale' : ''}" />
-                    <span class="absolute top-2.5 right-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-md ${badge}">${escapeHtml(p.status)}</span>
-                    ${p.featured ? `<span class="absolute top-2.5 left-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/90 text-slate-950">⭐ مميز</span>` : ''}
-                    ${Number(p.cashback) > 0 ? `<span class="absolute bottom-2.5 left-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-violet-600/90 text-white border border-white/20">تكسب <span class="font-num">${formatUSD(p.cashback)}</span> رصيد</span>` : ''}
+                    <span class="absolute top-2.5 right-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm ${badge}">${escapeHtml(p.status)}</span>
+                    ${p.featured ? `<span class="absolute top-2.5 left-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 shadow-sm">⭐ مميز</span>` : ''}
+                    ${Number(p.cashback) > 0 ? `<span class="absolute bottom-2.5 left-2.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-700/95 text-white shadow">تكسب <span class="font-num">${formatUSD(p.cashback)}</span> رصيد</span>` : ''}
                   </div>
                   <div class="p-4 flex flex-col flex-1 justify-between gap-3">
                     <div>
-                      <span class="text-[11px] font-semibold text-sky-400">${escapeHtml(p.category)}</span>
-                      <h3 class="text-sm sm:text-base font-extrabold text-white mt-0.5">${escapeHtml(p.name)}</h3>
-                      ${p.specs ? `<p class="text-xs text-slate-400 mt-1">${escapeHtml(p.specs)}</p>` : ''}
+                      <span class="text-[11px] font-bold text-blue-600">${escapeHtml(p.category)}</span>
+                      <h3 class="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 leading-snug">${escapeHtml(p.name)}</h3>
+                      ${p.specs ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(p.specs)}</p>` : ''}
                     </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-100">
                       <div class="flex items-baseline gap-2">
-                        <span class="font-num text-xl font-black text-white">${formatUSD(p.price)}</span>
-                        ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-xs line-through text-slate-500">${formatUSD(p.oldPrice)}</span>` : ''}
+                        <span class="font-num text-xl font-black text-slate-900">${formatUSD(p.price)}</span>
+                        ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-xs line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
                       </div>
-                      ${out ? `<span class="px-3 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold">غير متوفر</span>` : `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> اطلب واتساب</a>`}
+                      ${out ? `<span class="px-3 py-2 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold">غير متوفر</span>` : `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"><i data-lucide="message-circle" class="w-4 h-4"></i> اطلب واتساب</a>`}
                     </div>
                   </div>
                 </article>
               `;
-            }).join('') : `<div class="col-span-full glass-card rounded-2xl p-10 text-center text-sm text-slate-400">لا توجد منتجات مطابقة حالياً</div>`}
+            }).join('') : `<div class="col-span-full clean-card rounded-2xl p-10 text-center text-sm text-slate-500">لا توجد منتجات مطابقة حالياً</div>`}
           </div>
         </section>
       `;
@@ -472,50 +490,50 @@
       return `
         <div class="max-w-3xl mx-auto space-y-6 fade-in">
           <section class="space-y-3">
-            <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i data-lucide="wrench" class="w-5 h-5 text-sky-400"></i> تتبّع الصيانة</h2>
+            <h2 class="text-lg font-black text-slate-900 flex items-center gap-2"><i data-lucide="wrench" class="w-5 h-5 text-blue-600"></i> تتبّع الصيانة</h2>
             ${reps.length ? reps.map(r => `
-              <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+              <div class="clean-card rounded-2xl p-5 space-y-4">
                 <div class="flex flex-wrap justify-between gap-2">
                   <div>
-                    <span class="font-num text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHtml(r.id)}</span>
-                    <h3 class="text-base font-extrabold text-white mt-1">${escapeHtml(r.deviceName)}</h3>
-                    <p class="text-xs text-slate-300">${escapeHtml(r.issue)}</p>
+                    <span class="font-num text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(r.id)}</span>
+                    <h3 class="text-base font-extrabold text-slate-900 mt-1">${escapeHtml(r.deviceName)}</h3>
+                    <p class="text-xs text-slate-500">${escapeHtml(r.issue)}</p>
                   </div>
-                  <span class="h-fit text-xs font-bold px-3 py-1 rounded-full ${r.stageIndex === 3 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-sky-500/15 text-sky-300'}">${escapeHtml(REPAIR_STAGES[r.stageIndex] || REPAIR_STAGES[0])}</span>
+                  <span class="h-fit text-xs font-bold px-3 py-1 rounded-full ${r.stageIndex === 3 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-blue-700 border border-sky-200'}">${escapeHtml(REPAIR_STAGES[r.stageIndex] || REPAIR_STAGES[0])}</span>
                 </div>
                 <div class="relative pt-1">
-                  <div class="absolute top-5 right-8 left-8 h-0.5 bg-slate-800"><div class="h-full bg-gradient-to-l from-violet-500 to-sky-400" style="width:${(r.stageIndex / 3) * 100}%"></div></div>
+                  <div class="absolute top-5 right-8 left-8 h-1 bg-slate-200 rounded-full"><div class="h-full bg-gradient-to-l from-blue-700 to-sky-500 rounded-full" style="width:${(r.stageIndex / 3) * 100}%"></div></div>
                   <div class="flex justify-between gap-1 relative">
                     ${REPAIR_STAGES.map((st, i) => `
                       <div class="flex-1 flex flex-col items-center text-center">
-                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold z-10 border ${i <= r.stageIndex ? 'bg-gradient-to-br from-violet-500 to-sky-500 text-white border-sky-300/60' : 'bg-slate-900 text-slate-500 border-slate-700'}">${i <= r.stageIndex ? '✓' : i + 1}</div>
-                        <span class="text-[10px] sm:text-xs font-bold mt-1.5 ${i === r.stageIndex ? 'text-sky-300' : 'text-slate-400'}">${st}</span>
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold z-10 border-2 ${i <= r.stageIndex ? 'bg-blue-700 text-white border-sky-300 shadow' : 'bg-white text-slate-400 border-slate-200'}">${i <= r.stageIndex ? '✓' : i + 1}</div>
+                        <span class="text-[10px] sm:text-xs font-bold mt-1.5 ${i === r.stageIndex ? 'text-blue-700' : 'text-slate-500'}">${st}</span>
                       </div>
                     `).join('')}
                   </div>
                 </div>
-                ${r.notes ? `<div class="text-xs text-sky-200 bg-slate-900/90 border border-slate-800 rounded-xl p-3">${escapeHtml(r.notes)}</div>` : ''}
+                ${r.notes ? `<div class="text-xs text-blue-900 bg-sky-50 border border-sky-200 rounded-xl p-3 font-semibold">${escapeHtml(r.notes)}</div>` : ''}
               </div>
-            `).join('') : `<div class="glass-card rounded-2xl p-8 text-center text-sm text-slate-400">لا توجد أجهزة بالصيانة حالياً</div>`}
+            `).join('') : `<div class="clean-card rounded-2xl p-8 text-center text-sm text-slate-500">لا توجد أجهزة بالصيانة حالياً</div>`}
           </section>
 
           <section class="space-y-3">
-            <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i> الكفالات الرقمية</h2>
+            <h2 class="text-lg font-black text-slate-900 flex items-center gap-2"><i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i> الكفالات الرقمية</h2>
             ${wrns.length ? wrns.map(w => {
               const st = computeWarrantyStatus(w.purchaseDate, w.durationMonths);
               return `
-                <div class="glass-card rounded-2xl p-4 sm:p-5 border ${st.active ? 'border-emerald-500/25' : 'border-rose-500/25'}">
-                  <div class="flex justify-between items-start gap-2 mb-3">
+                <div class="clean-card rounded-2xl p-5 border-r-4 ${st.active ? 'border-r-emerald-500' : 'border-r-rose-500'}">
+                  <div class="flex justify-between items-start gap-2 mb-2.5">
                     <div>
-                      <h4 class="text-sm sm:text-base font-extrabold text-white">${escapeHtml(w.itemName)}</h4>
-                      <span class="text-[11px] font-num text-slate-400">IMEI: ${escapeHtml(w.imei)}</span>
+                      <h4 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(w.itemName)}</h4>
+                      <span class="text-xs font-num text-slate-500">IMEI: ${escapeHtml(w.imei)}</span>
                     </div>
-                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${st.active ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">${escapeHtml(st.label)}</span>
+                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${st.active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">${escapeHtml(st.label)}</span>
                   </div>
-                  <div class="text-xs text-slate-400 font-num">تاريخ الشراء: <strong class="text-slate-200">${escapeHtml(w.purchaseDate)}</strong> • تنتهي: <strong class="text-sky-300">${st.endDate}</strong></div>
+                  <div class="text-xs text-slate-500 font-num bg-slate-50 rounded-xl p-2.5 border border-slate-100">تاريخ الشراء: <strong class="text-slate-800">${escapeHtml(w.purchaseDate)}</strong> • تنتهي: <strong class="text-blue-700">${st.endDate}</strong></div>
                 </div>
               `;
-            }).join('') : `<div class="glass-card rounded-2xl p-8 text-center text-sm text-slate-400">لا توجد كفالات رقمية مسجلة</div>`}
+            }).join('') : `<div class="clean-card rounded-2xl p-8 text-center text-sm text-slate-500">لا توجد كفالات رقمية مسجلة</div>`}
           </section>
         </div>
       `;
@@ -525,19 +543,19 @@
       const txs = state.data.transactions || [];
       return `
         <section class="max-w-2xl mx-auto space-y-3 fade-in">
-          <h2 class="text-lg font-extrabold text-white">سجل العمليات والرصيد</h2>
+          <h2 class="text-lg font-black text-slate-900">سجل العمليات والرصيد</h2>
           ${txs.length ? txs.map(t => {
             const earn = Number(t.creditDelta) >= 0;
             return `
-              <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3">
+              <div class="clean-card rounded-2xl p-4 flex items-center justify-between gap-3">
                 <div class="min-w-0">
-                  <h4 class="text-sm font-bold text-white truncate">${escapeHtml(t.title)}</h4>
-                  <span class="text-[11px] text-slate-400 font-num">${escapeHtml(t.date)} ${t.invoiceAmount > 0 ? '• فاتورة ' + formatUSD(t.invoiceAmount) : ''}</span>
+                  <h4 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(t.title)}</h4>
+                  <span class="text-xs text-slate-500 font-num">${escapeHtml(t.date)} ${t.invoiceAmount > 0 ? '• فاتورة ' + formatUSD(t.invoiceAmount) : ''}</span>
                 </div>
-                <div class="font-num text-sm sm:text-base font-black shrink-0 ${earn ? 'text-emerald-400' : 'text-rose-400'}">${earn ? '+' : '-'}${formatUSDFixed(Math.abs(t.creditDelta))}</div>
+                <div class="font-num text-sm sm:text-base font-black shrink-0 ${earn ? 'text-emerald-600' : 'text-rose-600'}">${earn ? '+' : '-'}${formatUSDFixed(Math.abs(t.creditDelta))}</div>
               </div>
             `;
-          }).join('') : `<div class="glass-card rounded-2xl p-10 text-center text-sm text-slate-400">لا توجد عمليات مسجلة بعد</div>`}
+          }).join('') : `<div class="clean-card rounded-2xl p-10 text-center text-sm text-slate-500">لا توجد عمليات مسجلة بعد</div>`}
         </section>
       `;
     }
@@ -565,8 +583,8 @@
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
         const active = btn.dataset.tab === state.tab;
         btn.className = active
-          ? 'nav-tab-btn flex flex-col items-center justify-center gap-1 text-sky-400 relative'
-          : 'nav-tab-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200';
+          ? 'nav-tab-btn flex flex-col items-center justify-center gap-1 text-blue-700 relative'
+          : 'nav-tab-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-700';
       });
 
       const main = document.getElementById('appMain');
@@ -585,6 +603,7 @@
         document.getElementById('inviteBtn')?.addEventListener('click', () => {
           copyText(`استخدم كود الإحالة (${state.data.customer.referralCode}) في Rinawi Tech لتكسب كاش باك فوري!`, `تم نسخ الكود: ${state.data.customer.referralCode}`);
         });
+        document.querySelectorAll('.q-btn').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.quick; renderApp(); }));
       } else if (state.tab === 'store') {
         main.innerHTML = renderStoreTab();
         document.getElementById('storeSearchIn')?.addEventListener('input', (e) => {
@@ -610,12 +629,12 @@
       const c = state.data.customer;
       if (!c) return;
       openModal(`
-        <h3 class="text-base font-extrabold text-white mb-1">${escapeHtml(c.name)}</h3>
-        <p class="text-xs text-slate-400 font-num mb-4">${escapeHtml(c.phone)} • ${escapeHtml(c.id)}</p>
-        <p class="text-xs text-slate-300 bg-slate-900/90 border border-slate-800 rounded-xl p-3 mb-4">حسابك محفوظ ومفتوح تلقائياً على هذا الجهاز، وتُحدّث بياناتك مباشرة من سيرفر Rinawi Tech.</p>
+        <h3 class="text-base font-extrabold text-slate-900 mb-1">${escapeHtml(c.name)}</h3>
+        <p class="text-xs text-slate-500 font-num mb-4">${escapeHtml(c.phone)} • ${escapeHtml(c.id)}</p>
+        <p class="text-xs text-slate-600 bg-sky-50 border border-sky-200 rounded-xl p-3 mb-4">حسابك محفوظ ومفتوح تلقائياً على هذا الجهاز، وتُحدّث بياناتك مباشرة من سيرفر Rinawi Tech.</p>
         <div class="flex gap-2">
-          <button type="button" id="logoutConfirmBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/40 font-bold text-xs">تسجيل خروج من الجهاز</button>
-          <button type="button" id="closeAccBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs">إغلاق</button>
+          <button type="button" id="logoutConfirmBtn" class="flex-1 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs">تسجيل خروج من الجهاز</button>
+          <button type="button" id="closeAccBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">إغلاق</button>
         </div>
       `);
       document.getElementById('closeAccBtn').addEventListener('click', closeModal);

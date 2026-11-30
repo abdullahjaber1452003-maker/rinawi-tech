@@ -4,16 +4,16 @@
   "description": "كارت الولاء الرقمي، متجر الموبايلات والإكسسوارات، وتتبع الصيانة والكفالات لمحل Rinawi Tech",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#050814",
-  "theme_color": "#050814",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0b2a6b",
   "dir": "rtl",
   "lang": "ar",
   "icons": [
     {
-      "src": "assets/phones.jpg",
+      "src": "assets/logo.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
-      "purpose": "any"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
