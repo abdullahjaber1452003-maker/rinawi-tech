@@ -513,6 +513,10 @@
                 <h2 class="text-base sm:text-lg font-extrabold text-slate-900">${pageTitle}</h2>
               </div>
               <div class="flex items-center gap-2">
+                <button type="button" id="topOrdersAlertBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${newOrdersCount > 0 ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-md animate-pulse' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
+                  <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+                  <span>طلبات${newOrdersCount > 0 ? ' (' + newOrdersCount + ')' : ''}</span>
+                </button>
                 <a href="index.html" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-700 border border-sky-200 text-xs font-bold transition">
                   <i data-lucide="external-link" class="w-3.5 h-3.5"></i> معاينة صفحة الزبون
                 </a>
@@ -523,6 +527,14 @@
             </header>
 
             <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto fade-in">
+              ${newOrdersCount > 0 && state.tab !== 'orders' ? `
+                <div class="mb-4 p-3.5 rounded-2xl bg-rose-600 text-white shadow-lg flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+                    <span>🛎️ لديك ${newOrdersCount} طلب جديد من الزبائن بانتظار التنفيذ!</span>
+                  </div>
+                  <button type="button" id="bannerGoOrdersBtn" class="px-3.5 py-1.5 rounded-xl bg-white text-rose-700 hover:bg-rose-50 text-xs font-black">عرض الطلبات الآن ←</button>
+                </div>
+              ` : ''}
               ${contentHtml}
             </main>
           </div>
@@ -537,6 +549,8 @@
       }));
       document.getElementById('openMobileMenuBtn')?.addEventListener('click', () => { state.mobileMenuOpen = true; render(); });
       document.getElementById('mobileDrawerBg')?.addEventListener('click', (e) => { if (e.target.id === 'mobileDrawerBg') { state.mobileMenuOpen = false; render(); } });
+      document.getElementById('topOrdersAlertBtn')?.addEventListener('click', () => { state.tab = 'orders'; render(); });
+      document.getElementById('bannerGoOrdersBtn')?.addEventListener('click', () => { state.tab = 'orders'; render(); });
       document.getElementById('topRefreshBtn')?.addEventListener('click', () => loadAdminState().then(() => showToast('تم التحديث من السحابة', 'success')).catch(e => showToast(e.message, 'error')));
       document.getElementById('sideBackupBtn')?.addEventListener('click', exportBackup);
       document.getElementById('sideLogoutBtn')?.addEventListener('click', () => {

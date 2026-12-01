@@ -127,7 +127,7 @@
       storeCategory: 'الكل',
       storeSearch: '',
       storeSort: 'featured',
-      cart: [],
+      cart: loadJSON('rinawi_customer_cart_v1', []),
       seenNotifIds: loadJSON('rinawi_seen_notifs_v1', []),
       needName: false,
       session: loadJSON(SESSION_KEY, null),
@@ -404,35 +404,65 @@
       renderApp();
     }
 
+    function saveCart() {
+      saveJSON('rinawi_customer_cart_v1', state.cart);
+    }
+
     function addToCart(prodId) {
       const p = (state.data.products || []).find(x => x.id === prodId);
       if (!p || p.status === 'نفد') return;
       const existing = state.cart.find(x => x.id === prodId);
       if (existing) existing.qty += 1;
       else state.cart.push({ id: p.id, name: p.name, price: Number(p.price) || 0, cashback: Number(p.cashback) || 0, qty: 1 });
+      saveCart();
       showToast(`تمت إضافة "${p.name}" إلى السلة`, 'success');
       renderApp();
     }
 
-    async function placeOrderAndOpenWhatsApp(items, customWaMsg) {
-      let orderTag = '';
-      if (state.session?.phone && state.session?.token && API_BASE) {
-        try {
-          const res = await apiFetch('/api/customer/orders', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Session-Token': state.session.token
-            },
-            body: JSON.stringify({ phone: state.session.phone, items })
-          });
-          if (res.ok && res.order?.id) {
-            orderTag = `\nرقم الطلب: #${res.order.id}`;
-            showToast(`تم إرسال الطلب #${res.order.id} لإدارة المحل!`, 'success');
-          }
-        } catch {}
+    async function submitDirectOrder(items, customWaMsg, openWhatsAppImmediately = false) {
+      if (!state.session?.phone || !state.session?.token) {
+        showToast('يرجى تسجيل الدخول أولاً لإرسال الطلب', 'error');
+        return false;
       }
-      window.open(buildWhatsAppUrl(customWaMsg + orderTag), '_blank', 'noopener,noreferrer');
+      try {
+        const res = await apiFetch('/api/customer/orders', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Session-Token': state.session.token
+          },
+          body: JSON.stringify({ phone: state.session.phone, items })
+        });
+        if (res.ok && res.order?.id) {
+          const ord = res.order;
+          const fullWaMsg = customWaMsg + `\nرقم الطلب: #${ord.id}`;
+          if (openWhatsAppImmediately) {
+            window.open(buildWhatsAppUrl(fullWaMsg), '_blank', 'noopener,noreferrer');
+          }
+          openModal(`
+            <div class="text-center space-y-4">
+              <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl font-black">✓</div>
+              <div>
+                <h3 class="text-lg font-black text-slate-900">تم إرسال طلبك بنجاح!</h3>
+                <p class="text-xs text-slate-500 mt-1">رقم الطلب: <strong class="font-num text-blue-700">#${escapeHtml(ord.id)}</strong> • الإجمالي: <strong class="font-num text-slate-900">${formatUSDFixed(ord.total)}</strong></p>
+              </div>
+              <p class="text-xs text-slate-600 bg-sky-50 border border-sky-200 rounded-xl p-3">وصل إشعار فوري بطلبك إلى إدارة <strong>Rinawi Tech</strong> وسيتم تجهيزه والتواصل معك قريباً.</p>
+              <div class="flex flex-col gap-2">
+                <a href="${buildWhatsAppUrl(fullWaMsg)}" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5">
+                  <i data-lucide="message-circle" class="w-4 h-4"></i> تواصل عبر واتساب (اختياري)
+                </a>
+                <button type="button" id="closeOrdDoneBtn" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">إغلاق ومتابعة التصفح</button>
+              </div>
+            </div>
+          `);
+          document.getElementById('closeOrdDoneBtn')?.addEventListener('click', closeModal);
+          return true;
+        }
+      } catch (err) {
+        showToast(err.message || 'تعذّر إرسال الطلب — تأكد من الاتصال بالإنترنت', 'error');
+        return false;
+      }
+      return false;
     }
 
     function openCartModal() {
@@ -471,8 +501,8 @@
               <div class="font-num text-xl font-black text-slate-900">${formatUSD(total)}</div>
             </div>
             <div class="flex gap-2">
-              <button type="button" id="submitCartOrderBtn" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
-                <i data-lucide="message-circle" class="w-4 h-4"></i> تأكيد الطلب عبر واتساب
+              <button type="button" id="submitCartOrderBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
+                ⚡ تأكيد الطلب الآن
               </button>
               <button type="button" id="clearCartBtn" class="px-3.5 py-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">تفريغ</button>
             </div>
@@ -481,22 +511,28 @@
       `);
       document.getElementById('closeCartBtn')?.addEventListener('click', closeModal);
       document.getElementById('submitCartOrderBtn')?.addEventListener('click', async () => {
+        const btn = document.getElementById('submitCartOrderBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...'; }
         const items = state.cart.map(i => ({ id: i.id, name: i.name, price: i.price, cashback: i.cashback, qty: i.qty }));
-        await placeOrderAndOpenWhatsApp(items, waMsg);
-        state.cart = [];
-        closeModal();
-        renderApp();
+        const ok = await submitDirectOrder(items, waMsg, false);
+        if (ok) {
+          state.cart = [];
+          saveCart();
+          renderApp();
+        } else if (btn) {
+          btn.disabled = false; btn.textContent = '⚡ تأكيد الطلب الآن';
+        }
       });
-      document.getElementById('clearCartBtn')?.addEventListener('click', () => { state.cart = []; closeModal(); renderApp(); });
+      document.getElementById('clearCartBtn')?.addEventListener('click', () => { state.cart = []; saveCart(); closeModal(); renderApp(); });
       document.querySelectorAll('.c-inc').forEach(b => b.addEventListener('click', () => {
         const it = state.cart.find(x => x.id === b.dataset.cartInc);
         if (it) it.qty += 1;
-        openCartModal(); renderApp();
+        saveCart(); openCartModal(); renderApp();
       }));
       document.querySelectorAll('.c-dec').forEach(b => b.addEventListener('click', () => {
         const it = state.cart.find(x => x.id === b.dataset.cartDec);
         if (it) { it.qty -= 1; if (it.qty <= 0) state.cart = state.cart.filter(x => x.id !== it.id); }
-        openCartModal(); renderApp();
+        saveCart(); openCartModal(); renderApp();
       }));
     }
 
@@ -682,18 +718,30 @@
             </div>
             ${Number(p.cashback) > 0 ? `<span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-700 text-white">تكسب ${formatUSD(p.cashback)} كاش باك</span>` : ''}
           </div>
-          <div class="flex gap-2">
+          <div class="space-y-2">
             ${out
-              ? `<span class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-400 text-sm font-bold text-center">غير متوفر حالياً</span>`
-              : `<button type="button" id="modalOrderNowBtn" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md"><i data-lucide="message-circle" class="w-4 h-4"></i> اطلب الآن عبر واتساب</button>`
+              ? `<span class="block w-full py-3 rounded-xl bg-slate-100 text-slate-400 text-sm font-bold text-center">غير متوفر حالياً</span>`
+              : `<div class="flex gap-2">
+                  <button type="button" id="modalOrderNowBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white text-sm font-bold shadow-md">⚡ اطلبه الآن</button>
+                  <button type="button" id="modalAddCartBtn" class="px-4 py-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-800 border border-sky-200 text-xs font-bold">+ للسلة</button>
+                </div>`
             }
-            <button type="button" id="shareProdBtn" class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">مشاركة</button>
+            <div class="flex gap-2">
+              ${!out ? `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> استفسار عبر واتساب</a>` : ''}
+              <button type="button" id="shareProdBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">مشاركة</button>
+            </div>
           </div>
         </div>
       `);
       document.getElementById('closeProdModalBtn')?.addEventListener('click', closeModal);
-      document.getElementById('modalOrderNowBtn')?.addEventListener('click', () => {
-        placeOrderAndOpenWhatsApp([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${p.name}\n• السعر: ${formatUSD(p.price)}`);
+      document.getElementById('modalOrderNowBtn')?.addEventListener('click', async () => {
+        const btn = document.getElementById('modalOrderNowBtn');
+        if (btn) { btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...'; }
+        await submitDirectOrder([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${p.name}\n• السعر: ${formatUSD(p.price)}`, false);
+      });
+      document.getElementById('modalAddCartBtn')?.addEventListener('click', () => {
+        addToCart(p.id);
+        closeModal();
       });
       document.getElementById('shareProdBtn')?.addEventListener('click', () => {
         copyText(`${p.name} — السعر: ${formatUSD(p.price)} في Rinawi Tech`, 'تم نسخ تفاصيل المنتج للمشاركة');
@@ -813,7 +861,7 @@
                       </div>
                       ${out ? `<span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-bold text-center">نفد</span>` : `<div class="flex items-center gap-1">
                         <button type="button" data-add-cart="${p.id}" class="add-cart-btn px-2 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold">+ سلة</button>
-                        <button type="button" data-quick-order="${p.id}" class="quick-order-btn px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i></button>
+                        <button type="button" data-quick-order="${p.id}" class="quick-order-btn px-2.5 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-bold shadow-sm">اطلب</button>
                       </div>`}
                     </div>
                   </div>
@@ -997,10 +1045,12 @@
         });
         document.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => { state.storeCategory = b.dataset.cat; renderApp(); }));
         document.getElementById('storeSortSel')?.addEventListener('change', (e) => { state.storeSort = e.target.value; renderApp(); });
-        document.querySelectorAll('.quick-order-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.quick-order-btn').forEach(b => b.addEventListener('click', async () => {
           const p = (state.data.products || []).find(x => x.id === b.dataset.quickOrder);
           if (!p) return;
-          placeOrderAndOpenWhatsApp([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب: ${p.name} — السعر: ${formatUSD(p.price)}`);
+          b.disabled = true; b.textContent = '...';
+          await submitDirectOrder([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب: ${p.name} — السعر: ${formatUSD(p.price)}`, false);
+          b.disabled = false; b.textContent = 'اطلب';
         }));
         document.querySelectorAll('.add-cart-btn').forEach(b => b.addEventListener('click', () => addToCart(b.dataset.addCart)));
         document.querySelectorAll('.open-prod-btn').forEach(b => b.addEventListener('click', () => openProductModal(b.dataset.openProd)));
