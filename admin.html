@@ -53,7 +53,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '25';
+    const APP_VERSION = '26';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1452,7 +1452,7 @@
                 <div class="text-xs sm:text-sm font-black">🔵 باقات Touch لبنان الرسمية (19 باقة)</div>
                 <div class="text-[11px] text-sky-100">M1 لـ M444 + يومي وأسبوعي + واتساب + تشريج أيام</div>
               </div>
-              <button type="button" id="importTouchBtn" class="px-3.5 py-2 rounded-xl bg-white text-blue-800 hover:bg-sky-50 text-xs font-black shadow-sm shrink-0">⚡ استيراد Touch</button>
+              <button type="button" id="importTouchBtn" class="px-3.5 py-2 rounded-xl bg-white text-blue-800 hover:bg-sky-50 text-xs font-black shadow-sm shrink-0">⚡ استيراد كل Touch + أكواد 1188/1100</button>
             </div>
             <div class="p-4 rounded-2xl bg-gradient-to-l from-rose-700 to-red-600 text-white shadow-md flex items-center justify-between gap-3">
               <div>
@@ -1628,9 +1628,9 @@
       const importBarHtml = sec === 'subs'
         ? renderTouchImportBar(db)
         : (sec === 'alfa'
-          ? `<div class="mb-3 p-3 rounded-2xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-rose-900">استيراد باقات Alfa الإضافية (20 دقيقة بوستر + Data Booster + Alfa Go + بطاقات التشريج)</span><button type="button" id="importAlfaExtraBtn" class="px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-black shadow-sm">⚡ استيراد باقات Alfa الإضافية</button></div>`
+          ? `<div class="mb-3 p-3 rounded-2xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-rose-900">استيراد باقات Alfa الإضافية (20 دقيقة بوستر + Data Booster + Alfa Go + بطاقات التشريج)</span><button type="button" id="importAlfaExtraBtn" class="px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-black shadow-sm">⚡ استيراد كل باقات Alfa + أكواد 1050</button></div>`
           : (sec === 'touch'
-            ? `<div class="mb-3 p-3 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-blue-900">استيراد باقات Touch الرسمية (19 باقة) تلقائياً</span><button type="button" id="importTouchBtn" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black shadow-sm">⚡ استيراد Touch</button></div>`
+            ? `<div class="mb-3 p-3 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-blue-900">استيراد باقات Touch الرسمية (19 باقة) تلقائياً</span><button type="button" id="importTouchBtn" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black shadow-sm">⚡ استيراد كل Touch + أكواد 1188/1100</button></div>`
             : (sec === 'ushare'
               ? `<div class="mb-3 p-3 rounded-2xl bg-cyan-50 border border-cyan-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-cyan-900">استيراد باقات Alfa Ushare الـ 7 تلقائياً (مع رأس المال)</span><button type="button" id="importUshareBtn" class="px-3.5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-black shadow-sm">⚡ استيراد Ushare</button></div>`
               : '')));
@@ -3054,25 +3054,26 @@
     });
       const TOUCH_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0369a1"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs><rect width="400" height="300" fill="url(#t)"/><text x="200" y="145" font-family="sans-serif" font-size="64" font-weight="900" fill="#ffffff" text-anchor="middle">touch</text><text x="200" y="190" font-family="sans-serif" font-size="22" fill="#e0f2fe" text-anchor="middle">تشريج وباقات إنترنت</text></svg>');
     const TOUCH_BUNDLES = [
-      { name: 'Touch M1 — 1GB (شهري)', category: 'تشريجات إنترنت', price: 3.5, costPrice: 3.0, cashback: 0.05, specs: 'باقة شهرية رسمية 1GB — كود M1', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch M7 — 7GB (شهري)', category: 'تشريجات إنترنت', price: 9, costPrice: 8.0, cashback: 0.10, specs: 'باقة شهرية رسمية 7GB — كود M7', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch M22 — 22GB (شهري)', category: 'تشريجات إنترنت', price: 14.5, costPrice: 13.0, cashback: 0.15, specs: 'الأكثر طلباً — 22GB شهري — كود M22', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch M44 — 44GB (شهري)', category: 'تشريجات إنترنت', price: 21, costPrice: 19.0, cashback: 0.25, specs: 'باقة شهرية رسمية 44GB — كود M44', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch M77 — 77GB (شهري)', category: 'تشريجات إنترنت', price: 31, costPrice: 28.5, cashback: 0.35, specs: 'باقة شهرية رسمية 77GB — كود M77', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch M111 — 111GB (شهري)', category: 'تشريجات إنترنت', price: 40, costPrice: 37.0, cashback: 0.50, specs: 'باقة شهرية رسمية 111GB — كود M111', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch M444 — 444GB (شهري)', category: 'تشريجات إنترنت', price: 129, costPrice: 120.0, cashback: 1.50, specs: 'باقة شهرية ضخمة 444GB — كود M444', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch Daily Data — 50MB (يوم)', category: 'تشريجات إنترنت', price: 0.34, costPrice: 0.28, cashback: 0, specs: 'إنترنت يومي 50MB لمدة 24 ساعة', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch 2-Days Data — 200MB (يومين)', category: 'تشريجات إنترنت', price: 0.67, costPrice: 0.55, cashback: 0, specs: 'إنترنت 200MB لمدة يومين', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch 4-Days Data — 700MB (4 أيام)', category: 'تشريجات إنترنت', price: 1.34, costPrice: 1.15, cashback: 0.02, specs: 'إنترنت 700MB لمدة 4 أيام', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch Weekly Data — 1GB (أسبوعي)', category: 'تشريجات إنترنت', price: 2.34, costPrice: 2.0, cashback: 0.03, specs: 'إنترنت أسبوعي 1GB لمدة 7 أيام', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch WhatsApp — 200MB (شهري)', category: 'تشريجات إنترنت', price: 1.34, costPrice: 1.15, cashback: 0.02, specs: 'باقة واتساب شهرية 200MB', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch WhatsApp — 300MB (شهري)', category: 'تشريجات إنترنت', price: 2, costPrice: 1.75, cashback: 0.02, specs: 'باقة واتساب شهرية 300MB', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch تشريج 10 أيام ($3.79)', category: 'تشريجات إنترنت', price: 3.79, costPrice: 3.5, cashback: 0.05, specs: 'تشريج خط تاتش 10 أيام + 5 أيام سماح', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch تشريج 30 يوم ($4.50)', category: 'تشريجات إنترنت', price: 4.5, costPrice: 4.15, cashback: 0.05, specs: 'تشريج خط تاتش شهر كامل (30 يوم + 5 سماح)', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch تشريج 30 يوم ($7.58)', category: 'تشريجات إنترنت', price: 7.58, costPrice: 7.0, cashback: 0.10, specs: 'تشريج تاتش 30 يوم مع رصيد $7.58', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch تشريج 30 يوم ($10)', category: 'تشريجات إنترنت', price: 10, costPrice: 9.2, cashback: 0.15, specs: 'تشريج تاتش 30 يوم مع رصيد $10', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch تشريج 60 يوم ($15.15)', category: 'تشريجات إنترنت', price: 15.15, costPrice: 14.0, cashback: 0.20, specs: 'تشريج تاتش شهرين (60 يوم + 5 سماح)', status: 'متوفر', image: TOUCH_SVG },
-      { name: 'Touch تشريج 90 يوم ($22.73)', category: 'تشريجات إنترنت', price: 22.73, costPrice: 21.0, cashback: 0.30, specs: 'تشريج تاتش 3 أشهر (90 يوم + 5 سماح)', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch M1 — 1GB (شهري)', category: 'تشريجات إنترنت', price: 3.5, costPrice: 3.0, cashback: 0.05, specs: 'باقة شهرية 1GB • 📲 التفعيل: أرسل M1 إلى 1188 (للإلغاء: DMI إلى 1188)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'M1\\b' },
+      { name: 'Touch M7 — 7GB (شهري)', category: 'تشريجات إنترنت', price: 9, costPrice: 8.0, cashback: 0.10, specs: 'باقة شهرية 7GB • 📲 التفعيل: أرسل M7 إلى 1188 (للإلغاء: DMI إلى 1188)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'M7\\b' },
+      { name: 'Touch M22 — 22GB (شهري)', category: 'تشريجات إنترنت', price: 14.5, costPrice: 13.0, cashback: 0.15, specs: 'الأكثر طلباً 22GB شهري • 📲 التفعيل: أرسل M22 إلى 1188 (للإلغاء: DMI إلى 1188)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'M22\\b' },
+      { name: 'Touch M44 — 44GB (شهري)', category: 'تشريجات إنترنت', price: 21, costPrice: 19.0, cashback: 0.25, specs: 'باقة شهرية 44GB • 📲 التفعيل: أرسل M44 إلى 1188 (للإلغاء: DMI إلى 1188)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'M44\\b' },
+      { name: 'Touch M77 — 77GB (شهري)', category: 'تشريجات إنترنت', price: 31, costPrice: 28.5, cashback: 0.35, specs: 'باقة شهرية 77GB • 📲 التفعيل: أرسل M77 إلى 1188 (للإلغاء: DMI إلى 1188)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'M77\\b' },
+      { name: 'Touch M111 — 111GB (شهري)', category: 'تشريجات إنترنت', price: 40, costPrice: 37.0, cashback: 0.50, specs: 'باقة شهرية 111GB • 📲 التفعيل: أرسل M111 إلى 1188 (للإلغاء: DMI إلى 1188)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'M111\\b' },
+      { name: 'Touch M444 — 444GB (شهري)', category: 'تشريجات إنترنت', price: 129, costPrice: 120.0, cashback: 1.50, specs: 'باقة شهرية ضخمة 444GB • 📲 التفعيل: أرسل M444 إلى 1188 (للإلغاء: DMI إلى 1188)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'M444\\b' },
+      { name: 'Touch Daily Data — 50MB (يوم)', category: 'تشريجات إنترنت', price: 0.34, costPrice: 0.28, cashback: 0, specs: 'إنترنت يومي 50MB لمدة 24 ساعة • 📲 التفعيل: أرسل DD إلى 1188', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'Daily Data|50MB' },
+      { name: 'Touch 2-Days Data — 200MB (يومين)', category: 'تشريجات إنترنت', price: 0.67, costPrice: 0.55, cashback: 0, specs: 'إنترنت 200MB لمدة يومين • 📲 التفعيل: أرسل DD2 إلى 1188', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: '2-Days|200MB.*يومين' },
+      { name: 'Touch 4-Days Data — 700MB (4 أيام)', category: 'تشريجات إنترنت', price: 1.34, costPrice: 1.15, cashback: 0.02, specs: 'إنترنت 700MB لمدة 4 أيام • 📲 التفعيل: أرسل DD4 إلى 1188', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: '4-Days|700MB' },
+      { name: 'Touch Weekly Data — 1GB (أسبوعي)', category: 'تشريجات إنترنت', price: 2.34, costPrice: 2.0, cashback: 0.03, specs: 'إنترنت أسبوعي 1GB لمدة 7 أيام • 📲 التفعيل: أرسل WD إلى 1188', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'Weekly Data' },
+      { name: 'Touch WhatsApp — 200MB (شهري)', category: 'تشريجات إنترنت', price: 1.34, costPrice: 1.15, cashback: 0.02, specs: 'باقة واتساب شهرية 200MB • 📲 التفعيل: أرسل WA إلى 1100', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'WhatsApp.*200MB' },
+      { name: 'Touch WhatsApp — 300MB (شهري)', category: 'تشريجات إنترنت', price: 2, costPrice: 1.75, cashback: 0.02, specs: 'باقة واتساب شهرية 300MB • 📲 التفعيل: أرسل WA2 إلى 1100', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: 'WhatsApp.*300MB' },
+      { name: 'Touch تشريج 10 أيام ($3.79)', category: 'تشريجات إنترنت', price: 3.79, costPrice: 3.5, cashback: 0.05, specs: 'تشريج تاتش 10 أيام + 5 سماح • 📲 التفعيل: اطلب *200*كود البطاقة# ثم اتصال (فحص الرصيد: *220#)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: '10 أيام' },
+      { name: 'Touch تشريج 30 يوم ($4.50)', category: 'تشريجات إنترنت', price: 4.5, costPrice: 4.15, cashback: 0.05, specs: 'تشريج تاتش 30 يوم + 5 سماح • 📲 التفعيل: اطلب *200*كود البطاقة# ثم اتصال (فحص الرصيد: *220#)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: '30 يوم.*4\\.50' },
+      { name: 'Touch تشريج 30 يوم ($7.58)', category: 'تشريجات إنترنت', price: 7.58, costPrice: 7.0, cashback: 0.10, specs: 'تشريج تاتش 30 يوم ($7.58) • 📲 التفعيل: اطلب *200*كود البطاقة# ثم اتصال (فحص الرصيد: *220#)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: '7\\.58' },
+      { name: 'Touch تشريج 30 يوم ($10)', category: 'تشريجات إنترنت', price: 10, costPrice: 9.2, cashback: 0.15, specs: 'تشريج تاتش 30 يوم ($10) • 📲 التفعيل: اطلب *200*كود البطاقة# ثم اتصال (فحص الرصيد: *220#)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: '\\(\\$10\\)' },
+      { name: 'Touch تشريج 60 يوم ($15.15)', category: 'تشريجات إنترنت', price: 15.15, costPrice: 14.0, cashback: 0.20, specs: 'تشريج تاتش 60 يوم + 5 سماح • 📲 التفعيل: اطلب *200*كود البطاقة# ثم اتصال (فحص الرصيد: *220#)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: '60 يوم' },
+      { name: 'Touch تشريج 90 يوم ($22.73)', category: 'تشريجات إنترنت', price: 22.73, costPrice: 21.0, cashback: 0.30, specs: 'تشريج تاتش 90 يوم + 5 سماح • 📲 التفعيل: اطلب *200*كود البطاقة# ثم اتصال (فحص الرصيد: *220#)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: '90 يوم' },
+      { name: 'Touch تشريج 365 يوم ($77.28)', category: 'تشريجات إنترنت', price: 77.28, costPrice: 73.0, cashback: 1.00, specs: 'تشريج تاتش سنة كاملة 365 يوم • 📲 التفعيل: اطلب *200*كود البطاقة# ثم اتصال (فحص الرصيد: *220#)', status: 'متوفر', image: TOUCH_SVG, matchProv: 'touch', matchHint: '365 يوم' }
     ];
 
     function collectUiForm() {
@@ -3153,8 +3154,8 @@
         touchBtn.disabled = true;
         touchBtn.textContent = 'جاري الاستيراد...';
         try {
-          const res = await adminApi('/api/admin/products/bulk-add', 'POST', { products: TOUCH_BUNDLES });
-          showToast(`✓ تمت إضافة ${res.added || 0} باقة Touch بنجاح!`, 'success');
+          const res = await adminApi('/api/admin/products/sync-telecom', 'POST', { products: TOUCH_BUNDLES });
+          showToast(`✓ تمت إضافة ${res.added || 0} باقة Touch وتحديث أكواد التفعيل لـ ${res.updatedSpecs || 0} باقة!`, 'success');
           await loadAdminState(true);
           render();
         } catch (err) { showToast(err.message || 'تعذّر استيراد باقات Touch', 'error'); }
@@ -3177,15 +3178,48 @@
       }
     });
     const ALFA_EXTRA_BUNDLES = [
-      { name: 'Alfa Minutes Booster — 20 دقيقة', category: 'تشريجات إنترنت', price: 0.50, costPrice: 0.34, cashback: 0, specs: 'بوستر 20 دقيقة اتصال من ألفا (Minutes Booster 20MIN)', status: 'متوفر' },
-      { name: 'Alfa Data Booster — 50MB', category: 'تشريجات إنترنت', price: 0.50, costPrice: 0.34, cashback: 0, specs: 'بوستر إنترنت 50MB حتى منتصف ليل اليوم التالي', status: 'متوفر' },
-      { name: 'Alfa Data Booster — 600MB (3 أيام)', category: 'تشريجات إنترنت', price: 1.25, costPrice: 1.00, cashback: 0, specs: 'بوستر إنترنت 600MB لمدة 3 أيام', status: 'متوفر' },
-      { name: 'Alfa Go — 3GB + دقائق ورسائل', category: 'تشريجات إنترنت', price: 7.50, costPrice: 6.90, cashback: 0.05, specs: 'باقة Alfa Go الشهرية 3GB مع دقائق ورسائل', status: 'متوفر' },
-      { name: 'Alfa تشريج 30 يوم ($4.50)', category: 'تشريجات إنترنت', price: 5.00, costPrice: 4.50, cashback: 0.05, specs: 'تشريج خط ألفا شهر كامل (30 يوم)', status: 'متوفر' },
-      { name: 'Alfa تشريج 30 يوم ($7.58)', category: 'تشريجات إنترنت', price: 8.50, costPrice: 7.58, cashback: 0.10, specs: 'تشريج ألفا 30 يوم مع رصيد $7.58', status: 'متوفر' },
-      { name: 'Alfa تشريج 30 يوم ($10)', category: 'تشريجات إنترنت', price: 11.00, costPrice: 10.00, cashback: 0.15, specs: 'تشريج ألفا 30 يوم مع رصيد $10', status: 'متوفر' },
-      { name: 'Alfa تشريج 60 يوم ($15.15)', category: 'تشريجات إنترنت', price: 16.50, costPrice: 15.15, cashback: 0.20, specs: 'تشريج ألفا شهرين (60 يوم)', status: 'متوفر' },
-      { name: 'Alfa تشريج 90 يوم ($22.73)', category: 'تشريجات إنترنت', price: 24.50, costPrice: 22.73, cashback: 0.30, specs: 'تشريج ألفا 3 أشهر (90 يوم)', status: 'متوفر' }
+      // 1. Alfa Gift / Monthly Mobile Internet (SMS to 1050)
+      { name: 'Alfa Mobile Internet 1GB (شهري)', category: 'تشريجات إنترنت', price: 3.50, costPrice: 3.10, cashback: 0.03, specs: 'ألفا جيفت 1GB شهري • 📲 التفعيل: أرسل MI1 إلى 1050 (أو عبر *111#)', status: 'متوفر', matchProv: 'alfa', matchHint: '\\b1GB\\b.*شهري|Internet 1GB' },
+      { name: 'Alfa Mobile Internet 7GB (شهري)', category: 'تشريجات إنترنت', price: 9.00, costPrice: 8.20, cashback: 0.09, specs: 'ألفا جيفت 7GB شهري • 📲 التفعيل: أرسل MI7 إلى 1050 (أو عبر *111#)', status: 'متوفر', matchProv: 'alfa', matchHint: '\\b7GB\\b' },
+      { name: 'Alfa Mobile Internet 25GB (شهري)', category: 'تشريجات إنترنت', price: 14.50, costPrice: 13.50, cashback: 0.15, specs: 'ألفا جيفت 25GB شهري • 📲 التفعيل: أرسل MI25 إلى 1050 (أو عبر *111#)', status: 'متوفر', matchProv: 'alfa', matchHint: '\\b25GB\\b(?!.*شهرين)' },
+      { name: 'Alfa Mobile Internet 50GB (شهري)', category: 'تشريجات إنترنت', price: 21.00, costPrice: 19.50, cashback: 0.21, specs: 'ألفا جيفت 50GB شهري • 📲 التفعيل: أرسل MI50 إلى 1050 (أو عبر *111#)', status: 'متوفر', matchProv: 'alfa', matchHint: '\\b50GB\\b(?!.*شهرين)' },
+      { name: 'Alfa Mobile Internet 85GB (شهري)', category: 'تشريجات إنترنت', price: 31.00, costPrice: 29.00, cashback: 0.31, specs: 'ألفا جيفت 85GB شهري • 📲 التفعيل: أرسل MI85 إلى 1050 (أو عبر *111#)', status: 'متوفر', matchProv: 'alfa', matchHint: '\\b85GB\\b' },
+      { name: 'Alfa Mobile Internet 120GB (شهري)', category: 'تشريجات إنترنت', price: 40.00, costPrice: 37.50, cashback: 0.40, specs: 'ألفا جيفت 120GB شهري • 📲 التفعيل: أرسل MI120 إلى 1050 (أو عبر *111#)', status: 'متوفر', matchProv: 'alfa', matchHint: '\\b120GB\\b' },
+      { name: 'Alfa Mobile Internet 475GB (شهري)', category: 'تشريجات إنترنت', price: 129.00, costPrice: 121.00, cashback: 1.29, specs: 'ألفا جيفت 475GB شهري • 📲 التفعيل: أرسل MI475 إلى 1050 (أو عبر *111#)', status: 'متوفر', matchProv: 'alfa', matchHint: '\\b475GB\\b' },
+      // 2. Alfa 2 Months Validity (SMS to 1050)
+      { name: 'Alfa 20GB (صلاحية شهرين)', category: 'تشريجات إنترنت', price: 20.00, costPrice: 18.50, cashback: 0.20, specs: 'باقة 20GB صالحة لشهرين • 📲 التفعيل: أرسل 2MI20 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: '20GB.*شهرين' },
+      { name: 'Alfa 25GB (صلاحية شهرين)', category: 'تشريجات إنترنت', price: 21.00, costPrice: 19.50, cashback: 0.21, specs: 'باقة 25GB صالحة لشهرين • 📲 التفعيل: أرسل 2MI25 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: '25GB.*شهرين' },
+      { name: 'Alfa 30GB (صلاحية شهرين)', category: 'تشريجات إنترنت', price: 22.00, costPrice: 20.50, cashback: 0.22, specs: 'باقة 30GB صالحة لشهرين • 📲 التفعيل: أرسل 2MI30 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: '30GB.*شهرين' },
+      { name: 'Alfa 40GB (صلاحية شهرين)', category: 'تشريجات إنترنت', price: 24.00, costPrice: 22.50, cashback: 0.24, specs: 'باقة 40GB صالحة لشهرين • 📲 التفعيل: أرسل 2MI40 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: '40GB.*شهرين' },
+      { name: 'Alfa 50GB (صلاحية شهرين)', category: 'تشريجات إنترنت', price: 26.00, costPrice: 24.00, cashback: 0.26, specs: 'باقة 50GB صالحة لشهرين • 📲 التفعيل: أرسل 2MI50 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: '50GB.*شهرين' },
+      // 3. Alfa 3 Months Validity (SMS to 1050)
+      { name: 'Alfa 70GB (صلاحية 3 أشهر)', category: 'تشريجات إنترنت', price: 37.00, costPrice: 34.50, cashback: 0.37, specs: 'باقة 70GB صالحة لـ 3 أشهر • 📲 التفعيل: أرسل 3MI70 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: '70GB' },
+      { name: 'Alfa 100GB (صلاحية 3 أشهر)', category: 'تشريجات إنترنت', price: 42.00, costPrice: 39.00, cashback: 0.42, specs: 'باقة 100GB صالحة لـ 3 أشهر • 📲 التفعيل: أرسل 3MI100 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: '100GB.*3 أشهر' },
+      { name: 'Alfa 200GB (صلاحية 3 أشهر)', category: 'تشريجات إنترنت', price: 67.50, costPrice: 63.00, cashback: 0.68, specs: 'باقة 200GB صالحة لـ 3 أشهر • 📲 التفعيل: أرسل 3MI200 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: '200GB' },
+      // 4. Alfa Boosters + 20 Minutes (SMS to 1050 / *111#)
+      { name: 'Alfa Data Booster — 50MB', category: 'تشريجات إنترنت', price: 0.50, costPrice: 0.34, cashback: 0, specs: 'بوستر 50MB حتى منتصف ليل اليوم التالي • 📲 التفعيل: أرسل D1 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: 'Booster.*50MB' },
+      { name: 'Alfa Data Booster — 600MB (3 أيام)', category: 'تشريجات إنترنت', price: 1.25, costPrice: 1.00, cashback: 0, specs: 'بوستر 600MB لمدة 3 أيام • 📲 التفعيل: أرسل D3 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: 'Booster.*600MB' },
+      { name: 'Alfa Data Booster Unlimited (ساعتين)', category: 'تشريجات إنترنت', price: 1.67, costPrice: 1.50, cashback: 0, specs: 'بوستر إنترنت غير محدود لمدة ساعتين • 📲 التفعيل: أرسل D5 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: 'Booster Unlimited' },
+      { name: 'Alfa Minutes Booster — 20 دقيقة', category: 'تشريجات إنترنت', price: 0.50, costPrice: 0.34, cashback: 0, specs: 'بوستر 20 دقيقة اتصال من ألفا • 📲 التفعيل: اطلب *111# ← خدمات المكالمات ← Minutes Booster 20MIN', status: 'متوفر', matchProv: 'alfa', matchHint: 'Minutes Booster|20 دقيقة' },
+      // 5. Alfa Night Bundles (SMS to 1050)
+      { name: 'Alfa 5x5 (5GB ليلي)', category: 'تشريجات إنترنت', price: 1.67, costPrice: 1.50, cashback: 0, specs: 'إنترنت ليلي 5GB (من 1:00 إلى 6:00 صباحاً) شهري • 📲 التفعيل: أرسل ND5 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: '5x5' },
+      { name: 'Alfa Night Data Booster 100GB', category: 'تشريجات إنترنت', price: 15.00, costPrice: 14.00, cashback: 0.15, specs: 'إنترنت ليلي 100GB (من 12:00 إلى 6:00 صباحاً) شهري • 📲 التفعيل: أرسل NBD إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: 'Night Data Booster' },
+      // 6. Alfa Weekly & WhatsApp (SMS to 1050)
+      { name: 'Alfa Weekly 500MB (أسبوعي - 7 أيام)', category: 'تشريجات إنترنت', price: 1.67, costPrice: 1.50, cashback: 0, specs: 'إنترنت أسبوعي 500MB لمدة 7 أيام • 📲 التفعيل: أرسل WDB500 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: 'Weekly 500MB' },
+      { name: 'Alfa Weekly 1.5GB (أسبوعي - 7 أيام)', category: 'تشريجات إنترنت', price: 2.80, costPrice: 2.34, cashback: 0.02, specs: 'إنترنت أسبوعي 1.5GB لمدة 7 أيام • 📲 التفعيل: أرسل WDB1.5 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: 'Weekly 1\\.5GB' },
+      { name: 'Alfa Weekly 5GB (أسبوعي - 7 أيام)', category: 'تشريجات إنترنت', price: 5.00, costPrice: 4.50, cashback: 0.05, specs: 'إنترنت أسبوعي 5GB لمدة 7 أيام • 📲 التفعيل: أرسل WDB5 إلى 1050', status: 'متوفر', matchProv: 'alfa', matchHint: 'Weekly 5GB' },
+      { name: 'Alfa WhatsApp Bundle 300MB (شهري)', category: 'تشريجات إنترنت', price: 1.67, costPrice: 1.50, cashback: 0, specs: 'باقة واتساب شهرية 300MB • 📲 التفعيل: أرسل WA300 إلى 1050 (للإلغاء: DWA300 إلى 1050)', status: 'متوفر', matchProv: 'alfa', matchHint: 'WhatsApp.*300MB' },
+      // 7. Alfa Go Complete Plans (*111# / Alfa App)
+      { name: 'Alfa Go — 3GB + 60 دقيقة و60 رسالة', category: 'تشريجات إنترنت', price: 7.50, costPrice: 6.90, cashback: 0.05, specs: 'باقة Alfa Go الشهرية (3GB + 60 دقيقة + 60 رسالة) • 📲 التفعيل: اطلب *111# ← Alfa Go أو عبر تطبيق Alfa', status: 'متوفر', matchProv: 'alfa', matchHint: 'Alfa Go.*3GB' },
+      { name: 'Alfa Go Plus — 15GB + 120 دقيقة و120 رسالة', category: 'تشريجات إنترنت', price: 13.00, costPrice: 12.00, cashback: 0.12, specs: 'باقة Alfa Go+ الشهرية (15GB + 120 دقيقة + 120 رسالة) • 📲 التفعيل: اطلب *111# ← Alfa Go Plus أو عبر تطبيق Alfa', status: 'متوفر', matchProv: 'alfa', matchHint: 'Alfa Go Plus|15GB' },
+      { name: 'Alfa Go Max — 33GB + 240 دقيقة و240 رسالة', category: 'تشريجات إنترنت', price: 18.50, costPrice: 17.00, cashback: 0.18, specs: 'باقة Alfa Go Max الشهرية (33GB + 240 دقيقة + 240 رسالة) • 📲 التفعيل: اطلب *111# ← Alfa Go Max أو عبر تطبيق Alfa', status: 'متوفر', matchProv: 'alfa', matchHint: 'Alfa Go Max' },
+      // 8. Alfa Recharge Cards (*14*CODE#)
+      { name: 'Alfa تشريج 30 يوم ($4.50)', category: 'تشريجات إنترنت', price: 5.00, costPrice: 4.50, cashback: 0.05, specs: 'تشريج ألفا 30 يوم ($4.50) • 📲 التفعيل: اطلب *14*كود البطاقة# ثم اتصال (فحص الرصيد: *11#)', status: 'متوفر', matchProv: 'alfa', matchHint: '30 يوم.*4\\.50' },
+      { name: 'Alfa تشريج 30 يوم ($7.58)', category: 'تشريجات إنترنت', price: 8.50, costPrice: 7.58, cashback: 0.08, specs: 'تشريج ألفا 30 يوم ($7.58) • 📲 التفعيل: اطلب *14*كود البطاقة# ثم اتصال (فحص الرصيد: *11#)', status: 'متوفر', matchProv: 'alfa', matchHint: '7\\.58' },
+      { name: 'Alfa تشريج 30 يوم ($10)', category: 'تشريجات إنترنت', price: 11.00, costPrice: 10.00, cashback: 0.10, specs: 'تشريج ألفا 30 يوم ($10) • 📲 التفعيل: اطلب *14*كود البطاقة# ثم اتصال (فحص الرصيد: *11#)', status: 'متوفر', matchProv: 'alfa', matchHint: '\\(\\$10\\)' },
+      { name: 'Alfa تشريج 60 يوم ($15.15)', category: 'تشريجات إنترنت', price: 16.50, costPrice: 15.15, cashback: 0.15, specs: 'تشريج ألفا شهرين 60 يوم ($15.15) • 📲 التفعيل: اطلب *14*كود البطاقة# ثم اتصال (فحص الرصيد: *11#)', status: 'متوفر', matchProv: 'alfa', matchHint: '60 يوم' },
+      { name: 'Alfa تشريج 90 يوم ($22.73)', category: 'تشريجات إنترنت', price: 24.50, costPrice: 22.73, cashback: 0.22, specs: 'تشريج ألفا 3 أشهر 90 يوم ($22.73) • 📲 التفعيل: اطلب *14*كود البطاقة# ثم اتصال (فحص الرصيد: *11#)', status: 'متوفر', matchProv: 'alfa', matchHint: '90 يوم' },
+      { name: 'Alfa تشريج 365 يوم ($77.28)', category: 'تشريجات إنترنت', price: 82.00, costPrice: 77.28, cashback: 0.80, specs: 'تشريج ألفا سنة كاملة 365 يوم ($77.28) • 📲 التفعيل: اطلب *14*كود البطاقة# ثم اتصال (فحص الرصيد: *11#)', status: 'متوفر', matchProv: 'alfa', matchHint: '365 يوم' }
     ];
     const USHARE_BUNDLES = [
       { name: 'Ushare 5.5 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 7.80, costPrice: 6.50, cashback: 0.10, specs: 'باقة يوشير 5.5GB شهري (700,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
@@ -3293,11 +3327,11 @@
       if (alfaExBtn) {
         alfaExBtn.disabled = true; alfaExBtn.textContent = 'جاري الاستيراد...';
         try {
-          const res = await adminApi('/api/admin/products/bulk-add', 'POST', { products: ALFA_EXTRA_BUNDLES });
-          showToast(`✓ تمت إضافة ${res.added || 0} باقة Alfa إضافية بنجاح!`, 'success');
+          const res = await adminApi('/api/admin/products/sync-telecom', 'POST', { products: ALFA_EXTRA_BUNDLES });
+          showToast(`✓ تمت إضافة ${res.added || 0} باقة Alfa وتحديث أكواد التفعيل لـ ${res.updatedSpecs || 0} باقة!`, 'success');
           await loadAdminState(true);
         } catch (err) { showToast(err.message, 'error'); }
-        finally { alfaExBtn.disabled = false; alfaExBtn.textContent = '⚡ استيراد باقات Alfa الإضافية'; }
+        finally { alfaExBtn.disabled = false; alfaExBtn.textContent = '⚡ استيراد كل باقات Alfa + أكواد 1050'; }
         return;
       }
       const ushBtn = e.target.closest('#importUshareBtn');

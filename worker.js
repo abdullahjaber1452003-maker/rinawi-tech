@@ -862,6 +862,47 @@ export default {
           return json({ ok: true, updated, rule: db.settings.cashbackRules[target] });
         }
 
+        // Products: Sync Telecom Bundles (Add missing + Update activation codes on existing without touching prices/cashback)
+        if (request.method === 'POST' && path === '/api/admin/products/sync-telecom') {
+          const body = await request.json().catch(() => ({}));
+          const items = Array.isArray(body.products) ? body.products : [];
+          let added = 0;
+          let updatedSpecs = 0;
+          const now = Date.now();
+          const normKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '');
+          items.forEach((item, idx) => {
+            const name = String(item.name || '').trim();
+            if (!name) return;
+            const matchByExact = db.products.find(p => normKey(p.name) === normKey(name));
+            const matchByHint = !matchByExact && item.matchHint
+              ? db.products.find(p => new RegExp(item.matchHint, 'i').test(p.name) && (!item.matchProv || new RegExp(item.matchProv, 'i').test(p.name + ' ' + (p.specs || ''))))
+              : null;
+            const existing = matchByExact || matchByHint;
+            if (existing) {
+              if (item.specs && existing.specs !== item.specs) {
+                existing.specs = String(item.specs).trim();
+                updatedSpecs += 1;
+              }
+            } else {
+              db.products.unshift({
+                id: 'PRD-' + (now + idx) + '-' + Math.floor(Math.random() * 1000),
+                name,
+                category: String(item.category || 'تشريجات إنترنت').trim(),
+                price: Math.max(0, Number(item.price) || 0),
+                oldPrice: Math.max(0, Number(item.oldPrice) || 0),
+                costPrice: Math.max(0, Number(item.costPrice) || 0),
+                cashback: Math.max(0, Number(item.cashback) || 0),
+                specs: String(item.specs || '').trim(),
+                status: String(item.status || 'متوفر'),
+                image: String(item.image || ''),
+                featured: Boolean(item.featured),
+              });
+              added += 1;
+            }
+          });
+          await saveDB(env, db);
+          return json({ ok: true, added, updatedSpecs });
+        }
         // Products: Bulk Add (1 single KV write — avoids 429 rate limit)
         if (request.method === 'POST' && path === '/api/admin/products/bulk-add') {
           const body = await request.json().catch(() => ({}));
