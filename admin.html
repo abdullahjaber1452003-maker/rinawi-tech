@@ -2741,6 +2741,52 @@
       };
     }
 
+    const TOUCH_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0369a1"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs><rect width="400" height="300" fill="url(#t)"/><text x="200" y="145" font-family="sans-serif" font-size="64" font-weight="900" fill="#ffffff" text-anchor="middle">touch</text><text x="200" y="190" font-family="sans-serif" font-size="22" fill="#e0f2fe" text-anchor="middle">تشريج وباقات إنترنت</text></svg>');
+    const TOUCH_BUNDLES = [
+      { name: 'Touch M1 — 1GB (شهري)', category: 'تشريجات إنترنت', price: 3.5, costPrice: 3.0, cashback: 0.05, specs: 'باقة شهرية رسمية 1GB — كود M1', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch M7 — 7GB (شهري)', category: 'تشريجات إنترنت', price: 9, costPrice: 8.0, cashback: 0.10, specs: 'باقة شهرية رسمية 7GB — كود M7', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch M22 — 22GB (شهري)', category: 'تشريجات إنترنت', price: 14.5, costPrice: 13.0, cashback: 0.15, specs: 'الأكثر طلباً — 22GB شهري — كود M22', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch M44 — 44GB (شهري)', category: 'تشريجات إنترنت', price: 21, costPrice: 19.0, cashback: 0.25, specs: 'باقة شهرية رسمية 44GB — كود M44', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch M77 — 77GB (شهري)', category: 'تشريجات إنترنت', price: 31, costPrice: 28.5, cashback: 0.35, specs: 'باقة شهرية رسمية 77GB — كود M77', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch M111 — 111GB (شهري)', category: 'تشريجات إنترنت', price: 40, costPrice: 37.0, cashback: 0.50, specs: 'باقة شهرية رسمية 111GB — كود M111', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch M444 — 444GB (شهري)', category: 'تشريجات إنترنت', price: 129, costPrice: 120.0, cashback: 1.50, specs: 'باقة شهرية ضخمة 444GB — كود M444', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch Daily Data — 50MB (يوم)', category: 'تشريجات إنترنت', price: 0.34, costPrice: 0.28, cashback: 0, specs: 'إنترنت يومي 50MB لمدة 24 ساعة', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch 2-Days Data — 200MB (يومين)', category: 'تشريجات إنترنت', price: 0.67, costPrice: 0.55, cashback: 0, specs: 'إنترنت 200MB لمدة يومين', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch 4-Days Data — 700MB (4 أيام)', category: 'تشريجات إنترنت', price: 1.34, costPrice: 1.15, cashback: 0.02, specs: 'إنترنت 700MB لمدة 4 أيام', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch Weekly Data — 1GB (أسبوعي)', category: 'تشريجات إنترنت', price: 2.34, costPrice: 2.0, cashback: 0.03, specs: 'إنترنت أسبوعي 1GB لمدة 7 أيام', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch WhatsApp — 200MB (شهري)', category: 'تشريجات إنترنت', price: 1.34, costPrice: 1.15, cashback: 0.02, specs: 'باقة واتساب شهرية 200MB', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch WhatsApp — 300MB (شهري)', category: 'تشريجات إنترنت', price: 2, costPrice: 1.75, cashback: 0.02, specs: 'باقة واتساب شهرية 300MB', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch تشريج 10 أيام ($3.79)', category: 'تشريجات إنترنت', price: 3.79, costPrice: 3.5, cashback: 0.05, specs: 'تشريج خط تاتش 10 أيام + 5 أيام سماح', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch تشريج 30 يوم ($4.50)', category: 'تشريجات إنترنت', price: 4.5, costPrice: 4.15, cashback: 0.05, specs: 'تشريج خط تاتش شهر كامل (30 يوم + 5 سماح)', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch تشريج 30 يوم ($7.58)', category: 'تشريجات إنترنت', price: 7.58, costPrice: 7.0, cashback: 0.10, specs: 'تشريج تاتش 30 يوم مع رصيد $7.58', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch تشريج 30 يوم ($10)', category: 'تشريجات إنترنت', price: 10, costPrice: 9.2, cashback: 0.15, specs: 'تشريج تاتش 30 يوم مع رصيد $10', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch تشريج 60 يوم ($15.15)', category: 'تشريجات إنترنت', price: 15.15, costPrice: 14.0, cashback: 0.20, specs: 'تشريج تاتش شهرين (60 يوم + 5 سماح)', status: 'متوفر', image: TOUCH_SVG },
+      { name: 'Touch تشريج 90 يوم ($22.73)', category: 'تشريجات إنترنت', price: 22.73, costPrice: 21.0, cashback: 0.30, specs: 'تشريج تاتش 3 أشهر (90 يوم + 5 سماح)', status: 'متوفر', image: TOUCH_SVG },
+    ];
+
+    function collectUiForm() {
+      const existingLinks = Array.isArray(state.db?.settings?.ui?.customLinks) ? state.db.settings.ui.customLinks : [];
+      return {
+        productLayout: document.querySelector('input[name="uiProductLayout"]:checked')?.value || 'design3',
+        accentTheme: document.querySelector('input[name="uiAccentTheme"]:checked')?.value || 'blue',
+        cardSize: document.querySelector('input[name="uiCardSize"]:checked')?.value || 'compact',
+        orderBtnText: document.getElementById('uiOrderBtnText')?.value?.trim() || 'اطلب الآن',
+        heroNoticeText: document.getElementById('uiHeroNoticeText')?.value?.trim() || '',
+        showTopRepair: Boolean(document.getElementById('uiShowTopRepair')?.checked),
+        showRechargeStrip: Boolean(document.getElementById('uiShowRechargeStrip')?.checked),
+        hideRechargeFromMainGrid: Boolean(document.getElementById('uiHideRechargeMain')?.checked),
+        showFlashDeals: Boolean(document.getElementById('uiShowFlashDeals')?.checked),
+        showSearchBar: Boolean(document.getElementById('uiShowSearchBar')?.checked),
+        showCashbackBadge: Boolean(document.getElementById('uiShowCashbackBadge')?.checked),
+        showAddToCart: Boolean(document.getElementById('uiShowAddToCart')?.checked),
+        showOldPrice: Boolean(document.getElementById('uiShowOldPrice')?.checked),
+        showStatusBadge: Boolean(document.getElementById('uiShowStatusBadge')?.checked),
+        showWhishBtn: Boolean(document.getElementById('uiShowWhishBtn')?.checked),
+        showReferralBtn: Boolean(document.getElementById('uiShowReferralBtn')?.checked),
+        customLinks: existingLinks,
+      };
+    }
+
     document.addEventListener('click', async (e) => {
       const saveBtn = e.target.closest('#saveUiDesignBtn');
       if (saveBtn) {

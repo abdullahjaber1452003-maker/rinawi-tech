@@ -592,6 +592,9 @@ export default {
                   })).filter(lk => lk.label && lk.value)
                 : (Array.isArray(cur.customLinks) ? cur.customLinks : []),
             };
+          })).filter(lk => lk.label && lk.value)
+                : (Array.isArray(cur.customLinks) ? cur.customLinks : []),
+            };
           };
           }
           if (Array.isArray(body.tiers) && body.tiers.length) {
