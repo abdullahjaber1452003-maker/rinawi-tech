@@ -144,15 +144,22 @@ function ensureSettingsDefaults(db) {
   if (!db.settings.ui) db.settings.ui = {};
   db.settings.ui = {
     productLayout: db.settings.ui.productLayout || 'design3',
+    accentTheme: db.settings.ui.accentTheme || 'blue',
     cardSize: db.settings.ui.cardSize || 'compact',
+    orderBtnText: String(db.settings.ui.orderBtnText || 'اطلب الآن').trim(),
+    heroNoticeText: String(db.settings.ui.heroNoticeText || '').trim(),
     showTopRepair: db.settings.ui.showTopRepair !== false,
     showRechargeStrip: db.settings.ui.showRechargeStrip !== false,
+    hideRechargeFromMainGrid: Boolean(db.settings.ui.hideRechargeFromMainGrid),
     showFlashDeals: db.settings.ui.showFlashDeals !== false,
     showSearchBar: db.settings.ui.showSearchBar !== false,
     showCashbackBadge: db.settings.ui.showCashbackBadge !== false,
     showAddToCart: db.settings.ui.showAddToCart !== false,
+    showOldPrice: db.settings.ui.showOldPrice !== false,
+    showStatusBadge: db.settings.ui.showStatusBadge !== false,
     showWhishBtn: db.settings.ui.showWhishBtn !== false,
     showReferralBtn: db.settings.ui.showReferralBtn !== false,
+    customLinks: Array.isArray(db.settings.ui.customLinks) ? db.settings.ui.customLinks : [],
   };
   if (!Array.isArray(db.settings.tiers) || !db.settings.tiers.length) db.settings.tiers = JSON.parse(JSON.stringify(DEFAULT_TIERS));
   if (!Array.isArray(db.settings.storeCategories) || !db.settings.storeCategories.length) db.settings.storeCategories = [...DEFAULT_STORE_CATS];
@@ -560,16 +567,32 @@ export default {
             const cur = db.settings.ui || {};
             db.settings.ui = {
               productLayout: ['design3', 'grid', 'list'].includes(body.ui.productLayout) ? body.ui.productLayout : (cur.productLayout || 'design3'),
+              accentTheme: ['blue', 'navy', 'violet', 'emerald', 'dark'].includes(body.ui.accentTheme) ? body.ui.accentTheme : (cur.accentTheme || 'blue'),
               cardSize: ['compact', 'large'].includes(body.ui.cardSize) ? body.ui.cardSize : (cur.cardSize || 'compact'),
+              orderBtnText: body.ui.orderBtnText !== undefined ? (String(body.ui.orderBtnText).trim() || 'اطلب الآن') : (cur.orderBtnText || 'اطلب الآن'),
+              heroNoticeText: body.ui.heroNoticeText !== undefined ? String(body.ui.heroNoticeText).trim() : (cur.heroNoticeText || ''),
               showTopRepair: body.ui.showTopRepair !== undefined ? Boolean(body.ui.showTopRepair) : (cur.showTopRepair !== false),
               showRechargeStrip: body.ui.showRechargeStrip !== undefined ? Boolean(body.ui.showRechargeStrip) : (cur.showRechargeStrip !== false),
+              hideRechargeFromMainGrid: body.ui.hideRechargeFromMainGrid !== undefined ? Boolean(body.ui.hideRechargeFromMainGrid) : Boolean(cur.hideRechargeFromMainGrid),
               showFlashDeals: body.ui.showFlashDeals !== undefined ? Boolean(body.ui.showFlashDeals) : (cur.showFlashDeals !== false),
               showSearchBar: body.ui.showSearchBar !== undefined ? Boolean(body.ui.showSearchBar) : (cur.showSearchBar !== false),
               showCashbackBadge: body.ui.showCashbackBadge !== undefined ? Boolean(body.ui.showCashbackBadge) : (cur.showCashbackBadge !== false),
               showAddToCart: body.ui.showAddToCart !== undefined ? Boolean(body.ui.showAddToCart) : (cur.showAddToCart !== false),
+              showOldPrice: body.ui.showOldPrice !== undefined ? Boolean(body.ui.showOldPrice) : (cur.showOldPrice !== false),
+              showStatusBadge: body.ui.showStatusBadge !== undefined ? Boolean(body.ui.showStatusBadge) : (cur.showStatusBadge !== false),
               showWhishBtn: body.ui.showWhishBtn !== undefined ? Boolean(body.ui.showWhishBtn) : (cur.showWhishBtn !== false),
               showReferralBtn: body.ui.showReferralBtn !== undefined ? Boolean(body.ui.showReferralBtn) : (cur.showReferralBtn !== false),
+              customLinks: Array.isArray(body.ui.customLinks)
+                ? body.ui.customLinks.slice(0, 12).map((lk, idx) => ({
+                    id: String(lk.id || ('LK-' + Date.now() + '-' + idx)),
+                    icon: String(lk.icon || '⭐').trim(),
+                    label: String(lk.label || '').trim(),
+                    type: lk.type === 'url' ? 'url' : 'whatsapp',
+                    value: String(lk.value || '').trim(),
+                  })).filter(lk => lk.label && lk.value)
+                : (Array.isArray(cur.customLinks) ? cur.customLinks : []),
             };
+          };
           }
           if (Array.isArray(body.tiers) && body.tiers.length) {
             db.settings.tiers = body.tiers.map((t, i) => ({
