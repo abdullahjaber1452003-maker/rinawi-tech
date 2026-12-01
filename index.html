@@ -80,15 +80,15 @@
     <div class="max-w-lg mx-auto grid grid-cols-3 h-16 px-2">
       <button type="button" data-tab="card" class="nav-tab-btn flex flex-col items-center justify-center gap-1 text-slate-400 transition">
         <i data-lucide="home" class="w-5 h-5"></i>
-        <span class="text-[11px] font-bold">Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠØ©</span>
+        <span class="text-[11px] font-bold">الرئيسية</span>
       </button>
       <button type="button" data-tab="repairs" class="nav-tab-btn flex flex-col items-center justify-center gap-1 text-slate-400 transition">
         <i data-lucide="wrench" class="w-5 h-5"></i>
-        <span class="text-[11px] font-bold">Ø§Ù„ØµÙŠØ§Ù†Ø© ÙˆØ§Ù„ÙƒÙØ§Ù„Ø§Øª</span>
+        <span class="text-[11px] font-bold">الصيانة والكفالات</span>
       </button>
       <button type="button" data-tab="history" class="nav-tab-btn flex flex-col items-center justify-center gap-1 text-slate-400 transition">
         <i data-lucide="receipt" class="w-5 h-5"></i>
-        <span class="text-[11px] font-bold">Ø·Ù„Ø¨Ø§ØªÙŠ ÙˆØ§Ù„Ø³Ø¬Ù„</span>
+        <span class="text-[11px] font-bold">طلباتي والسجل</span>
       </button>
     </div>
   </nav>
@@ -104,7 +104,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '9';
+    const APP_VERSION = '10';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -156,6 +156,7 @@
       storeCategory: 'الكل',
       storeSearch: '',
       storeSort: 'featured',
+      activeRechargeProvider: null,
       cart: loadJSON('rinawi_customer_cart_v1', []),
       seenNotifIds: loadJSON('rinawi_seen_notifs_v1', []),
       needName: false,
@@ -698,10 +699,10 @@
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5">
-                    <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-700 text-white">ðŸ”§ ØµÙŠØ§Ù†Ø© Ù‚ÙŠØ¯ Ø§Ù„Ù…ØªØ§Ø¨Ø¹Ø©</span>
+                    <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-700 text-white">🔧 صيانة قيد المتابعة</span>
                     <span class="font-num text-[10px] font-bold text-slate-400">${escapeHtml(r.id)}</span>
                   </div>
-                  <h3 class="text-xs sm:text-sm font-black text-slate-900 truncate mt-1">${escapeHtml(r.deviceName)} <span class="font-semibold text-slate-500">â€” ${escapeHtml(r.issue)}</span></h3>
+                  <h3 class="text-xs sm:text-sm font-black text-slate-900 truncate mt-1">${escapeHtml(r.deviceName)} <span class="font-semibold text-slate-500">— ${escapeHtml(r.issue)}</span></h3>
                 </div>
                 <span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full ${r.stageIndex === 3 ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-800'}">${escapeHtml(REPAIR_STAGES[r.stageIndex] || REPAIR_STAGES[0])}</span>
               </div>
@@ -710,15 +711,15 @@
                 <div class="flex justify-between gap-1 relative">
                   ${REPAIR_STAGES.map((st, i) => `
                     <div class="flex-1 flex flex-col items-center text-center">
-                      <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold z-10 border-2 ${i <= r.stageIndex ? 'bg-blue-700 text-white border-sky-300' : 'bg-white text-slate-400 border-slate-200'}">${i <= r.stageIndex ? 'âœ“' : i + 1}</div>
+                      <div class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold z-10 border-2 ${i <= r.stageIndex ? 'bg-blue-700 text-white border-sky-300' : 'bg-white text-slate-400 border-slate-200'}">${i <= r.stageIndex ? '✓' : i + 1}</div>
                       <span class="text-[9px] sm:text-[10px] font-bold mt-1 ${i === r.stageIndex ? 'text-blue-700' : 'text-slate-500'}">${st}</span>
                     </div>
                   `).join('')}
                 </div>
               </div>
               <div class="flex items-center justify-between gap-2 text-[11px]">
-                ${r.notes ? `<span class="text-blue-900 font-semibold truncate">ðŸ“ ${escapeHtml(r.notes)}</span>` : '<span></span>'}
-                <button type="button" data-quick="repairs" class="q-btn shrink-0 font-bold text-blue-700 hover:underline">Ø§Ù„ØªÙØ§ØµÙŠÙ„ â†</button>
+                ${r.notes ? `<span class="text-blue-900 font-semibold truncate">📝 ${escapeHtml(r.notes)}</span>` : '<span></span>'}
+                <button type="button" data-quick="repairs" class="q-btn shrink-0 font-bold text-blue-700 hover:underline">التفاصيل ←</button>
               </div>
             </div>
           `).join('')}
@@ -735,14 +736,14 @@
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="font-num text-sm sm:text-base font-black">${escapeHtml(state.data.settings?.cardTitle || 'Rinawi Tech VIP')}</span>
-                  ${c.tier ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">${escapeHtml(c.tier.icon)} ${escapeHtml(c.tier.name)} â€¢ ${c.tier.effectivePercent}%</span>` : ''}
+                  ${c.tier ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">${escapeHtml(c.tier.icon)} ${escapeHtml(c.tier.name)} • ${c.tier.effectivePercent}%</span>` : ''}
                 </div>
-                <p class="text-xs text-sky-100 font-bold truncate mt-0.5">${escapeHtml(c.name)} <span class="font-num text-sky-200 font-normal">â€¢ ${escapeHtml(c.phone)}</span></p>
+                <p class="text-xs text-sky-100 font-bold truncate mt-0.5">${escapeHtml(c.name)} <span class="font-num text-sky-200 font-normal">• ${escapeHtml(c.phone)}</span></p>
                 <div class="flex items-baseline gap-2.5 mt-2">
                   <span class="font-num text-2xl sm:text-3xl font-black text-white leading-none">${formatUSDFixed(bal)}</span>
                   ${canRedeem
-                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-400/25 text-emerald-200 border border-emerald-300/40">âœ“ Ø¬Ø§Ù‡Ø² Ù„Ù„Ø§Ø³ØªØ®Ø¯Ø§Ù…</span>`
-                    : `<span class="text-[10px] text-sky-100">Ù…ØªØ¨Ù‚ÙŠ <strong class="font-num">${formatUSDFixed(rem)}</strong> Ù„Ù„Ø§Ø³ØªØ®Ø¯Ø§Ù…</span>`
+                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-400/25 text-emerald-200 border border-emerald-300/40">✓ جاهز للاستخدام</span>`
+                    : `<span class="text-[10px] text-sky-100">متبقي <strong class="font-num">${formatUSDFixed(rem)}</strong> للاستخدام</span>`
                   }
                 </div>
               </div>
@@ -757,18 +758,18 @@
               </div>
               ${c.tier && c.tier.nextTierName ? `
                 <div class="flex items-center justify-between text-[10px] text-sky-100">
-                  <span>ØªØ¨Ù‚Ù‘Ù‰ <strong class="font-num text-white">${formatUSD(c.tier.remainingToNext)}</strong> Ù„Ù„ØªØ±Ù‚ÙŠØ© Ø¥Ù„Ù‰ ${escapeHtml(c.tier.nextTierIcon)} ${escapeHtml(c.tier.nextTierName)}</span>
-                  <span class="font-num">Ø§Ù„Ø­Ø¯: $${minRedeem}</span>
+                  <span>تبقّى <strong class="font-num text-white">${formatUSD(c.tier.remainingToNext)}</strong> للترقية إلى ${escapeHtml(c.tier.nextTierIcon)} ${escapeHtml(c.tier.nextTierName)}</span>
+                  <span class="font-num">الحد: $${minRedeem}</span>
                 </div>
               ` : ''}
             </div>
 
             <div class="flex items-center gap-2 mt-3 pt-2.5 border-t border-white/15">
               <button id="whishTopupBtn" type="button" class="flex-1 py-1.5 px-2.5 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition">
-                <i data-lucide="wallet" class="w-3.5 h-3.5"></i> Ø´Ø­Ù† Ø¹Ø¨Ø± Whish
+                <i data-lucide="wallet" class="w-3.5 h-3.5"></i> شحن عبر Whish
               </button>
               <button id="inviteBtn" type="button" class="flex-1 py-1.5 px-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 border border-white/20 transition">
-                <i data-lucide="gift" class="w-3.5 h-3.5"></i> ÙƒÙˆØ¯ Ø§Ù„Ø¥Ø­Ø§Ù„Ø© (${escapeHtml(c.referralCode)})
+                <i data-lucide="gift" class="w-3.5 h-3.5"></i> كود الإحالة (${escapeHtml(c.referralCode)})
               </button>
             </div>
           </div>
@@ -877,50 +878,64 @@
       else items.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
 
       const flashDeals = allProducts.filter(p => p.status !== 'نفد' && (Number(p.oldPrice) > Number(p.price) || p.featured)).slice(0, 4);
-      const netCards = allProducts.filter(p => p.category === 'تشريجات إنترنت' && p.status !== 'نفد').slice(0, 10);
+      const allNetCards = allProducts.filter(p => p.category === 'تشريجات إنترنت' && p.status !== 'نفد');
+      const alfaCards = allNetCards.filter(p => /alfa|ألفا|الفا/i.test(p.name + ' ' + (p.specs || '')));
+      const touchCards = allNetCards.filter(p => /touch|تاتش|mtc/i.test(p.name + ' ' + (p.specs || '')));
+      const activeProv = state.activeRechargeProvider;
+      const shownNetCards = activeProv === 'alfa' ? alfaCards : activeProv === 'touch' ? touchCards : [];
 
-      const flashHtml = (state.storeCategory === 'الكل' && !q && flashDeals.length) ? `
-        <div class="rounded-3xl p-4 sm:p-5 text-white shadow-lg" style="background: linear-gradient(135deg, #091d4a 0%, #0e3a8a 58%, #0284c7 100%);">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div>
-              <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">⚡ عروض فلاش ومميزة</span>
-              <h3 class="text-sm sm:text-base font-black mt-1">أقوى عروض Rinawi Tech اليوم</h3>
-            </div>
-          </div>
-          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-            ${flashDeals.map(fp => `
-              <button type="button" data-open-prod="${fp.id}" class="open-prod-btn shrink-0 w-56 bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-2.5 flex items-center gap-2.5 text-right transition">
-                <img src="${escapeHtml(fp.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" class="w-14 h-14 rounded-xl object-cover shrink-0 bg-white" />
-                <div class="min-w-0">
-                  <div class="text-xs font-extrabold text-white truncate">${escapeHtml(fp.name)}</div>
-                  <div class="flex items-baseline gap-1.5 mt-0.5">
-                    <span class="font-num text-sm font-black text-amber-300">${formatUSD(fp.price)}</span>
-                    ${Number(fp.oldPrice) > Number(fp.price) ? `<span class="font-num text-[10px] line-through text-sky-200">${formatUSD(fp.oldPrice)}</span>` : ''}
-                  </div>
-                </div>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      ` : '';
-
-      const quickNetHtml = (state.storeCategory === 'الكل' && !q && netCards.length) ? `
-        <div class="space-y-2">
+      const quickNetHtml = `
+        <div class="clean-card rounded-2xl p-3.5 sm:p-4 space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-black text-slate-900 flex items-center gap-1.5">📡 شحن الإنترنت السريع</h3>
-            <button type="button" data-cat="تشريجات إنترنت" class="cat-btn text-xs font-bold text-blue-700 hover:underline">عرض الكل ←</button>
+            <h3 class="text-sm font-black text-slate-900 flex items-center gap-1.5">📡 خدمات التشريج والإنترنت</h3>
+            <span class="text-[11px] text-slate-400 font-bold">اضغط على الشركة لعرض الباقات</span>
           </div>
-          <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
-            ${netCards.map(np => `
-              <button type="button" data-open-prod="${np.id}" class="open-prod-btn shrink-0 w-36 clean-card rounded-2xl p-3 text-right hover:border-rose-300 transition">
-                <div class="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-600 text-white w-fit mb-1.5">alfa</div>
-                <div class="text-xs font-extrabold text-slate-900 line-clamp-2 leading-snug">${escapeHtml(np.name.replace('Alfa Mobile Internet ', '').replace('Alfa ', ''))}</div>
-                <div class="font-num text-sm font-black text-blue-800 mt-1.5">${formatUSD(np.price)}</div>
-              </button>
-            `).join('')}
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" data-recharge-prov="alfa" class="recharge-prov-btn p-3 rounded-xl border-2 transition flex items-center justify-between gap-2 ${activeProv === 'alfa' ? 'border-rose-600 bg-rose-50 shadow-sm' : 'border-slate-200 bg-slate-50 hover:border-rose-300'}">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-black">alfa</span>
+                <span class="text-xs sm:text-sm font-black text-slate-900">خدمات ألفا</span>
+              </div>
+              <span class="text-[11px] font-num font-bold text-rose-700">${alfaCards.length}</span>
+            </button>
+            <button type="button" data-recharge-prov="touch" class="recharge-prov-btn p-3 rounded-xl border-2 transition flex items-center justify-between gap-2 ${activeProv === 'touch' ? 'border-blue-600 bg-sky-50 shadow-sm' : 'border-slate-200 bg-slate-50 hover:border-blue-300'}">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-xs font-black">touch</span>
+                <span class="text-xs sm:text-sm font-black text-slate-900">خدمات تاتش</span>
+              </div>
+              <span class="text-[11px] font-num font-bold text-blue-700">${touchCards.length}</span>
+            </button>
           </div>
+          ${activeProv ? `
+            <div class="pt-2 border-t border-slate-100 space-y-2 fade-in">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black ${activeProv === 'alfa' ? 'text-rose-700' : 'text-blue-700'}">
+                  ${activeProv === 'alfa' ? '🔴 باقات وخدمات Alfa المتوفرة' : '🔵 باقات وخدمات Touch المتوفرة'}
+                </span>
+                <button type="button" data-recharge-prov="${activeProv}" class="recharge-prov-btn text-xs font-bold text-slate-500 hover:text-slate-800">إغلاق ✕</button>
+              </div>
+              ${shownNetCards.length ? `
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  ${shownNetCards.map(np => `
+                    <button type="button" data-open-prod="${np.id}" class="open-prod-btn rounded-xl p-2.5 text-right border transition ${activeProv === 'alfa' ? 'bg-rose-50/40 border-rose-200 hover:border-rose-400' : 'bg-sky-50/40 border-blue-200 hover:border-blue-400'}">
+                      <div class="text-xs font-extrabold text-slate-900 line-clamp-2 leading-snug">${escapeHtml(np.name.replace('Alfa Mobile Internet ', '').replace('Alfa ', '').replace('Touch ', ''))}</div>
+                      <div class="flex items-center justify-between mt-1.5">
+                        <span class="font-num text-sm font-black ${activeProv === 'alfa' ? 'text-rose-700' : 'text-blue-800'}">${formatUSD(np.price)}</span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">اطلب</span>
+                      </div>
+                    </button>
+                  `).join('')}
+                </div>
+              ` : `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2">
+                  <p class="text-xs text-slate-500 font-bold">لا توجد باقات مضافة لهذه الشركة حالياً — يمكنك طلب أي تشريج مباشرة عبر واتساب</p>
+                  <a href="${buildWhatsAppUrl('مرحباً Rinawi Tech، أرغب بطلب خدمة تشريج ' + (activeProv === 'alfa' ? 'Alfa' : 'Touch'))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">اطلب عبر واتساب</a>
+                </div>
+              `}
+            </div>
+          ` : ''}
         </div>
-      ` : '';
+      `;
 
       return `
         <section class="space-y-4 fade-in">
@@ -1147,29 +1162,34 @@
         document.getElementById('whishTopupBtn')?.addEventListener('click', () => {
           const whish = state.data.settings?.whishNumber || '76426252';
           const c = state.data.customer;
-          const waMsg = `Ù…Ø±Ø­Ø¨Ø§Ù‹ Rinawi TechØŒ Ù‚Ù…Øª Ø¨ØªØ­ÙˆÙŠÙ„ Ù…Ø¨Ù„Øº Ø¹Ø¨Ø± Whish Money Ù„ØªØ¹Ø¨Ø¦Ø© Ø±ØµÙŠØ¯ Ø¨Ø·Ø§Ù‚ØªÙŠ:\nâ€¢ Ø§Ù„Ø§Ø³Ù…: ${c.name}\nâ€¢ Ø§Ù„Ø±Ù‚Ù…: ${c.phone}`;
+          const waMsg = `مرحباً Rinawi Tech، قمت بتحويل مبلغ عبر Whish Money لتعبئة رصيد بطاقتي:\n• الاسم: ${c.name}\n• الرقم: ${c.phone}`;
           openModal(`
             <div class="flex justify-between items-center mb-3">
-              <h3 class="text-base font-extrabold text-slate-900">ØªØ¹Ø¨Ø¦Ø© Ø§Ù„Ø±ØµÙŠØ¯ Ø¹Ø¨Ø± Whish Money</h3>
-              <button type="button" id="closeWhishBtn" class="text-slate-400 hover:text-slate-700">âœ•</button>
+              <h3 class="text-base font-extrabold text-slate-900">تعبئة الرصيد عبر Whish Money</h3>
+              <button type="button" id="closeWhishBtn" class="text-slate-400 hover:text-slate-700">✕</button>
             </div>
             <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center mb-4">
-              <span class="text-xs font-bold text-emerald-800 block mb-1">Ø±Ù‚Ù… Whish Money Ø§Ù„Ø®Ø§Øµ Ø¨Ù…Ø­Ù„ Rinawi Tech</span>
+              <span class="text-xs font-bold text-emerald-800 block mb-1">رقم Whish Money الخاص بمحل Rinawi Tech</span>
               <div class="font-num text-2xl font-black text-slate-900 tracking-wider">${escapeHtml(whish)}</div>
-              <button type="button" id="copyWhishNumBtn" class="mt-2.5 px-4 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-700 text-xs font-bold hover:bg-emerald-100">Ù†Ø³Ø® Ø§Ù„Ø±Ù‚Ù…</button>
+              <button type="button" id="copyWhishNumBtn" class="mt-2.5 px-4 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-700 text-xs font-bold hover:bg-emerald-100">نسخ الرقم</button>
             </div>
-            <p class="text-xs text-slate-600 leading-relaxed mb-4">Ø¨Ø¹Ø¯ Ø§Ù„ØªØ­ÙˆÙŠÙ„ Ø¹Ø¨Ø± WhishØŒ Ø§Ø¶ØºØ· Ø§Ù„Ø²Ø± Ø£Ø¯Ù†Ø§Ù‡ Ù„Ø¥Ø±Ø³Ø§Ù„ ØµÙˆØ±Ø© Ø§Ù„Ø¥ÙŠØµØ§Ù„ Ø¹Ø¨Ø± ÙˆØ§ØªØ³Ø§Ø¨ ÙˆØ³Ù†Ù‚ÙˆÙ… Ø¨Ø¥Ø¶Ø§ÙØ© Ø§Ù„Ù…Ø¨Ù„Øº Ù„Ø¨Ø·Ø§Ù‚ØªÙƒ ÙÙˆØ±Ø§Ù‹.</p>
+            <p class="text-xs text-slate-600 leading-relaxed mb-4">بعد التحويل عبر Whish، اضغط الزر أدناه لإرسال صورة الإيصال عبر واتساب وسنقوم بإضافة المبلغ لبطاقتك فوراً.</p>
             <a href="${buildWhatsAppUrl(waMsg)}" target="_blank" rel="noopener noreferrer" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2">
-              <i data-lucide="message-circle" class="w-4 h-4"></i> Ø£Ø±Ø³Ù„Øª Ø§Ù„ØªØ­ÙˆÙŠÙ„ â€” ØªØ£ÙƒÙŠØ¯ Ø¹Ø¨Ø± ÙˆØ§ØªØ³Ø§Ø¨
+              <i data-lucide="message-circle" class="w-4 h-4"></i> أرسلت التحويل — تأكيد عبر واتساب
             </a>
           `);
           document.getElementById('closeWhishBtn')?.addEventListener('click', closeModal);
-          document.getElementById('copyWhishNumBtn')?.addEventListener('click', () => copyText(whish, 'ØªÙ… Ù†Ø³Ø® Ø±Ù‚Ù… Whish Money'));
+          document.getElementById('copyWhishNumBtn')?.addEventListener('click', () => copyText(whish, 'تم نسخ رقم Whish Money'));
         });
         document.getElementById('inviteBtn')?.addEventListener('click', () => {
-          copyText(`Ø§Ø³ØªØ®Ø¯Ù… ÙƒÙˆØ¯ Ø§Ù„Ø¥Ø­Ø§Ù„Ø© (${state.data.customer.referralCode}) ÙÙŠ Rinawi Tech Ù„ØªÙƒØ³Ø¨ ÙƒØ§Ø´ Ø¨Ø§Ùƒ ÙÙˆØ±ÙŠ!`, `ØªÙ… Ù†Ø³Ø® Ø§Ù„ÙƒÙˆØ¯: ${state.data.customer.referralCode}`);
+          copyText(`استخدم كود الإحالة (${state.data.customer.referralCode}) في Rinawi Tech لتكسب كاش باك فوري!`, `تم نسخ الكود: ${state.data.customer.referralCode}`);
         });
         document.querySelectorAll('.q-btn').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.quick; renderApp(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+        document.querySelectorAll('.recharge-prov-btn').forEach(b => b.addEventListener('click', () => {
+          const prov = b.dataset.rechargeProv;
+          state.activeRechargeProvider = state.activeRechargeProvider === prov ? null : prov;
+          renderApp();
+        }));
         document.getElementById('storeSearchIn')?.addEventListener('input', (e) => {
           state.storeSearch = e.target.value;
           const pos = e.target.selectionStart;
