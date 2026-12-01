@@ -53,7 +53,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '22';
+    const APP_VERSION = '23';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -140,6 +140,15 @@
       if (d.startsWith('0')) d = d.slice(1);
       if (d.length <= 8) d = '961' + d;
       return d;
+    }
+    function parseDec(v) {
+      if (v === null || v === undefined) return 0;
+      const s = String(v).trim()
+        .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+        .replace(/[٬،,٫]/g, '.')
+        .replace(/[^0-9.\-]/g, '');
+      const n = parseFloat(s);
+      return Number.isFinite(n) ? n : 0;
     }
     function getLoyalty() {
       return state.db.settings?.loyalty || { cashbackPercent: 3, minRedeemUsd: 10, welcomeGiftUsd: 1, referralBonusUsd: 2 };
@@ -799,19 +808,19 @@
                 <div class="grid grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">نسبة الكاش باك الأساسية (%)</label>
-                    <input id="lCashPct" type="number" step="any" min="0" max="50" required value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num font-bold" />
+                    <input id="lCashPct" type="text" inputmode="decimal" min="0" max="50" required value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num font-bold" />
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">الحد الأدنى لاستخدام الرصيد ($)</label>
-                    <input id="lMinRedeem" type="number" step="any" min="0" required value="${loyalty.minRedeemUsd}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num font-bold" />
+                    <input id="lMinRedeem" type="text" inputmode="decimal" min="0" required value="${loyalty.minRedeemUsd}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num font-bold" />
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">هدية الترحيب للزبون الجديد ($)</label>
-                    <input id="lWelcome" type="number" step="any" min="0" required value="${loyalty.welcomeGiftUsd}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num font-bold" />
+                    <input id="lWelcome" type="text" inputmode="decimal" min="0" required value="${loyalty.welcomeGiftUsd}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num font-bold" />
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">مكافأة إحالة صديق ($)</label>
-                    <input id="lReferral" type="number" step="any" min="0" required value="${loyalty.referralBonusUsd}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num font-bold" />
+                    <input id="lReferral" type="text" inputmode="decimal" min="0" required value="${loyalty.referralBonusUsd}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num font-bold" />
                   </div>
                 </div>
 
@@ -834,7 +843,7 @@
                           <input data-tier-min="${i}" type="number" step="any" min="0" required value="${t.minSpent}" placeholder="مشتريات $" class="w-full px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num font-bold" title="الحد الأدنى للمشتريات ($)" />
                         </div>
                         <div class="col-span-3">
-                          <input data-tier-bonus="${i}" type="number" step="any" min="0" max="50" required value="${t.bonusPercent}" placeholder="+كاش باك %" class="w-full px-2 py-1.5 rounded-lg bg-sky-50 border border-sky-300 text-xs font-num font-bold text-blue-900" title="نسبة إضافية (%)" />
+                          <input data-tier-bonus="${i}" type="text" inputmode="decimal" min="0" max="50" required value="${t.bonusPercent}" placeholder="+كاش باك %" class="w-full px-2 py-1.5 rounded-lg bg-sky-50 border border-sky-300 text-xs font-num font-bold text-blue-900" title="نسبة إضافية (%)" />
                         </div>
                       </div>
                     `).join('')}
@@ -931,7 +940,7 @@
             cardTitle: titleIn.value.trim() || 'Rinawi Tech VIP',
             cardTheme: selectedCardTheme,
             loyalty: {
-              cashbackPercent: Number(pctIn.value) || 0,
+              cashbackPercent: parseDec(pctIn.value),
               minRedeemUsd: Number(minIn.value) || 0,
               welcomeGiftUsd: Number(welIn.value) || 0,
               referralBonusUsd: Number(refIn.value) || 0
@@ -999,10 +1008,10 @@
                     <option value="fixed">مبلغ ثابت ($)</option>
                   </select>
                   <div id="invPctWrap">
-                    <input id="invPct" type="number" step="any" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
+                    <input id="invPct" type="text" inputmode="decimal" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
                   </div>
                   <div id="invFixWrap" class="hidden">
-                    <input id="invFixed" type="number" step="any" min="0" placeholder="كاش باك ثابت $" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-blue-400 text-sm font-num font-bold text-blue-900" />
+                    <input id="invFixed" type="text" inputmode="decimal" min="0" placeholder="كاش باك ثابت $" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-blue-400 text-sm font-num font-bold text-blue-900" />
                   </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
@@ -1145,7 +1154,7 @@
           const r = await adminApi('/api/admin/invoices', 'POST', {
             phone: custSel.value,
             mode: modeSel.value,
-            percent: Number(pctIn.value) || 0,
+            percent: parseDec(pctIn.value),
             amount: Number(amtIn.value),
             fixedCredit: Number(fixIn.value) || 0,
             deductFromCard: deduct,
@@ -1634,7 +1643,7 @@
                 <option value="الكل">كل البضاعة</option>
                 ${getStoreCats().map(c => `<option value="${c}">${c}</option>`).join('')}
               </select>
-              <input id="bulkPct" type="number" step="any" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-20 px-2.5 py-2 rounded-xl bg-white border border-blue-400 text-xs font-num font-bold text-slate-900" />
+              <input id="bulkPct" type="text" inputmode="decimal" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-20 px-2.5 py-2 rounded-xl bg-white border border-blue-400 text-xs font-num font-bold text-slate-900" />
               <span class="text-xs text-slate-700 font-bold">%</span>
               <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">تطبيق الآن</button>
             </form>
@@ -1670,8 +1679,8 @@
                   <input id="pStock" type="number" step="1" min="0" placeholder="الكمية بالمخزون (اختياري)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
                 </div>
                 <div class="flex gap-2">
-                  <input id="pCash" type="number" step="any" min="0" required placeholder="الكاش باك ($)" class="flex-1 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
-                  <button type="button" id="autoCalcCashBtn" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-bold whitespace-nowrap">احسب ${loyalty.cashbackPercent}%</button>
+                  <input id="pCash" type="text" inputmode="decimal" min="0" required placeholder="الكاش باك ($)" class="flex-1 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
+                  <input id="pCashPct" type="text" inputmode="decimal" value="${loyalty.cashbackPercent}" placeholder="%" title="نسبة الكاش باك %" class="w-16 px-2 py-2.5 rounded-xl bg-white border border-blue-300 text-xs font-num font-bold text-center text-blue-900" /><button type="button" id="autoCalcCashBtn" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-bold whitespace-nowrap">احسب %</button>
                 </div>
                 <label class="flex items-center gap-2 text-xs text-amber-700 font-bold cursor-pointer">
                   <input id="pFeatured" type="checkbox" class="rounded" /> تثبيت كمنتج مميز في أعلى المتجر (⭐)
@@ -1767,14 +1776,14 @@
       });
       document.getElementById('autoCalcCashBtn')?.addEventListener('click', () => {
         const price = Number(document.getElementById('pPrice').value) || 0;
-        document.getElementById('pCash').value = (price * (loyalty.cashbackPercent / 100)).toFixed(2);
+        const pctVal = parseDec(document.getElementById('pCashPct')?.value ?? loyalty.cashbackPercent); document.getElementById('pCash').value = (price * (pctVal / 100)).toFixed(2);
       });
       document.getElementById('bulkCashbackForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
           const r = await adminApi('/api/admin/products/bulk-cashback', 'POST', {
             category: document.getElementById('bulkCat').value,
-            percent: Number(document.getElementById('bulkPct').value) || 0
+            percent: parseDec(document.getElementById('bulkPct').value)
           });
           showToast(`تم تحديث الكاش باك على ${r.updated} منتج`, 'success');
           await loadAdminState();
@@ -1814,7 +1823,7 @@
             oldPrice: Number(document.getElementById('pOldPrice').value) || 0,
             costPrice: Number(document.getElementById('pCost').value) || 0,
             stockQty: document.getElementById('pStock').value !== '' ? Number(document.getElementById('pStock').value) : null,
-            cashback: Number(document.getElementById('pCash').value) || 0,
+            cashback: parseDec(document.getElementById('pCash').value),
             featured: document.getElementById('pFeatured').checked,
             image: image || FALLBACK_PROD_IMG
           });
@@ -1841,7 +1850,7 @@
             <div class="grid grid-cols-3 gap-2">
               <div><label class="text-[11px] text-slate-500">الكمية</label><input id="qsQty" type="number" min="1" value="1" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" /></div>
               <div><label class="text-[11px] text-slate-500">سعر المبيع $</label><input id="qsSale" type="number" step="any" min="0.01" value="${p.price}" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-sm font-bold" /></div>
-              <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $</label><input id="qsCost" type="number" step="any" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-sm font-bold" /></div>
+              <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $</label><input id="qsCost" type="number" step="any" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-sm font-bold" /></div><div><label class="text-[11px] text-blue-700 font-bold">نسبة الكاش باك %</label><input id="qsCbPct" type="text" inputmode="decimal" value="${getLoyalty().cashbackPercent}" placeholder="مثال: 1.5" class="w-full px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-300 font-num text-sm font-bold text-blue-900" /></div>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">ربط بزبون لإضافة كاش باك (اختياري)</label>
@@ -1865,7 +1874,8 @@
               salePrice: Number(document.getElementById('qsSale').value) || 0,
               costPrice: Number(document.getElementById('qsCost').value) || 0,
               customerPhone: cPhone,
-              addCashback: Boolean(cPhone)
+              addCashback: Boolean(cPhone), cashbackPercent: parseDec(document.getElementById('salCbPct')?.value),
+              cashbackPercent: parseDec(document.getElementById('qsCbPct')?.value)
             });
             closeModal();
             showToast(`تم تسجيل البيعة! صافي الربح: ${formatUSDFixed(r.sale.profit)}`, 'success');
@@ -1891,7 +1901,7 @@
             <div class="grid grid-cols-3 gap-2">
               <div><label class="text-[11px] text-slate-500">السعر $</label><input id="epPrice" type="number" step="any" min="0.01" required value="${p.price}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
               <div><label class="text-[11px] text-slate-500">قبل الخصم $</label><input id="epOld" type="number" step="any" min="0" value="${p.oldPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
-              <div><label class="text-[11px] text-slate-500">الكاش باك $</label><input id="epCash" type="number" step="any" min="0" value="${p.cashback || 0}" class="w-full px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold" /></div>
+              <div><label class="text-[11px] text-slate-500">الكاش باك $</label><input id="epCash" type="text" inputmode="decimal" min="0" value="${p.cashback || 0}" class="w-full px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold" /></div><div><label class="text-[11px] text-blue-700 font-bold">نسبة الكاش %</label><input id="epCashPct" type="text" inputmode="decimal" value="${p.price > 0 ? Number(((Number(p.cashback||0)/Number(p.price))*100).toFixed(2)) : 0}" placeholder="مثال: 1.5" class="w-full px-2.5 py-2 rounded-xl bg-blue-50 border border-blue-300 text-sm font-num font-bold text-blue-900" /></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $ (مخفي)</label><input id="epCost" type="number" step="any" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-sm font-num font-bold" /></div>
@@ -1916,7 +1926,7 @@
               oldPrice: Number(document.getElementById('epOld').value) || 0,
               costPrice: Number(document.getElementById('epCost').value) || 0,
               stockQty: document.getElementById('epStock').value !== '' ? Number(document.getElementById('epStock').value) : null,
-              cashback: Number(document.getElementById('epCash').value) || 0,
+              cashback: parseDec(document.getElementById('epCash').value),
               featured: document.getElementById('epFeat').checked
             };
             const file = document.getElementById('epImgFile').files[0];
@@ -2134,7 +2144,7 @@
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">نسبة الكاش باك (%)</label>
-                <input id="dlvPct" type="number" step="any" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 font-num text-sm font-bold text-blue-900" />
+                <input id="dlvPct" type="text" inputmode="decimal" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-full px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 font-num text-sm font-bold text-blue-900" />
               </div>
             </div>
             <label class="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 p-3 rounded-xl cursor-pointer">
@@ -2152,7 +2162,7 @@
           try {
             const res = await adminApi(`/api/admin/repairs/${encodeURIComponent(r.id)}/complete-bill`, 'POST', {
               amount: Number(document.getElementById('dlvAmt').value) || 0,
-              percent: Number(document.getElementById('dlvPct').value) || 0,
+              percent: parseDec(document.getElementById('dlvPct').value),
               addCashback: document.getElementById('dlvAddCb').checked
             });
             closeModal();
@@ -2446,7 +2456,7 @@
                 <div class="grid grid-cols-3 gap-2">
                   <div><label class="text-[10px] text-slate-500">الكمية</label><input id="salQty" type="number" min="1" value="1" required class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-xs font-bold" /></div>
                   <div><label class="text-[10px] text-slate-500">المبيع $</label><input id="salPrice" type="number" step="any" min="0.01" required placeholder="10" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 font-num text-xs font-bold" /></div>
-                  <div><label class="text-[10px] text-amber-700 font-bold">رأس المال $</label><input id="salCost" type="number" step="any" min="0" placeholder="7" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-xs font-bold" /></div>
+                  <div><label class="text-[10px] text-amber-700 font-bold">رأس المال $</label><input id="salCost" type="number" step="any" min="0" placeholder="7" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 font-num text-xs font-bold" /></div><div><label class="text-[10px] text-blue-700 font-bold">كاش باك %</label><input id="salCbPct" type="text" inputmode="decimal" value="${loyalty.cashbackPercent}" placeholder="مثال: 1.5" class="w-full px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-300 font-num text-xs font-bold text-blue-900" /></div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <select id="salCust" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${custOptions}</select>
@@ -2573,7 +2583,7 @@
             salePrice: Number(document.getElementById('salPrice').value) || 0,
             costPrice: Number(document.getElementById('salCost').value) || 0,
             customerPhone: cPhone,
-            addCashback: Boolean(cPhone),
+            addCashback: Boolean(cPhone), cashbackPercent: parseDec(document.getElementById('salCbPct')?.value),
             date: document.getElementById('salDate').value
           });
           showToast(`تم تسجيل البيعة! صافي الربح: ${formatUSDFixed(r.sale.profit)}`, 'success');
@@ -3077,7 +3087,21 @@
       }
     });
       const USHARE_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="u" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0284c7"/><stop offset="100%" stop-color="#0b3b8c"/></linearGradient></defs><rect width="400" height="300" fill="url(#u)"/><text x="200" y="135" font-family="sans-serif" font-size="54" font-weight="900" fill="#ffffff" text-anchor="middle">Ushare</text><text x="200" y="185" font-family="sans-serif" font-size="22" fill="#e0f2fe" text-anchor="middle">خدمات اليوشير من ألفا</text></svg>');
-        const ALFA_EXTRA_BUNDLES = [
+            window.epCashPctLiveBound = true;
+    document.addEventListener('input', (e) => {
+      if (e.target.id === 'epCashPct') {
+        const pr = parseDec(document.getElementById('epPrice')?.value);
+        const pct = parseDec(e.target.value);
+        const cbEl = document.getElementById('epCash');
+        if (cbEl && pr > 0) cbEl.value = (pr * (pct / 100)).toFixed(2);
+      } else if (e.target.id === 'pCashPct') {
+        const pr = parseDec(document.getElementById('pPrice')?.value);
+        const pct = parseDec(e.target.value);
+        const cbEl = document.getElementById('pCash');
+        if (cbEl && pr > 0) cbEl.value = (pr * (pct / 100)).toFixed(2);
+      }
+    });
+    const ALFA_EXTRA_BUNDLES = [
       { name: 'Alfa Minutes Booster — 20 دقيقة', category: 'تشريجات إنترنت', price: 0.50, costPrice: 0.34, cashback: 0, specs: 'بوستر 20 دقيقة اتصال من ألفا (Minutes Booster 20MIN)', status: 'متوفر' },
       { name: 'Alfa Data Booster — 50MB', category: 'تشريجات إنترنت', price: 0.50, costPrice: 0.34, cashback: 0, specs: 'بوستر إنترنت 50MB حتى منتصف ليل اليوم التالي', status: 'متوفر' },
       { name: 'Alfa Data Booster — 600MB (3 أيام)', category: 'تشريجات إنترنت', price: 1.25, costPrice: 1.00, cashback: 0, specs: 'بوستر إنترنت 600MB لمدة 3 أيام', status: 'متوفر' },

@@ -1089,7 +1089,7 @@ export default {
           if (customerPhone && body.addCashback) {
             const cust = db.customers.find(c => c.phone === customerPhone);
             if (cust) {
-              const pct = Number(db.settings.loyalty.cashbackPercent) || 0;
+              const pct = body.cashbackPercent !== undefined ? Math.max(0, Math.min(100, Number(body.cashbackPercent) || 0)) : (Number(db.settings.loyalty.cashbackPercent) || 0);
               credit = Number((totalSale * (pct / 100)).toFixed(2));
               if (credit > 0) {
                 cust.balance = Number(((Number(cust.balance) || 0) + credit).toFixed(2));
