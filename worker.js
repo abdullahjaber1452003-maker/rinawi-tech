@@ -382,12 +382,34 @@ export default {
         const total = Number(items.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2));
         const totalCashback = Number(items.reduce((s, i) => s + i.cashback * i.qty, 0).toFixed(2));
 
+        const reqUseBal = Math.max(0, Number(Number(body.useBalanceAmount || 0).toFixed(2)));
+        const availBal = Math.max(0, Number(customer.balance) || 0);
+        const paidFromBalance = Math.min(reqUseBal, availBal, total);
+        const cashDue = Math.max(0, Number((total - paidFromBalance).toFixed(2)));
+
+        const orderId = 'ORD-' + Math.floor(1000 + Math.random() * 9000);
+
+        if (paidFromBalance > 0) {
+          customer.balance = Number((availBal - paidFromBalance).toFixed(2));
+          db.transactions.unshift({
+            id: 'TX-' + Date.now(),
+            customerPhone: customer.phone,
+            type: 'redeem',
+            title: `دفع من رصيد البطاقة لطلب #${orderId}`,
+            invoiceAmount: total,
+            creditDelta: -paidFromBalance,
+            date: todayISO(),
+          });
+        }
+
         const order = {
-          id: 'ORD-' + Math.floor(1000 + Math.random() * 9000),
+          id: orderId,
           customerPhone: customer.phone,
           customerName: customer.name,
           items,
           total,
+          paidFromBalance,
+          cashDue,
           totalCashback,
           status: 'new', // new | processing | completed | cancelled
           recordedSale: false,
@@ -396,7 +418,7 @@ export default {
         db.orders.unshift(order);
         db.orders = db.orders.slice(0, 100);
         await saveDB(env, db);
-        return json({ ok: true, order });
+        return json({ ok: true, order, ...buildCustomerBundle(db, customer) });
       }
 
       // ================= ADMIN ENDPOINTS =================

@@ -1900,6 +1900,7 @@
                     </div>
                     <div class="text-left">
                       <div class="font-num text-xl font-black text-slate-900">${formatUSDFixed(o.total)}</div>
+                      ${Number(o.paidFromBalance) > 0 ? `<div class="text-[11px] text-blue-700 font-extrabold">💳 مخصوم من البطاقة: ${formatUSDFixed(o.paidFromBalance)} • كاش: ${formatUSDFixed(o.cashDue)}</div>` : ''}
                       ${Number(o.totalCashback) > 0 ? `<div class="text-[11px] text-emerald-700 font-bold">كاش باك: ${formatUSD(o.totalCashback)}</div>` : ''}
                     </div>
                   </div>
@@ -2082,15 +2083,34 @@
               </form>
             </div>
 
-            <div class="lg:col-span-7 saas-card rounded-2xl p-5 space-y-3">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-extrabold text-slate-900">المبيعات مقابل صافي الأرباح (شهر بشهر)</h3>
-                <select id="analyticsYearSel" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num font-bold">
-                  ${years.map(y => `<option value="${y}" ${y === selYear ? 'selected' : ''}>سنة ${y}</option>`).join('')}
-                </select>
+            <div class="lg:col-span-7 space-y-5">
+              <div class="saas-card rounded-2xl p-5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-sm font-extrabold text-slate-900">📊 المبيعات مقابل صافي الأرباح (شهر بشهر)</h3>
+                  <select id="analyticsYearSel" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num font-bold">
+                    ${years.map(y => `<option value="${y}" ${y === selYear ? 'selected' : ''}>سنة ${y}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="relative h-64">
+                  <canvas id="monthlyProfitChart"></canvas>
+                </div>
               </div>
-              <div class="relative h-64">
-                <canvas id="monthlyProfitChart"></canvas>
+
+              <div class="saas-card rounded-2xl p-5 space-y-3">
+                <h3 class="text-sm font-extrabold text-slate-900">🍩 توزيع الأرباح حسب القسم (سنة ${selYear})</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                  <div class="relative h-52">
+                    <canvas id="categoryDonutChart"></canvas>
+                  </div>
+                  <div class="space-y-2 text-xs">
+                    ${Object.entries(catProfitMap).length ? Object.entries(catProfitMap).sort((x, y) => y[1] - x[1]).map(([cat, val]) => `
+                      <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="font-bold text-slate-700">${escapeHtml(cat)}</span>
+                        <strong class="font-num text-emerald-700">${formatUSDFixed(val)}</strong>
+                      </div>
+                    `).join('') : '<p class="text-slate-400">سجّل مبيعاتك ليظهر توزيع الأرباح حسب كل قسم</p>'}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -2205,13 +2225,14 @@
         showToast('تم تصدير ملف Excel (CSV) بنجاح', 'success');
       });
 
-      // Render Monthly Chart.js
+      // Render Monthly Bar + Trend Line Chart & Category Donut Chart
       const ctx = document.getElementById('monthlyProfitChart');
       if (ctx && window.Chart) {
         if (monthlyChartInstance) monthlyChartInstance.destroy();
         const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
         const revArr = Array(12).fill(0);
         const profArr = Array(12).fill(0);
+        const catMap = {};
         sales.forEach(s => {
           const d = String(s.date || '');
           if (d.startsWith(String(selYear))) {
@@ -2220,15 +2241,17 @@
               revArr[m] = Number((revArr[m] + (Number(s.totalSale) || 0)).toFixed(2));
               profArr[m] = Number((profArr[m] + (Number(s.profit) || 0)).toFixed(2));
             }
+            const c = s.category || 'أخرى';
+            catMap[c] = Number(((catMap[c] || 0) + (Number(s.profit) || 0)).toFixed(2));
           }
         });
         monthlyChartInstance = new Chart(ctx, {
-          type: 'bar',
           data: {
             labels: months,
             datasets: [
-              { label: 'المبيعات ($)', data: revArr, backgroundColor: '#1d4ed8', borderRadius: 6 },
-              { label: 'صافي الربح ($)', data: profArr, backgroundColor: '#10b981', borderRadius: 6 }
+              { type: 'bar', label: 'المبيعات ($)', data: revArr, backgroundColor: 'rgba(29, 78, 216, 0.85)', borderRadius: 6 },
+              { type: 'bar', label: 'صافي الربح ($)', data: profArr, backgroundColor: 'rgba(16, 185, 129, 0.85)', borderRadius: 6 },
+              { type: 'line', label: 'منحنى نمو الربح', data: profArr, borderColor: '#0284c7', backgroundColor: 'rgba(2, 132, 199, 0.12)', tension: 0.35, pointRadius: 4, fill: true }
             ]
           },
           options: {
@@ -2238,6 +2261,31 @@
             scales: { y: { beginAtZero: true } }
           }
         });
+
+        const dCtx = document.getElementById('categoryDonutChart');
+        if (dCtx) {
+          if (window._catDonutChart) window._catDonutChart.destroy();
+          const cLabels = Object.keys(catMap);
+          const cValues = Object.values(catMap);
+          window._catDonutChart = new Chart(dCtx, {
+            type: 'doughnut',
+            data: {
+              labels: cLabels.length ? cLabels : ['لا توجد مبيعات بعد'],
+              datasets: [{
+                data: cValues.length ? cValues : [1],
+                backgroundColor: cValues.length ? ['#1d4ed8', '#10b981', '#0284c7', '#f59e0b', '#e11d48', '#6366f1'] : ['#e2e8f0'],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '64%',
+              plugins: { legend: { display: false } }
+            }
+          });
+        }
       }
     }
 
