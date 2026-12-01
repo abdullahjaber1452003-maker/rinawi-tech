@@ -311,10 +311,15 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     try {
-      // 1) Public catalog & settings
+      // 1) Public catalog, settings & global alerts (for guest browsing)
       if (request.method === 'GET' && path === '/api/public') {
         const db = await loadDB(env);
-        return json({ settings: db.settings, products: sanitizeProductsForClient(db.products) });
+        return json({
+          ok: true,
+          settings: db.settings,
+          products: sanitizeProductsForClient(db.products),
+          notifications: db.notifications.filter(n => n.target === 'ALL').slice(0, 15),
+        });
       }
 
       // 2) Customer login / registration
@@ -558,11 +563,16 @@ export default {
             db.settings.whatsappNumber = normalizePhone(body.whatsappNumber) || '96171906604';
           }
           if (body.banner) {
+            const prevBannerText = String(db.settings.banner?.text || '').trim();
+            const prevBannerActive = Boolean(db.settings.banner?.active);
             db.settings.banner = {
               active: Boolean(body.banner.active),
               text: String(body.banner.text || '').trim(),
               theme: String(body.banner.theme || 'violet'),
             };
+            if (db.settings.banner.active && db.settings.banner.text && (db.settings.banner.text !== prevBannerText || !prevBannerActive)) {
+              pushNotification(db, 'ALL', '🔥 عرض جديد من Rinawi Tech!', db.settings.banner.text, 'promo');
+            }
           }
           if (body.loyalty) {
             db.settings.loyalty = {
@@ -605,10 +615,6 @@ export default {
                   })).filter(lk => lk.label && lk.value)
                 : (Array.isArray(cur.customLinks) ? cur.customLinks : []),
             };
-          })).filter(lk => lk.label && lk.value)
-                : (Array.isArray(cur.customLinks) ? cur.customLinks : []),
-            };
-          };
           }
           if (Array.isArray(body.tiers) && body.tiers.length) {
             db.settings.tiers = body.tiers.map((t, i) => ({
@@ -679,16 +685,24 @@ export default {
             }
             if (body.bonusDelta !== undefined && Number(body.bonusDelta) !== 0) {
               const delta = Number(Number(body.bonusDelta).toFixed(2));
+              const bTitle = String(body.bonusTitle || (delta >= 0 ? 'مكافأة إضافية من المحل' : 'تعديل رصيد'));
               cust.balance = Math.max(0, Number(((Number(cust.balance) || 0) + delta).toFixed(2)));
               db.transactions.unshift({
                 id: 'TX-' + Date.now(),
                 customerPhone: cust.phone,
                 type: delta >= 0 ? 'earn' : 'redeem',
-                title: String(body.bonusTitle || (delta >= 0 ? 'مكافأة إضافية من المحل' : 'تعديل رصيد')),
+                title: bTitle,
                 invoiceAmount: 0,
                 creditDelta: delta,
                 date: todayISO(),
               });
+              pushNotification(
+                db,
+                cust.phone,
+                delta >= 0 ? '🎁 مكافأة جديدة على بطاقتك!' : 'تحديث رصيد بطاقتك',
+                `${bTitle}: ${delta >= 0 ? '+' : '-'}$${Math.abs(delta).toFixed(2)} — رصيدك الآن $${cust.balance.toFixed(2)}`,
+                'cashback'
+              );
             }
             await saveDB(env, db);
             return json({ ok: true, customer: sanitizeCustomerForClient(cust) });
@@ -755,6 +769,15 @@ export default {
             });
           }
 
+          pushNotification(
+            db,
+            phone,
+            credit > 0 ? '💰 كاش باك جديد على بطاقتك!' : '🧾 تم تسجيل فاتورتك',
+            credit > 0
+              ? `تمت إضافة $${credit.toFixed(2)} (${baseTitle}) — رصيدك الآن $${cust.balance.toFixed(2)}`
+              : `${baseTitle} — رصيدك الآن $${cust.balance.toFixed(2)}`,
+            'cashback'
+          );
           await saveDB(env, db);
           return json({ ok: true, credit, deducted: deductFromCard, netCash, balance: cust.balance });
         }
@@ -954,6 +977,15 @@ export default {
           };
           if (!prod.name || prod.price <= 0) return json({ error: 'يرجى إدخال اسم وسعر صحيح للمنتج' }, 400);
           db.products.unshift(prod);
+          if (body.silent !== true) {
+            pushNotification(
+              db,
+              'ALL',
+              '🆕 منتج جديد في Rinawi Tech!',
+              `${prod.name} — السعر $${prod.price}${prod.cashback > 0 ? ' • كاش باك +$' + prod.cashback : ''}`,
+              'product'
+            );
+          }
           await saveDB(env, db);
           return json({ ok: true, product: prod });
         }
@@ -1005,6 +1037,13 @@ export default {
           };
           if (!rep.customerPhone || !rep.deviceName) return json({ error: 'بيانات الصيانة غير مكتملة' }, 400);
           db.repairs.unshift(rep);
+          pushNotification(
+            db,
+            rep.customerPhone,
+            `🔧 تم استلام جهازك للصيانة: ${rep.deviceName}`,
+            `العطل: ${rep.issue || 'فحص عام'} • رقم التذكرة ${rep.id} — يمكنك متابعة حالة الصيانة مباشرة من التطبيق`,
+            'repair'
+          );
           await saveDB(env, db);
           return json({ ok: true, repair: rep });
         }
@@ -1096,6 +1135,13 @@ export default {
           };
           if (!wrn.customerPhone || !wrn.itemName || !wrn.imei) return json({ error: 'بيانات الكفالة غير مكتملة' }, 400);
           db.warranties.unshift(wrn);
+          pushNotification(
+            db,
+            wrn.customerPhone,
+            `🛡️ تم تفعيل كفالتك الرقمية: ${wrn.itemName}`,
+            `المدة: ${wrn.durationMonths} أشهر • IMEI: ${wrn.imei}`,
+            'warranty'
+          );
           await saveDB(env, db);
           return json({ ok: true, warranty: wrn });
         }
