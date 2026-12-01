@@ -53,7 +53,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '17';
+    const APP_VERSION = '18';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1491,7 +1491,71 @@
     }
 
     function renderProductsTab(db, loyalty) {
-      return renderTouchImportBar(db) + renderProductsTabInner(db, loyalty);
+      const allProds = db.products || [];
+      const ushareProds = allProds.filter(p => /ushare|يوشير/i.test(p.name + ' ' + (p.specs || '')));
+      const alfaProds = allProds.filter(p => /alfa|ألفا|الفا/i.test(p.name + ' ' + (p.specs || '')) && !/ushare|يوشير/i.test(p.name + ' ' + (p.specs || '')));
+      const touchProds = allProds.filter(p => /touch|تاتش|mtc/i.test(p.name + ' ' + (p.specs || '')));
+      const otherProds = allProds.filter(p => !/ushare|يوشير|alfa|ألفا|الفا|touch|تاتش|mtc/i.test(p.name + ' ' + (p.specs || '')) && p.category !== 'تشريجات إنترنت');
+      const subs = db.subscriptions || [];
+      const dueSoonCount = subs.filter(s => Math.ceil((new Date(s.expiresAt).getTime() - Date.now()) / 86400000) <= 1).length;
+      const sec = state.prodSection || '';
+
+      const secCards = [
+        { id: 'alfa', title: 'ألفا (Alfa)', sub: alfaProds.length + ' باقة', badge: 'alfa', active: 'bg-rose-700 text-white ring-2 ring-rose-300', idle: 'bg-gradient-to-br from-rose-600 to-red-600 text-white hover:opacity-95' },
+        { id: 'touch', title: 'تاتش (Touch)', sub: touchProds.length + ' باقة', badge: 'touch', active: 'bg-blue-800 text-white ring-2 ring-sky-300', idle: 'bg-gradient-to-br from-blue-600 to-sky-500 text-white hover:opacity-95' },
+        { id: 'ushare', title: 'يوشير (Ushare)', sub: ushareProds.length + ' باقة', badge: 'Ushare', active: 'bg-cyan-800 text-white ring-2 ring-cyan-300', idle: 'bg-gradient-to-br from-cyan-600 to-blue-700 text-white hover:opacity-95' },
+        { id: 'other', title: 'الموبايلات والبضاعة', sub: otherProds.length + ' منتج', badge: '📱', active: 'bg-slate-900 text-white ring-2 ring-slate-400', idle: 'bg-white text-slate-800 border border-slate-200 hover:border-blue-400' },
+        { id: 'subs', title: 'اشتراكات 1323', sub: subs.length + ' مشترك' + (dueSoonCount ? ' • ⚠️ ' + dueSoonCount : ''), badge: '📡', active: 'bg-emerald-700 text-white ring-2 ring-emerald-300', idle: 'bg-white text-slate-800 border border-slate-200 hover:border-emerald-400' }
+      ];
+
+      let filteredProds = [];
+      let secTitle = '';
+      if (sec === 'alfa') { filteredProds = alfaProds; secTitle = '🔴 قسم باقات ألفا (Alfa)'; }
+      else if (sec === 'touch') { filteredProds = touchProds; secTitle = '🔵 قسم باقات تاتش (Touch)'; }
+      else if (sec === 'ushare') { filteredProds = ushareProds; secTitle = '🌐 قسم باقات يوشير (Ushare)'; }
+      else if (sec === 'other') { filteredProds = otherProds; secTitle = '📱 قسم الموبايلات والإكسسوارات'; }
+      else if (sec === 'add') { filteredProds = []; secTitle = '➕ إضافة منتج أو باقة جديدة'; }
+
+      const showInner = (sec === 'alfa' || sec === 'touch' || sec === 'ushare' || sec === 'other' || sec === 'add');
+      const importBarHtml = sec === 'subs'
+        ? renderTouchImportBar(db)
+        : (sec === 'touch'
+          ? `<div class="mb-3 p-3 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-blue-900">استيراد باقات Touch الرسمية (19 باقة) تلقائياً</span><button type="button" id="importTouchBtn" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black shadow-sm">⚡ استيراد Touch</button></div>`
+          : (sec === 'ushare'
+            ? `<div class="mb-3 p-3 rounded-2xl bg-cyan-50 border border-cyan-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-cyan-900">استيراد باقات Alfa Ushare الـ 7 تلقائياً (مع رأس المال)</span><button type="button" id="importUshareBtn" class="px-3.5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-black shadow-sm">⚡ استيراد Ushare</button></div>`
+            : ''));
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm sm:text-base font-black text-slate-900">🗂️ أقسام البضاعة والإنترنت</h3>
+              <p class="text-[11px] text-slate-500">اضغط على أي قسم لفتح محتواه وتعديل أسعاره ورأس ماله بشكل منظّم</p>
+            </div>
+            <button type="button" data-prod-sec="add" class="prod-sec-btn px-3.5 py-2 rounded-xl text-xs font-black transition ${sec === 'add' ? 'bg-blue-700 text-white ring-2 ring-blue-300' : 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200'}">➕ إضافة منتج جديد</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            ${secCards.map(c => `
+              <button type="button" data-prod-sec="${c.id}" class="prod-sec-btn p-3 rounded-2xl text-right transition shadow-sm flex flex-col justify-between gap-1.5 ${sec === c.id ? c.active : c.idle}">
+                <div class="flex items-center justify-between w-full">
+                  <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${c.id === 'other' || c.id === 'subs' ? (sec === c.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700') : 'bg-white/20 text-white'}">${c.badge}</span>
+                  <span class="text-[10px] font-bold opacity-85">${sec === c.id ? 'مفتوح ▾' : 'فتح ◂'}</span>
+                </div>
+                <div>
+                  <div class="text-xs sm:text-sm font-black leading-tight">${c.title}</div>
+                  <div class="text-[11px] font-num opacity-85 mt-0.5">${c.sub}</div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        ${!sec ? `<div class="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-6 text-center text-xs sm:text-sm font-bold text-slate-500">👆 اختر قسماً من الأعلى (ألفا، تاتش، يوشير، الموبايلات، أو اشتراكات 1323) لعرضه بشكل منظّم</div>` : ''}
+        ${importBarHtml}
+        ${showInner ? `<div class="flex items-center justify-between mb-2 px-1"><h4 class="text-sm font-black text-slate-800">${secTitle}</h4><button type="button" data-prod-sec="${sec}" class="prod-sec-btn text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100">✕ إغلاق القسم</button></div>` : ''}
+        <div class="${showInner ? '' : 'hidden'}">
+          ${renderProductsTabInner({ ...db, products: filteredProds }, loyalty)}
+        </div>
+      `;
     }
 
     function renderProductsTabInner(db, loyalty) {
@@ -2954,6 +3018,13 @@
       }
     });
     document.addEventListener('click', async (e) => {
+            const pSec = e.target.closest('.prod-sec-btn');
+      if (pSec) {
+        const targetSec = pSec.dataset.prodSec || '';
+        state.prodSection = (state.prodSection === targetSec) ? '' : targetSec;
+        render();
+        return;
+      }
       const ushBtn = e.target.closest('#importUshareBtn');
       if (ushBtn) {
         ushBtn.disabled = true; ushBtn.textContent = 'جاري الاستيراد...';
