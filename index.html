@@ -104,7 +104,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '12';
+    const APP_VERSION = '13';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -909,49 +909,39 @@
       const shownNetCards = activeProv === 'alfa' ? alfaCards : activeProv === 'touch' ? touchCards : [];
 
       const quickNetHtml = `
-        <div class="clean-card rounded-2xl p-3.5 sm:p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-black text-slate-900 flex items-center gap-1.5">📡 خدمات التشريج والإنترنت</h3>
-            <span class="text-[11px] text-slate-400 font-bold">اضغط على الشركة لعرض الباقات</span>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <h3 class="text-xs sm:text-sm font-black text-slate-900">📡 خدمات التشريج</h3>
+            <span class="text-[10px] text-slate-400 font-bold">اضغط لعرض الباقات</span>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-2 gap-2">
             <button type="button" data-recharge-prov="alfa" class="recharge-prov-btn py-2.5 px-3 rounded-xl transition flex items-center justify-between gap-2 shadow-sm ${activeProv === 'alfa' ? 'bg-rose-700 text-white ring-2 ring-rose-300' : 'bg-gradient-to-l from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white'}">
               <div class="flex items-center gap-1.5 min-w-0">
-                <span class="px-1.5 py-0.5 rounded bg-white/20 text-white text-[11px] font-black shrink-0">alfa</span>
-                <span class="text-xs sm:text-sm font-black truncate">خدمات ألفا</span>
+                <span class="px-1.5 py-0.5 rounded bg-white/20 text-white text-[10px] font-black shrink-0">alfa</span>
+                <span class="text-xs font-black truncate">خدمات ألفا</span>
               </div>
               <span class="text-[11px] font-num font-bold bg-black/15 px-1.5 py-0.5 rounded-full">${alfaCards.length}</span>
             </button>
             <button type="button" data-recharge-prov="touch" class="recharge-prov-btn py-2.5 px-3 rounded-xl transition flex items-center justify-between gap-2 shadow-sm ${activeProv === 'touch' ? 'bg-blue-800 text-white ring-2 ring-sky-300' : 'bg-gradient-to-l from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white'}">
               <div class="flex items-center gap-1.5 min-w-0">
-                <span class="px-1.5 py-0.5 rounded bg-white/20 text-white text-[11px] font-black shrink-0">touch</span>
-                <span class="text-xs sm:text-sm font-black truncate">خدمات تاتش</span>
+                <span class="px-1.5 py-0.5 rounded bg-white/20 text-white text-[10px] font-black shrink-0">touch</span>
+                <span class="text-xs font-black truncate">خدمات تاتش</span>
               </div>
               <span class="text-[11px] font-num font-bold bg-black/15 px-1.5 py-0.5 rounded-full">${touchCards.length}</span>
             </button>
           </div>
-              <span class="text-[11px] font-num font-bold text-rose-700">${alfaCards.length}</span>
-            </button>
-            <button type="button" data-recharge-prov="touch" class="recharge-prov-btn p-3 rounded-xl border-2 transition flex items-center justify-between gap-2 ${activeProv === 'touch' ? 'border-blue-600 bg-sky-50 shadow-sm' : 'border-slate-200 bg-slate-50 hover:border-blue-300'}">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-xs font-black">touch</span>
-                <span class="text-xs sm:text-sm font-black text-slate-900">خدمات تاتش</span>
-              </div>
-              <span class="text-[11px] font-num font-bold text-blue-700">${touchCards.length}</span>
-            </button>
-          </div>
           ${activeProv ? `
-            <div class="pt-2 border-t border-slate-100 space-y-2 fade-in">
+            <div class="clean-card rounded-2xl p-3 space-y-2 fade-in">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-black ${activeProv === 'alfa' ? 'text-rose-700' : 'text-blue-700'}">
-                  ${activeProv === 'alfa' ? '🔴 باقات وخدمات Alfa المتوفرة' : '🔵 باقات وخدمات Touch المتوفرة'}
+                  ${activeProv === 'alfa' ? '🔴 باقات وخدمات Alfa' : '🔵 باقات وخدمات Touch'}
                 </span>
                 <button type="button" data-recharge-prov="${activeProv}" class="recharge-prov-btn text-xs font-bold text-slate-500 hover:text-slate-800">إغلاق ✕</button>
               </div>
               ${shownNetCards.length ? `
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   ${shownNetCards.map(np => `
-                    <button type="button" data-open-prod="${np.id}" class="open-prod-btn rounded-xl p-2.5 text-right border transition ${activeProv === 'alfa' ? 'bg-rose-50/40 border-rose-200 hover:border-rose-400' : 'bg-sky-50/40 border-blue-200 hover:border-blue-400'}">
+                    <button type="button" data-open-prod="${np.id}" class="open-prod-btn rounded-xl p-2.5 text-right border transition ${activeProv === 'alfa' ? 'bg-rose-50/50 border-rose-200 hover:border-rose-400' : 'bg-sky-50/50 border-blue-200 hover:border-blue-400'}">
                       <div class="text-xs font-extrabold text-slate-900 line-clamp-2 leading-snug">${escapeHtml(np.name.replace('Alfa Mobile Internet ', '').replace('Alfa ', '').replace('Touch ', ''))}</div>
                       <div class="flex items-center justify-between mt-1.5">
                         <span class="font-num text-sm font-black ${activeProv === 'alfa' ? 'text-rose-700' : 'text-blue-800'}">${formatUSD(np.price)}</span>
@@ -962,7 +952,7 @@
                 </div>
               ` : `
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2">
-                  <p class="text-xs text-slate-500 font-bold">لا توجد باقات مضافة لهذه الشركة حالياً — يمكنك طلب أي تشريج مباشرة عبر واتساب</p>
+                  <p class="text-xs text-slate-500 font-bold">لا توجد باقات مضافة لهذه الشركة حالياً — يمكنك الطلب عبر واتساب</p>
                   <a href="${buildWhatsAppUrl('مرحباً Rinawi Tech، أرغب بطلب خدمة تشريج ' + (activeProv === 'alfa' ? 'Alfa' : 'Touch'))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">اطلب عبر واتساب</a>
                 </div>
               `}
@@ -972,27 +962,20 @@
       `;
 
       return `
-        <section class="space-y-4 fade-in">
+        <section class="space-y-3 fade-in">
           ${flashHtml}
           ${quickNetHtml}
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 class="text-lg sm:text-xl font-black text-slate-900">متجر Rinawi Tech</h2>
-              <p class="text-xs text-slate-500">اضغط على أي منتج لعرض التفاصيل الكاملة أو اطلبه مباشرة عبر واتساب</p>
+          <div class="flex gap-2">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="storeSearchIn" type="search" value="${escapeHtml(state.storeSearch)}" placeholder="ابحث عن جهاز أو إكسسوار..." class="w-full pr-9 pl-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-blue-600 focus:outline-none text-xs text-slate-900" />
             </div>
-            <div class="flex gap-2 w-full sm:w-auto">
-              <div class="relative flex-1 sm:w-56">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input id="storeSearchIn" type="search" value="${escapeHtml(state.storeSearch)}" placeholder="ابحث عن جهاز أو إكسسوار..." class="w-full pr-9 pl-3 py-2.5 rounded-xl bg-white border border-slate-300 focus:border-blue-600 focus:outline-none text-xs text-slate-900" />
-              </div>
-              <select id="storeSortSel" class="px-2.5 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 focus:border-blue-600 focus:outline-none">
-                <option value="featured" ${state.storeSort === 'featured' ? 'selected' : ''}>المميزة أولاً</option>
-                <option value="price_asc" ${state.storeSort === 'price_asc' ? 'selected' : ''}>الأقل سعراً</option>
-                <option value="price_desc" ${state.storeSort === 'price_desc' ? 'selected' : ''}>الأعلى سعراً</option>
-              </select>
-            </div>
+            <select id="storeSortSel" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:border-blue-600 focus:outline-none">
+              <option value="featured" ${state.storeSort === 'featured' ? 'selected' : ''}>المميزة</option>
+              <option value="price_asc" ${state.storeSort === 'price_asc' ? 'selected' : ''}>الأقل سعراً</option>
+              <option value="price_desc" ${state.storeSort === 'price_desc' ? 'selected' : ''}>الأعلى سعراً</option>
+            </select>
           </div>
-
           <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
             ${cats.map(c => {
               const cnt = c === 'الكل' ? allProducts.length : allProducts.filter(p => p.category === c).length;
