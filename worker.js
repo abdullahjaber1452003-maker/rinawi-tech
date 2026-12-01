@@ -452,7 +452,7 @@ export default {
           return {
             productId: prod ? prod.id : String(it.id || ''),
             name: prod ? prod.name : String(it.name || 'منتج'),
-            category: prod ? prod.category : String(it.category || 'إكسسوارات'),
+            category: prod ? prod.category : String(it.category || 'أخرى'),
             qty,
             price,
             costPrice,
@@ -465,7 +465,14 @@ export default {
 
         const reqUseBal = Math.max(0, Number(Number(body.useBalanceAmount || 0).toFixed(2)));
         const availBal = Math.max(0, Number(customer.balance) || 0);
-        const paidFromBalance = Math.min(reqUseBal, availBal, total);
+        const isAccItem = (i) => {
+          const cat = String(i?.category || '');
+          const txt = String(i?.name || '');
+          if (/تشريج|إنترنت|انترنت|alfa|ألفا|الفا|touch|تاتش|ushare|يوشير|mtc/i.test(cat + ' ' + txt)) return false;
+          return /إكسسوار|اكسسوار|accessor/i.test(cat);
+        };
+        const accessoriesTotal = Number(items.filter(isAccItem).reduce((s, i) => s + i.price * i.qty, 0).toFixed(2));
+        const paidFromBalance = accessoriesTotal > 0 ? Math.min(reqUseBal, availBal, accessoriesTotal) : 0;
         const cashDue = Math.max(0, Number((total - paidFromBalance).toFixed(2)));
 
         const orderId = 'ORD-' + Math.floor(1000 + Math.random() * 9000);
