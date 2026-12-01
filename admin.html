@@ -53,7 +53,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '21';
+    const APP_VERSION = '22';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1490,6 +1490,44 @@
       `;
     }
 
+    const ADMIN_ALFA_SUBS = [
+      { id: 'all', label: 'الكل' },
+      { id: 'gift', label: '🎁 ألفا جيفت' },
+      { id: 'booster', label: '⚡ بوستر + 20 دقيقة' },
+      { id: 'night', label: '🌙 ليلي' },
+      { id: 'multi', label: '📆 شهرين و3 أشهر' },
+      { id: 'weekly_wa', label: '📅 أسبوعي وواتساب' },
+      { id: 'go', label: '🚀 ألفا جو' },
+      { id: 'recharge', label: '💳 تشريج وأيام' }
+    ];
+    const ADMIN_TOUCH_SUBS = [
+      { id: 'all', label: 'الكل' },
+      { id: 'magic', label: '📶 شهري Magic' },
+      { id: 'short', label: '📅 يومي وأسبوعي' },
+      { id: 'wa', label: '💬 واتساب' },
+      { id: 'recharge', label: '💳 تشريج وأيام' }
+    ];
+    function getAdminNetSub(p, prov) {
+      const n = String(p?.name || '');
+      const txt = n + ' ' + String(p?.specs || '');
+      if (prov === 'alfa') {
+        if (/alfa\s*go|ألفا جو|الفا جو/i.test(txt)) return 'go';
+        if (/night|5x5|ليل/i.test(txt)) return 'night';
+        if (/booster|20\s*min|20\s*دقيقة|دقائق|unlimited|ساعتين/i.test(txt)) return 'booster';
+        if (/3 أشهر|شهرين|2\s*month|3\s*month|2mi|3mi/i.test(txt)) return 'multi';
+        if (/weekly|أسبوعي|اسبوعي|whatsapp|واتساب/i.test(txt)) return 'weekly_wa';
+        if (/تشريج|voucher|recharge|رصيد/i.test(n) && !/gb|mb/i.test(n)) return 'recharge';
+        return 'gift';
+      }
+      if (prov === 'touch') {
+        if (/whatsapp|واتساب/i.test(txt)) return 'wa';
+        if (/daily|2-days|4-days|weekly|يومي|أسبوعي|اسبوعي|يومين|4 أيام/i.test(txt)) return 'short';
+        if (/تشريج|voucher|recharge|رصيد/i.test(n) && !/gb|mb/i.test(n)) return 'recharge';
+        return 'magic';
+      }
+      return 'all';
+    }
+
     function renderProductsTab(db, loyalty) {
       const allProds = db.products || [];
       const ushareProds = allProds.filter(p => /ushare|يوشير/i.test(p.name + ' ' + (p.specs || '')));
@@ -1499,6 +1537,7 @@
       const subs = db.subscriptions || [];
       const dueSoonCount = subs.filter(s => Math.ceil((new Date(s.expiresAt).getTime() - Date.now()) / 86400000) <= 1).length;
       const sec = state.prodSection || '';
+      const subSec = state.prodSubSec || 'all';
 
       const secCards = [
         { id: 'alfa', title: 'ألفا (Alfa)', sub: alfaProds.length + ' باقة', badge: 'alfa', active: 'bg-rose-700 text-white ring-2 ring-rose-300', idle: 'bg-gradient-to-br from-rose-600 to-red-600 text-white hover:opacity-95' },
@@ -1508,22 +1547,39 @@
         { id: 'subs', title: 'اشتراكات 1323', sub: subs.length + ' مشترك' + (dueSoonCount ? ' • ⚠️ ' + dueSoonCount : ''), badge: '📡', active: 'bg-emerald-700 text-white ring-2 ring-emerald-300', idle: 'bg-white text-slate-800 border border-slate-200 hover:border-emerald-400' }
       ];
 
-      let filteredProds = [];
+      let baseProds = [];
       let secTitle = '';
-      if (sec === 'alfa') { filteredProds = alfaProds; secTitle = '🔴 قسم باقات ألفا (Alfa)'; }
-      else if (sec === 'touch') { filteredProds = touchProds; secTitle = '🔵 قسم باقات تاتش (Touch)'; }
-      else if (sec === 'ushare') { filteredProds = ushareProds; secTitle = '🌐 قسم باقات يوشير (Ushare)'; }
-      else if (sec === 'other') { filteredProds = otherProds; secTitle = '📱 قسم الموبايلات والإكسسوارات'; }
-      else if (sec === 'add') { filteredProds = []; secTitle = '➕ إضافة منتج أو باقة جديدة'; }
+      if (sec === 'alfa') { baseProds = alfaProds; secTitle = '🔴 قسم باقات ألفا (Alfa)'; }
+      else if (sec === 'touch') { baseProds = touchProds; secTitle = '🔵 قسم باقات تاتش (Touch)'; }
+      else if (sec === 'ushare') { baseProds = ushareProds; secTitle = '🌐 قسم باقات يوشير (Ushare)'; }
+      else if (sec === 'other') { baseProds = otherProds; secTitle = '📱 قسم الموبايلات والإكسسوارات'; }
+      else if (sec === 'add') { baseProds = []; secTitle = '➕ إضافة منتج أو باقة جديدة'; }
+
+      const subList = sec === 'alfa' ? ADMIN_ALFA_SUBS : sec === 'touch' ? ADMIN_TOUCH_SUBS : [];
+      const filteredProds = (subList.length && subSec !== 'all')
+        ? baseProds.filter(p => getAdminNetSub(p, sec) === subSec)
+        : baseProds;
 
       const showInner = (sec === 'alfa' || sec === 'touch' || sec === 'ushare' || sec === 'other' || sec === 'add');
       const importBarHtml = sec === 'subs'
         ? renderTouchImportBar(db)
-        : (sec === 'touch'
-          ? `<div class="mb-3 p-3 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-blue-900">استيراد باقات Touch الرسمية (19 باقة) تلقائياً</span><button type="button" id="importTouchBtn" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black shadow-sm">⚡ استيراد Touch</button></div>`
-          : (sec === 'ushare'
-            ? `<div class="mb-3 p-3 rounded-2xl bg-cyan-50 border border-cyan-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-cyan-900">استيراد باقات Alfa Ushare الـ 7 تلقائياً (مع رأس المال)</span><button type="button" id="importUshareBtn" class="px-3.5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-black shadow-sm">⚡ استيراد Ushare</button></div>`
-            : ''));
+        : (sec === 'alfa'
+          ? `<div class="mb-3 p-3 rounded-2xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-rose-900">استيراد باقات Alfa الإضافية (20 دقيقة بوستر + Data Booster + Alfa Go + بطاقات التشريج)</span><button type="button" id="importAlfaExtraBtn" class="px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-black shadow-sm">⚡ استيراد باقات Alfa الإضافية</button></div>`
+          : (sec === 'touch'
+            ? `<div class="mb-3 p-3 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-blue-900">استيراد باقات Touch الرسمية (19 باقة) تلقائياً</span><button type="button" id="importTouchBtn" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black shadow-sm">⚡ استيراد Touch</button></div>`
+            : (sec === 'ushare'
+              ? `<div class="mb-3 p-3 rounded-2xl bg-cyan-50 border border-cyan-200 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold text-cyan-900">استيراد باقات Alfa Ushare الـ 7 تلقائياً (مع رأس المال)</span><button type="button" id="importUshareBtn" class="px-3.5 py-2 rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-black shadow-sm">⚡ استيراد Ushare</button></div>`
+              : '')));
+
+      const subPillsHtml = subList.length ? `
+        <div class="flex flex-wrap gap-1.5 mb-3">
+          ${subList.map(sg => {
+            const cnt = sg.id === 'all' ? baseProds.length : baseProds.filter(p => getAdminNetSub(p, sec) === sg.id).length;
+            const act = subSec === sg.id;
+            return `<button type="button" data-prod-sub="${sg.id}" class="prod-sub-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${act ? (sec === 'alfa' ? 'bg-rose-700 text-white border-rose-700' : 'bg-blue-700 text-white border-blue-700') : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'}">${sg.label} <span class="font-num opacity-75">(${cnt})</span></button>`;
+          }).join('')}
+        </div>
+      ` : '';
 
       return `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 mb-4">
@@ -1551,6 +1607,7 @@
         </div>
         ${!sec ? `<div class="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-6 text-center text-xs sm:text-sm font-bold text-slate-500">👆 اختر قسماً من الأعلى (ألفا، تاتش، يوشير، الموبايلات، أو اشتراكات 1323) لعرضه بشكل منظّم</div>` : ''}
         ${importBarHtml}
+        ${subPillsHtml}
         ${showInner ? `<div class="flex items-center justify-between mb-2 px-1"><h4 class="text-sm font-black text-slate-800">${secTitle}</h4><button type="button" data-prod-sec="${sec}" class="prod-sec-btn text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100">✕ إغلاق القسم</button></div>` : ''}
         <div class="${showInner ? '' : 'hidden'}">
           ${renderProductsTabInner({ ...db, products: filteredProds }, loyalty)}
@@ -3020,6 +3077,17 @@
       }
     });
       const USHARE_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="u" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0284c7"/><stop offset="100%" stop-color="#0b3b8c"/></linearGradient></defs><rect width="400" height="300" fill="url(#u)"/><text x="200" y="135" font-family="sans-serif" font-size="54" font-weight="900" fill="#ffffff" text-anchor="middle">Ushare</text><text x="200" y="185" font-family="sans-serif" font-size="22" fill="#e0f2fe" text-anchor="middle">خدمات اليوشير من ألفا</text></svg>');
+        const ALFA_EXTRA_BUNDLES = [
+      { name: 'Alfa Minutes Booster — 20 دقيقة', category: 'تشريجات إنترنت', price: 0.50, costPrice: 0.34, cashback: 0, specs: 'بوستر 20 دقيقة اتصال من ألفا (Minutes Booster 20MIN)', status: 'متوفر' },
+      { name: 'Alfa Data Booster — 50MB', category: 'تشريجات إنترنت', price: 0.50, costPrice: 0.34, cashback: 0, specs: 'بوستر إنترنت 50MB حتى منتصف ليل اليوم التالي', status: 'متوفر' },
+      { name: 'Alfa Data Booster — 600MB (3 أيام)', category: 'تشريجات إنترنت', price: 1.25, costPrice: 1.00, cashback: 0, specs: 'بوستر إنترنت 600MB لمدة 3 أيام', status: 'متوفر' },
+      { name: 'Alfa Go — 3GB + دقائق ورسائل', category: 'تشريجات إنترنت', price: 7.50, costPrice: 6.90, cashback: 0.05, specs: 'باقة Alfa Go الشهرية 3GB مع دقائق ورسائل', status: 'متوفر' },
+      { name: 'Alfa تشريج 30 يوم ($4.50)', category: 'تشريجات إنترنت', price: 5.00, costPrice: 4.50, cashback: 0.05, specs: 'تشريج خط ألفا شهر كامل (30 يوم)', status: 'متوفر' },
+      { name: 'Alfa تشريج 30 يوم ($7.58)', category: 'تشريجات إنترنت', price: 8.50, costPrice: 7.58, cashback: 0.10, specs: 'تشريج ألفا 30 يوم مع رصيد $7.58', status: 'متوفر' },
+      { name: 'Alfa تشريج 30 يوم ($10)', category: 'تشريجات إنترنت', price: 11.00, costPrice: 10.00, cashback: 0.15, specs: 'تشريج ألفا 30 يوم مع رصيد $10', status: 'متوفر' },
+      { name: 'Alfa تشريج 60 يوم ($15.15)', category: 'تشريجات إنترنت', price: 16.50, costPrice: 15.15, cashback: 0.20, specs: 'تشريج ألفا شهرين (60 يوم)', status: 'متوفر' },
+      { name: 'Alfa تشريج 90 يوم ($22.73)', category: 'تشريجات إنترنت', price: 24.50, costPrice: 22.73, cashback: 0.30, specs: 'تشريج ألفا 3 أشهر (90 يوم)', status: 'متوفر' }
+    ];
     const USHARE_BUNDLES = [
       { name: 'Ushare 5.5 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 7.80, costPrice: 6.50, cashback: 0.10, specs: 'باقة يوشير 5.5GB شهري (700,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
       { name: 'Ushare 11 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 9.50, costPrice: 8.00, cashback: 0.10, specs: 'باقة يوشير 11GB شهري (850,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
@@ -3080,8 +3148,25 @@
       const pSec = e.target.closest('.prod-sec-btn');
       if (pSec) {
         const targetSec = pSec.dataset.prodSec || '';
-        state.prodSection = (state.prodSection === targetSec) ? '' : targetSec;
+        state.prodSection = (state.prodSection === targetSec) ? '' : targetSec; state.prodSubSec = 'all';
         render();
+        return;
+      }
+            const pSubBtn = e.target.closest('.prod-sub-btn');
+      if (pSubBtn) {
+        state.prodSubSec = pSubBtn.dataset.prodSub || 'all';
+        render();
+        return;
+      }
+      const alfaExBtn = e.target.closest('#importAlfaExtraBtn');
+      if (alfaExBtn) {
+        alfaExBtn.disabled = true; alfaExBtn.textContent = 'جاري الاستيراد...';
+        try {
+          const res = await adminApi('/api/admin/products/bulk-add', 'POST', { products: ALFA_EXTRA_BUNDLES });
+          showToast(`✓ تمت إضافة ${res.added || 0} باقة Alfa إضافية بنجاح!`, 'success');
+          await loadAdminState(true);
+        } catch (err) { showToast(err.message, 'error'); }
+        finally { alfaExBtn.disabled = false; alfaExBtn.textContent = '⚡ استيراد باقات Alfa الإضافية'; }
         return;
       }
       const ushBtn = e.target.closest('#importUshareBtn');
