@@ -143,7 +143,8 @@
         warranties: [],
         transactions: [],
         pendingRedeemRequests: [],
-        notifications: []
+        notifications: [],
+        orders: []
       })
     };
 
@@ -243,7 +244,8 @@
             warranties: res.warranties || [],
             transactions: res.transactions || [],
             pendingRedeemRequests: res.pendingRedeemRequests || [],
-            notifications: res.notifications || []
+            notifications: res.notifications || [],
+            orders: res.orders || []
           };
           saveJSON(CACHE_KEY, state.data);
           checkAndTriggerBrowserAlerts(res.notifications || []);
@@ -280,7 +282,8 @@
             warranties: res.warranties || [],
             transactions: res.transactions || [],
             pendingRedeemRequests: res.pendingRedeemRequests || [],
-            notifications: res.notifications || []
+            notifications: res.notifications || [],
+            orders: res.orders || []
           };
           state.needName = false;
           saveJSON(SESSION_KEY, state.session);
@@ -322,7 +325,8 @@
             warranties: res.warranties || [],
             transactions: res.transactions || [],
             pendingRedeemRequests: res.pendingRedeemRequests || [],
-            notifications: res.notifications || []
+            notifications: res.notifications || [],
+            orders: res.orders || []
           };
           saveJSON(CACHE_KEY, state.data);
           showToast(action === 'approve' ? '✓ تمت الموافقة وخصم الرصيد بنجاح' : 'تم رفض طلب الخصم', action === 'approve' ? 'success' : 'info');
@@ -456,6 +460,7 @@
             </div>
           `);
           document.getElementById('closeOrdDoneBtn')?.addEventListener('click', closeModal);
+          syncSessionFromCloud(true);
           return true;
         }
       } catch (err) {
@@ -638,6 +643,27 @@
               </div>
             </div>
           </div>
+
+          ${(() => {
+            const activeOrds = (state.data.orders || []).filter(o => o.status === 'new' || o.status === 'processing');
+            if (!activeOrds.length) return '';
+            return `
+              <div class="space-y-2">
+                ${activeOrds.slice(0, 2).map(o => `
+                  <div class="clean-card rounded-2xl p-4 border-r-4 ${o.status === 'processing' ? 'border-r-amber-500 bg-amber-50/30' : 'border-r-blue-600 bg-sky-50/40'} flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                        <span>🛍️ طلبك <span class="font-num text-blue-700">#${escapeHtml(o.id)}</span></span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${o.status === 'processing' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">${o.status === 'processing' ? '⏳ قيد التجهيز' : '🕒 قيد الانتظار'}</span>
+                      </div>
+                      <div class="text-[11px] text-slate-600 truncate mt-0.5">${(o.items || []).map(i => i.name).join(' + ')}</div>
+                    </div>
+                    <span class="font-num text-sm font-black text-slate-900 shrink-0">${formatUSDFixed(o.total)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          })()}
 
           <!-- Quick Actions Grid -->
           <div class="grid grid-cols-3 gap-3">
@@ -930,8 +956,38 @@
 
     function renderHistoryTab() {
       const txs = state.data.transactions || [];
+      const orders = state.data.orders || [];
+      const ordStatusBadge = (st) => {
+        if (st === 'completed') return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ تم التنفيذ</span>';
+        if (st === 'processing') return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">⏳ قيد التجهيز</span>';
+        if (st === 'cancelled') return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">✕ ملغي</span>';
+        return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-blue-700 border border-sky-200">🕒 قيد الانتظار</span>';
+      };
+
+      const ordersSection = `
+        <div class="space-y-3 mb-6">
+          <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">🛍️ طلباتي من المتجر <span class="text-xs font-num font-bold text-slate-400">(${orders.length})</span></h2>
+          ${orders.length ? orders.map(o => `
+            <div class="clean-card rounded-2xl p-4 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-num text-xs font-black px-2 py-0.5 rounded bg-slate-100 text-slate-800">#${escapeHtml(o.id)}</span>
+                  ${ordStatusBadge(o.status)}
+                </div>
+                <span class="font-num text-base font-black text-slate-900">${formatUSDFixed(o.total)}</span>
+              </div>
+              <div class="text-xs text-slate-600 space-y-1 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                ${(o.items || []).map(i => `<div class="flex justify-between"><span>${escapeHtml(i.name)} ×${i.qty}</span><strong class="font-num">${formatUSD(i.price * i.qty)}</strong></div>`).join('')}
+              </div>
+              <div class="text-[11px] text-slate-400 font-num">${String(o.createdAt || '').slice(0, 16).replace('T', ' ')}</div>
+            </div>
+          `).join('') : '<div class="clean-card rounded-2xl p-6 text-center text-xs text-slate-400">لم تقم بأي طلب من المتجر بعد</div>'}
+        </div>
+      `;
+
       return `
         <section class="max-w-2xl mx-auto space-y-3 fade-in">
+          ${ordersSection}
           <h2 class="text-lg font-black text-slate-900">سجل العمليات والرصيد</h2>
           ${txs.length ? txs.map(t => {
             const earn = Number(t.creditDelta) >= 0;

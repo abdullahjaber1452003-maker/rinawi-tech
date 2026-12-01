@@ -255,15 +255,67 @@
       render();
       scheduleAdminPoll();
     }
+    function playOrderChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [880, 1174.66].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.12);
+          gain.gain.setValueAtTime(0.14, now + i * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.25);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + i * 0.12); osc.stop(now + i * 0.12 + 0.26);
+        });
+      } catch {}
+    }
+
+    let lastKnownOrderId = '';
+    let lastKnownPendingRedeem = 0;
+
+    async function fastPingAdmin() {
+      if (!state.unlocked || !API_BASE) return;
+      try {
+        const p = await adminApi('/api/admin/ping');
+        const curNewIds = (state.db.orders || []).filter(o => o.status === 'new').map(o => o.id);
+        const curPending = (state.db.redeemRequests || []).filter(r => r.status === 'pending').length;
+        const incomingId = p.latestOrder ? p.latestOrder.id : '';
+
+        const hasNewOrder = incomingId && !curNewIds.includes(incomingId) && incomingId !== lastKnownOrderId;
+        const redeemChanged = curPending !== p.pendingRedeemCount;
+        const countChanged = curNewIds.length !== p.newOrdersCount;
+
+        if (hasNewOrder) {
+          lastKnownOrderId = incomingId;
+          playOrderChime();
+          await loadAdminState(true);
+        } else if (redeemChanged || countChanged) {
+          lastKnownPendingRedeem = p.pendingRedeemCount;
+          await loadAdminState(true);
+        }
+      } catch {}
+    }
+
     function scheduleAdminPoll() {
       if (adminPollTimer) clearTimeout(adminPollTimer);
       if (state.unlocked) {
-        adminPollTimer = setTimeout(() => {
-          if (!document.hidden) loadAdminState(true).catch(() => {});
-          else scheduleAdminPoll();
-        }, 6000);
+        adminPollTimer = setTimeout(async () => {
+          if (!document.hidden) await fastPingAdmin();
+          scheduleAdminPoll();
+        }, 2000);
       }
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.unlocked) fastPingAdmin();
+    });
+    window.addEventListener('focus', () => {
+      if (state.unlocked) fastPingAdmin();
+    });
 
     function openModal(html) {
       const ov = document.getElementById('modalOverlay');

@@ -212,6 +212,7 @@ function buildCustomerBundle(db, customer) {
     transactions: db.transactions.filter(t => t.customerPhone === customer.phone),
     pendingRedeemRequests: db.redeemRequests.filter(r => r.customerPhone === customer.phone && r.status === 'pending'),
     notifications: db.notifications.filter(n => n.target === 'ALL' || n.target === customer.phone).slice(0, 25),
+    orders: db.orders.filter(o => o.customerPhone === customer.phone).slice(0, 20),
   };
 }
 
@@ -404,6 +405,19 @@ export default {
 
         if (request.method === 'POST' && path === '/api/admin/verify') {
           return json({ ok: true });
+        }
+
+        if (request.method === 'GET' && path === '/api/admin/ping') {
+          const db = await loadDB(env);
+          const newOrders = db.orders.filter(o => o.status === 'new');
+          const pendingRedeems = db.redeemRequests.filter(r => r.status === 'pending');
+          return json({
+            ok: true,
+            newOrdersCount: newOrders.length,
+            latestOrder: newOrders[0] ? { id: newOrders[0].id, customerName: newOrders[0].customerName, total: newOrders[0].total } : null,
+            pendingRedeemCount: pendingRedeems.length,
+            totalOrders: db.orders.length,
+          });
         }
 
         const db = await loadDB(env);
