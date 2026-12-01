@@ -53,7 +53,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '15';
+    const APP_VERSION = '16';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1357,20 +1357,141 @@
     }
 
     /* ================= 4. PRODUCTS ================= */
-    function renderTouchImportBar() {
+    function calcDaysLeft(dateStr) {
+      if (!dateStr) return 999;
+      const t = new Date(dateStr + 'T23:59:59').getTime();
+      if (isNaN(t)) return 999;
+      return Math.ceil((t - Date.now()) / 86400000);
+    }
+
+    function extractUshareCode(raw) {
+      const txt = String(raw || '').trim();
+      if (!txt) return '';
+      const m1 = txt.match(/(?:send|ارسل|أرسل|ابعث|ابعت)\s+["'«]?([A-Za-z0-9#*\-_ ]{2,25}?)["'»]?\s+(?:to|إلى|الى|ل|على)\s*1323/i);
+      if (m1 && m1[1]) return m1[1].trim();
+      const nums = txt.match(/\b[A-Za-z0-9]{4,16}\b/g) || [];
+      const cand = nums.find(n => n !== '1323' && !/^(961)?(03|70|71|76|78|79|81)\d{6}$/.test(n) && /\d/.test(n));
+      return cand || txt.slice(0, 40);
+    }
+
+    function renderTouchImportBar(db) {
+      const subs = (db?.subscriptions || []).slice().sort((a, b) => calcDaysLeft(a.expiresAt) - calcDaysLeft(b.expiresAt));
+      const dueSoon = subs.filter(s => calcDaysLeft(s.expiresAt) <= 2);
+      const custs = db?.customers || [];
+      const ushareProds = (db?.products || []).filter(p => /ushare|يوشير/i.test(p.name));
+
       return `
-        <div class="mb-4 p-4 rounded-2xl bg-gradient-to-l from-blue-700 to-sky-600 text-white shadow-md flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div class="text-sm font-black">🔵 استيراد باقات وتشريجات Touch لبنان الرسمية</div>
-            <div class="text-[11px] text-sky-100">يضيف 19 باقة رسمية (M1 لـ M444 + يومي وأسبوعي + واتساب + تشريج أيام) بضغطة واحدة بدون تكرار</div>
+        <div class="space-y-4 mb-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-4 rounded-2xl bg-gradient-to-l from-blue-700 to-sky-600 text-white shadow-md flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs sm:text-sm font-black">🔵 باقات Touch لبنان الرسمية (19 باقة)</div>
+                <div class="text-[11px] text-sky-100">M1 لـ M444 + يومي وأسبوعي + واتساب + تشريج أيام</div>
+              </div>
+              <button type="button" id="importTouchBtn" class="px-3.5 py-2 rounded-xl bg-white text-blue-800 hover:bg-sky-50 text-xs font-black shadow-sm shrink-0">⚡ استيراد Touch</button>
+            </div>
+            <div class="p-4 rounded-2xl bg-gradient-to-l from-rose-700 to-red-600 text-white shadow-md flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs sm:text-sm font-black">🔴 باقات Alfa Ushare اليوشير (7 باقات)</div>
+                <div class="text-[11px] text-rose-100">5.5GB إلى 55GB بالأسعار من قائمتك + تحكم برأس المال</div>
+              </div>
+              <button type="button" id="importUshareBtn" class="px-3.5 py-2 rounded-xl bg-white text-rose-700 hover:bg-rose-50 text-xs font-black shadow-sm shrink-0">⚡ استيراد Ushare</button>
+            </div>
           </div>
-          <button type="button" id="importTouchBtn" class="px-4 py-2 rounded-xl bg-white text-blue-800 hover:bg-sky-50 text-xs font-black shadow-sm shrink-0">⚡ استيراد باقات Touch الآن</button>
+
+          <!-- Ushare Monthly Subscriptions & 1323 Code Extractor -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-sm sm:text-base font-black text-slate-900">📡 اشتراكات Ushare وتجديدها الشهري (كود 1323)</h3>
+                <p class="text-xs text-slate-500">الصق رسالة المزوّد ليستخرج الكود تلقائياً ويبعثه للزبون، ويعدّ 30 يوماً مع تنبيه قبل التجديد بيوم</p>
+              </div>
+              ${dueSoon.length ? `<span class="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black animate-pulse">⏰ ${dueSoon.length} اشتراك قرب تجديده!</span>` : `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">${subs.length} اشتراك مسجّل</span>`}
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">الزبون</label>
+                <select id="subCustSel" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-bold">
+                  <option value="">-- اختر الزبون --</option>
+                  ${custs.map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">خدمة Ushare</label>
+                <select id="subPlanSel" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-bold">
+                  <option value="">-- اختر الباقة --</option>
+                  ${ushareProds.map(p => `<option value="${escapeHtml(p.name)}" data-price="${p.price}" data-cost="${p.costPrice || 0}">${escapeHtml(p.name)} ($${p.price})</option>`).join('')}
+                  <option value="Ushare 5.5 GB (ألفا يوشير)" data-price="7.8" data-cost="6.5">Ushare 5.5 GB ($7.80)</option>
+                  <option value="Ushare 11 GB (ألفا يوشير)" data-price="9.5" data-cost="8">Ushare 11 GB ($9.50)</option>
+                  <option value="Ushare 16 GB (ألفا يوشير)" data-price="12.3" data-cost="10.5">Ushare 16 GB ($12.30)</option>
+                  <option value="Ushare 22 GB (ألفا يوشير)" data-price="13.4" data-cost="11.5">Ushare 22 GB ($13.40)</option>
+                  <option value="Ushare 33 GB (ألفا يوشير)" data-price="16.75" data-cost="14.5">Ushare 33 GB ($16.75)</option>
+                  <option value="Ushare 44 GB (ألفا يوشير)" data-price="21.25" data-cost="18.5">Ushare 44 GB ($21.25)</option>
+                  <option value="Ushare 55 GB (ألفا يوشير)" data-price="26.25" data-cost="23">Ushare 55 GB ($26.25)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">سعر البيع ($)</label>
+                <input id="subPriceIn" type="number" step="any" placeholder="مثال: 13.4" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-num font-bold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">رأس المال ($)</label>
+                <input id="subCostIn" type="number" step="any" placeholder="مثال: 11.5" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-num font-bold" />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">📩 الصق رسالة المزوّد هنا (يستخرج الكود تلقائياً)</label>
+                <input id="subRawSmsIn" type="text" placeholder="الصق الرسالة الواردة من المزوّد..." class="w-full px-3 py-2 rounded-lg bg-white border border-blue-300 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-blue-800 mb-1">كود التفعيل المستخرج (لـ 1323)</label>
+                <input id="subCodeIn" type="text" placeholder="الكود المطلوب إرساله لـ 1323" class="w-full px-3 py-2 rounded-lg bg-sky-50 border border-blue-400 text-xs font-num font-black text-blue-900" />
+              </div>
+              <div class="flex items-end">
+                <button type="button" id="createSubBtn" class="w-full py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm">✓ تفعيل + إرسال للزبون</button>
+              </div>
+            </div>
+
+            <!-- Active Subscriptions Sorted Nearest Expiry First -->
+            <div class="space-y-2 max-h-72 overflow-y-auto">
+              ${subs.length ? subs.map(s => {
+                const left = calcDaysLeft(s.expiresAt);
+                const urgCls = left <= 1 ? 'bg-rose-50 border-rose-300' : left <= 5 ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200';
+                const badgeTxt = left < 0 ? `منتهي منذ ${Math.abs(left)} يوم` : left === 0 ? '🔴 ينتهي اليوم!' : left === 1 ? '🔴 ينتهي غداً!' : `متبقي ${left} يوم`;
+                const badgeCls = left <= 1 ? 'bg-rose-600 text-white' : left <= 5 ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white';
+                const waNum = '961' + String(s.customerPhone || '').replace(/^0/, '');
+                const waTxt = encodeURIComponent(`مرحباً ${s.customerName}، نذكّرك من Rinawi Tech أن اشتراكك في ${s.planName} ينتهي بتاريخ ${s.expiresAt}. هل ترغب بالتجديد لشهر جديد؟`);
+                return `
+                  <div class="p-3 rounded-xl border ${urgCls} flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0 space-y-0.5">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-black text-slate-900">${escapeHtml(s.customerName)}</span>
+                        <span class="font-num text-[11px] text-slate-500">${escapeHtml(s.customerPhone)}</span>
+                        <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${badgeCls}">${badgeTxt}</span>
+                      </div>
+                      <div class="text-[11px] text-slate-700 font-bold">
+                        ${escapeHtml(s.planName)} • ينتهي: <span class="font-num">${escapeHtml(s.expiresAt)}</span>
+                        ${s.activationCode ? ` • كود 1323: <strong class="font-num text-blue-700">${escapeHtml(s.activationCode)}</strong>` : ''}
+                        • ربح: <strong class="font-num text-emerald-700">$${Number(s.profit || 0).toFixed(2)}</strong>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" data-renew-sub="${s.id}" class="renew-sub-btn px-2.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-bold">🔄 تجديد شهر</button>
+                      <a href="https://wa.me/${waNum}?text=${waTxt}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">💬 تذكير</a>
+                      <button type="button" data-del-sub="${s.id}" class="del-sub-btn px-2 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold">✕</button>
+                    </div>
+                  </div>
+                `;
+              }).join('') : '<p class="text-xs text-slate-400 text-center py-4">لا توجد اشتراكات Ushare مسجلة بعد — أضف أول اشتراك من الأعلى</p>'}
+            </div>
+          </div>
         </div>
       `;
     }
 
     function renderProductsTab(db, loyalty) {
-      return renderTouchImportBar() + renderProductsTabInner(db, loyalty);
+      return renderTouchImportBar(db) + renderProductsTabInner(db, loyalty);
     }
 
     function renderProductsTabInner(db, loyalty) {
@@ -2848,6 +2969,86 @@
           render();
         } catch (err) { showToast(err.message || 'تعذّر استيراد باقات Touch', 'error'); }
         finally { touchBtn.disabled = false; touchBtn.textContent = '⚡ استيراد باقات Touch الآن'; }
+      }
+    });
+      const USHARE_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="u" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0284c7"/><stop offset="100%" stop-color="#0b3b8c"/></linearGradient></defs><rect width="400" height="300" fill="url(#u)"/><text x="200" y="135" font-family="sans-serif" font-size="54" font-weight="900" fill="#ffffff" text-anchor="middle">Ushare</text><text x="200" y="185" font-family="sans-serif" font-size="22" fill="#e0f2fe" text-anchor="middle">خدمات اليوشير من ألفا</text></svg>');
+    const USHARE_BUNDLES = [
+      { name: 'Ushare 5.5 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 7.80, costPrice: 6.50, cashback: 0.10, specs: 'باقة يوشير 5.5GB شهري (700,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
+      { name: 'Ushare 11 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 9.50, costPrice: 8.00, cashback: 0.10, specs: 'باقة يوشير 11GB شهري (850,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
+      { name: 'Ushare 16 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 12.30, costPrice: 10.50, cashback: 0.15, specs: 'باقة يوشير 16GB شهري (1,100,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
+      { name: 'Ushare 22 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 13.40, costPrice: 11.50, cashback: 0.15, specs: 'باقة يوشير 22GB شهري (1,200,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
+      { name: 'Ushare 33 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 16.75, costPrice: 14.50, cashback: 0.20, specs: 'باقة يوشير 33GB شهري (1,500,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
+      { name: 'Ushare 44 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 21.25, costPrice: 18.50, cashback: 0.25, specs: 'باقة يوشير 44GB شهري (1,900,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
+      { name: 'Ushare 55 GB (ألفا يوشير)', category: 'تشريجات إنترنت', price: 26.25, costPrice: 23.00, cashback: 0.30, specs: 'باقة يوشير 55GB شهري (2,350,000 ل.ل) — تفعيل عبر 1323', status: 'متوفر', image: USHARE_SVG },
+    ];
+
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'subRawSmsIn') {
+        const codeEl = document.getElementById('subCodeIn');
+        if (codeEl) codeEl.value = extractUshareCode(e.target.value);
+      }
+    });
+    document.addEventListener('change', (e) => {
+      if (e.target && e.target.id === 'subPlanSel') {
+        const opt = e.target.selectedOptions?.[0];
+        if (opt && opt.dataset.price) {
+          const pEl = document.getElementById('subPriceIn');
+          const cEl = document.getElementById('subCostIn');
+          if (pEl) pEl.value = opt.dataset.price;
+          if (cEl) cEl.value = opt.dataset.cost || '';
+        }
+      }
+    });
+    document.addEventListener('click', async (e) => {
+      const ushBtn = e.target.closest('#importUshareBtn');
+      if (ushBtn) {
+        ushBtn.disabled = true; ushBtn.textContent = 'جاري الاستيراد...';
+        try {
+          const res = await adminApi('/api/admin/products/bulk-add', 'POST', { products: USHARE_BUNDLES });
+          showToast(`✓ تمت إضافة ${res.added || 0} باقة Ushare بنجاح!`, 'success');
+          await loadAdminState(true); render();
+        } catch (err) { showToast(err.message || 'تعذّر الاستيراد', 'error'); }
+        finally { ushBtn.disabled = false; ushBtn.textContent = '⚡ استيراد Ushare'; }
+        return;
+      }
+      const addSubBtn = e.target.closest('#createSubBtn');
+      if (addSubBtn) {
+        const customerPhone = document.getElementById('subCustSel')?.value || '';
+        const planName = document.getElementById('subPlanSel')?.value || '';
+        const price = Number(document.getElementById('subPriceIn')?.value) || 0;
+        const costPrice = Number(document.getElementById('subCostIn')?.value) || 0;
+        const rawSms = document.getElementById('subRawSmsIn')?.value || '';
+        const activationCode = document.getElementById('subCodeIn')?.value?.trim() || extractUshareCode(rawSms);
+        if (!customerPhone || !planName) { showToast('اختر الزبون وباقة Ushare أولاً', 'error'); return; }
+        addSubBtn.disabled = true; addSubBtn.textContent = 'جاري التفعيل...';
+        try {
+          await adminApi('/api/admin/subscriptions', 'POST', { customerPhone, planName, price, costPrice, activationCode, rawSms, smsTo: '1323', durationDays: 30, recordSale: true });
+          showToast('✓ تم تفعيل اشتراك Ushare وإرسال كود 1323 للزبون!', 'success');
+          await loadAdminState(true); render();
+        } catch (err) { showToast(err.message || 'تعذّر التفعيل', 'error'); }
+        finally { addSubBtn.disabled = false; addSubBtn.textContent = '✓ تفعيل + إرسال للزبون'; }
+        return;
+      }
+      const renBtn = e.target.closest('.renew-sub-btn');
+      if (renBtn) {
+        const id = renBtn.dataset.renewSub;
+        const newCode = prompt('أدخل كود 1323 الجديد (أو اتركه فارغاً للتجديد بنفس الكود):', '');
+        if (newCode === null) return;
+        try {
+          await adminApi(`/api/admin/subscriptions/${encodeURIComponent(id)}/renew`, 'POST', { activationCode: extractUshareCode(newCode), durationDays: 30, recordSale: true });
+          showToast('✓ تم تجديد الاشتراك لشهر جديد وتسجيل المبيع!', 'success');
+          await loadAdminState(true); render();
+        } catch (err) { showToast(err.message || 'تعذّر التجديد', 'error'); }
+        return;
+      }
+      const delBtn = e.target.closest('.del-sub-btn');
+      if (delBtn) {
+        if (!confirm('حذف هذا الاشتراك؟')) return;
+        try {
+          await adminApi(`/api/admin/subscriptions/${encodeURIComponent(delBtn.dataset.delSub)}`, 'DELETE');
+          showToast('تم حذف الاشتراك', 'info');
+          await loadAdminState(true); render();
+        } catch (err) { showToast(err.message || 'تعذّر الحذف', 'error'); }
       }
     });
   </script>

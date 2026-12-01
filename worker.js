@@ -173,6 +173,7 @@ function ensureSettingsDefaults(db) {
   if (!Array.isArray(db.sales)) db.sales = [];
   if (!Array.isArray(db.notifications)) db.notifications = [];
   if (!Array.isArray(db.orders)) db.orders = [];
+  if (!Array.isArray(db.subscriptions)) db.subscriptions = [];
   return db;
 }
 
@@ -289,6 +290,10 @@ function buildCustomerBundle(db, customer) {
     pendingRedeemRequests: db.redeemRequests.filter(r => r.customerPhone === customer.phone && r.status === 'pending'),
     notifications: db.notifications.filter(n => n.target === 'ALL' || n.target === customer.phone).slice(0, 25),
     orders: db.orders.filter(o => o.customerPhone === customer.phone).slice(0, 20),
+    subscriptions: db.subscriptions
+      .filter(s => s.customerPhone === customer.phone)
+      .map(s => ({ id: s.id, planName: s.planName, price: s.price, activationCode: s.activationCode, smsTo: s.smsTo || '1323', startDate: s.startDate, expiresAt: s.expiresAt, status: s.status || 'active' }))
+      .slice(0, 10),
   };
 }
 
@@ -532,6 +537,7 @@ export default {
             sales: db.sales,
             notifications: db.notifications.slice(0, 40),
             orders: db.orders.slice(0, 60),
+            subscriptions: db.subscriptions,
           });
         }
 
@@ -1180,6 +1186,107 @@ export default {
             await saveDB(env, db);
             return json({ ok: true });
           }
+        }
+
+        // Ushare & Monthly Subscriptions (1323 Activation + 30-Day Renewal Tracker)
+        if (request.method === 'POST' && path === '/api/admin/subscriptions') {
+          const body = await request.json().catch(() => ({}));
+          const phone = normalizePhone(body.customerPhone);
+          const planName = String(body.planName || '').trim();
+          const price = Math.max(0, Number(body.price) || 0);
+          const costPrice = Math.max(0, Number(body.costPrice) || 0);
+          const activationCode = String(body.activationCode || '').trim();
+          const smsTo = String(body.smsTo || '1323').trim() || '1323';
+          const durationDays = Math.max(1, Number(body.durationDays) || 30);
+          const cust = db.customers.find(c => c.phone === phone);
+          if (!phone || !planName) return json({ error: 'يرجى اختيار الزبون والخدمة' }, 400);
+
+          const startDate = todayISO();
+          const expiresAt = new Date(Date.now() + durationDays * 86400000).toISOString().slice(0, 10);
+          const sub = {
+            id: 'SUB-' + Math.floor(1000 + Math.random() * 9000),
+            customerPhone: phone,
+            customerName: cust ? cust.name : String(body.customerName || phone),
+            planName,
+            price,
+            costPrice,
+            profit: Number((price - costPrice).toFixed(2)),
+            activationCode,
+            smsTo,
+            rawSms: String(body.rawSms || '').trim(),
+            startDate,
+            expiresAt,
+            status: 'active',
+            createdAt: new Date().toISOString(),
+          };
+          db.subscriptions.unshift(sub);
+
+          if (body.recordSale !== false && price > 0) {
+            db.sales.unshift({
+              id: 'SAL-' + Date.now(),
+              productId: '',
+              name: planName,
+              category: 'تشريجات إنترنت',
+              qty: 1,
+              unitPrice: price,
+              unitCost: costPrice,
+              totalSale: price,
+              totalCost: costPrice,
+              profit: Number((price - costPrice).toFixed(2)),
+              customerPhone: phone,
+              date: startDate,
+            });
+          }
+
+          const msgBody = activationCode
+            ? `لتفعيل ${planName} أرسل "${activationCode}" إلى الرقم ${smsTo} — صالحة حتى ${expiresAt}`
+            : `تم تفعيل اشتراكك في ${planName} بنجاح — صالح حتى ${expiresAt}`;
+          pushNotification(db, phone, `تم تفعيل اشتراكك: ${planName}`, msgBody, 'promo');
+          await saveDB(env, db);
+          return json({ ok: true, subscription: sub });
+        }
+
+        if (request.method === 'POST' && path.startsWith('/api/admin/subscriptions/') && path.endsWith('/renew')) {
+          const id = decodeURIComponent(path.replace('/api/admin/subscriptions/', '').replace('/renew', ''));
+          const body = await request.json().catch(() => ({}));
+          const sub = db.subscriptions.find(s => s.id === id);
+          if (!sub) return json({ error: 'الاشتراك غير موجود' }, 404);
+          const days = Math.max(1, Number(body.durationDays) || 30);
+          const baseMs = Math.max(Date.now(), new Date(sub.expiresAt + 'T00:00:00Z').getTime() || Date.now());
+          sub.startDate = todayISO();
+          sub.expiresAt = new Date(baseMs + days * 86400000).toISOString().slice(0, 10);
+          if (body.activationCode !== undefined && String(body.activationCode).trim()) sub.activationCode = String(body.activationCode).trim();
+          if (body.price !== undefined) sub.price = Math.max(0, Number(body.price) || 0);
+          if (body.costPrice !== undefined) sub.costPrice = Math.max(0, Number(body.costPrice) || 0);
+          sub.profit = Number(((Number(sub.price) || 0) - (Number(sub.costPrice) || 0)).toFixed(2));
+          sub.status = 'active';
+
+          if (body.recordSale !== false && sub.price > 0) {
+            db.sales.unshift({
+              id: 'SAL-' + Date.now(),
+              productId: '',
+              name: `تجديد: ${sub.planName}`,
+              category: 'تشريجات إنترنت',
+              qty: 1,
+              unitPrice: sub.price,
+              unitCost: sub.costPrice,
+              totalSale: sub.price,
+              totalCost: sub.costPrice,
+              profit: sub.profit,
+              customerPhone: sub.customerPhone,
+              date: todayISO(),
+            });
+          }
+          pushNotification(db, sub.customerPhone, `تم تجديد اشتراكك: ${sub.planName}`, `تم التجديد لشهر جديد حتى ${sub.expiresAt}`, 'promo');
+          await saveDB(env, db);
+          return json({ ok: true, subscription: sub });
+        }
+
+        if (request.method === 'DELETE' && path.startsWith('/api/admin/subscriptions/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/subscriptions/', ''));
+          db.subscriptions = db.subscriptions.filter(s => s.id !== id);
+          await saveDB(env, db);
+          return json({ ok: true });
         }
 
         // Broadcast or Targeted Notification
