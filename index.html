@@ -108,7 +108,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '7';
+    const APP_VERSION = '8';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -871,16 +871,19 @@
             ${Number(p.cashback) > 0 ? `<span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-700 text-white">تكسب ${formatUSD(p.cashback)} كاش باك</span>` : ''}
           </div>
           ${(() => {
+            if (out) return '';
             const myBal = Number(state.data.customer?.balance) || 0;
             const maxUse = Math.min(myBal, Number(p.price) || 0);
-            if (out || maxUse <= 0) return '';
+            if (maxUse <= 0) {
+              return `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 font-bold text-center">💳 رصيد بطاقتك الحالي: $0.00 (لن يتم خصم أي مبلغ من البطاقة)</div>`;
+            }
             return `
               <label class="flex items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs cursor-pointer">
                 <span class="flex items-center gap-2 font-extrabold text-emerald-900">
-                  <input id="prodUseBalCb" type="checkbox" class="rounded border-emerald-400 text-emerald-600" />
+                  <input id="prodUseBalCb" type="checkbox" class="rounded border-emerald-400 text-emerald-600 w-4 h-4" />
                   💳 صرف من رصيد بطاقتي (${formatUSDFixed(maxUse)})
                 </span>
-                <span class="font-num text-[11px] font-bold text-emerald-700">متبقي كاش: ${formatUSDFixed(Math.max(0, Number(p.price) - maxUse))}</span>
+                <span id="prodCashDueTag" class="font-num text-[11px] font-bold text-emerald-700">كاش عند الاستلام: ${formatUSDFixed(p.price)}</span>
               </label>
             `;
           })()}
@@ -900,6 +903,16 @@
         </div>
       `);
       document.getElementById('closeProdModalBtn')?.addEventListener('click', closeModal);
+      const prodBalCb = document.getElementById('prodUseBalCb');
+      const prodDueTag = document.getElementById('prodCashDueTag');
+      if (prodBalCb && prodDueTag) {
+        const maxU = Math.min(Number(state.data.customer?.balance) || 0, Number(p.price) || 0);
+        prodBalCb.addEventListener('change', () => {
+          prodDueTag.textContent = prodBalCb.checked
+            ? ('متبقي كاش: ' + formatUSDFixed(Math.max(0, (Number(p.price) || 0) - maxU)))
+            : ('كاش عند الاستلام: ' + formatUSDFixed(p.price));
+        });
+      }
       document.getElementById('modalOrderNowBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('modalOrderNowBtn');
         const useBal = document.getElementById('prodUseBalCb')?.checked ? Math.min(Number(state.data.customer?.balance) || 0, Number(p.price) || 0) : 0;
@@ -1151,15 +1164,6 @@
       const ov = document.getElementById('modalOverlay');
       document.getElementById('modalContent').innerHTML = html;
       ov.classList.remove('hidden'); ov.classList.add('flex');
-      if (loggedIn) {
-        const approvalHtml = renderPendingApprovalBox();
-        if (approvalHtml) {
-          main.insertAdjacentHTML('afterbegin', approvalHtml);
-          document.querySelectorAll('.resp-req-btn').forEach(btn => {
-            btn.addEventListener('click', () => respondToRedeemRequest(btn.dataset.respId, btn.dataset.respAct));
-          });
-        }
-      }
       if (window.lucide) lucide.createIcons();
     }
     function closeModal() {
@@ -1243,19 +1247,23 @@
         });
         document.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => { state.storeCategory = b.dataset.cat; renderApp(); }));
         document.getElementById('storeSortSel')?.addEventListener('change', (e) => { state.storeSort = e.target.value; renderApp(); });
-        document.querySelectorAll('.quick-order-btn').forEach(b => b.addEventListener('click', async () => {
-          const p = (state.data.products || []).find(x => x.id === b.dataset.quickOrder);
-          if (!p) return;
-          b.disabled = true; b.textContent = '...';
-          await submitDirectOrder([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب: ${p.name} — السعر: ${formatUSD(p.price)}`, false);
-          b.disabled = false; b.textContent = 'اطلب';
-        }));
+        document.querySelectorAll('.quick-order-btn').forEach(b => b.addEventListener('click', () => openProductModal(b.dataset.quickOrder)));
         document.querySelectorAll('.add-cart-btn').forEach(b => b.addEventListener('click', () => addToCart(b.dataset.addCart)));
         document.querySelectorAll('.open-prod-btn').forEach(b => b.addEventListener('click', () => openProductModal(b.dataset.openProd)));
       } else if (state.tab === 'repairs') {
         main.innerHTML = renderRepairsTab();
       } else {
         main.innerHTML = renderHistoryTab();
+      }
+
+      if (loggedIn) {
+        const approvalHtml = renderPendingApprovalBox();
+        if (approvalHtml) {
+          main.insertAdjacentHTML('afterbegin', approvalHtml);
+          document.querySelectorAll('.resp-req-btn').forEach(btn => {
+            btn.addEventListener('click', () => respondToRedeemRequest(btn.dataset.respId, btn.dataset.respAct));
+          });
+        }
       }
 
       if (window.lucide) lucide.createIcons();
