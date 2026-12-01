@@ -104,7 +104,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '10';
+    const APP_VERSION = '11';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -878,6 +878,30 @@
       else items.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
 
       const flashDeals = allProducts.filter(p => p.status !== 'نفد' && (Number(p.oldPrice) > Number(p.price) || p.featured)).slice(0, 4);
+      const flashHtml = (state.storeCategory === 'الكل' && !q && flashDeals.length) ? `
+        <div class="rounded-3xl p-4 sm:p-5 text-white shadow-lg" style="background: linear-gradient(135deg, #091d4a 0%, #0e3a8a 58%, #0284c7 100%);">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">⚡ عروض فلاش ومميزة</span>
+              <h3 class="text-sm sm:text-base font-black mt-1">أقوى عروض Rinawi Tech اليوم</h3>
+            </div>
+          </div>
+          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            ${flashDeals.map(fp => `
+              <button type="button" data-open-prod="${fp.id}" class="open-prod-btn shrink-0 w-56 bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-2.5 flex items-center gap-2.5 text-right transition">
+                <img src="${escapeHtml(fp.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" class="w-14 h-14 rounded-xl object-cover shrink-0 bg-white" />
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-white truncate">${escapeHtml(fp.name)}</div>
+                  <div class="flex items-baseline gap-1.5 mt-0.5">
+                    <span class="font-num text-sm font-black text-amber-300">${formatUSD(fp.price)}</span>
+                    ${Number(fp.oldPrice) > Number(fp.price) ? `<span class="font-num text-[10px] line-through text-sky-200">${formatUSD(fp.oldPrice)}</span>` : ''}
+                  </div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
       const allNetCards = allProducts.filter(p => p.category === 'تشريجات إنترنت' && p.status !== 'نفد');
       const alfaCards = allNetCards.filter(p => /alfa|ألفا|الفا/i.test(p.name + ' ' + (p.specs || '')));
       const touchCards = allNetCards.filter(p => /touch|تاتش|mtc/i.test(p.name + ' ' + (p.specs || '')));
