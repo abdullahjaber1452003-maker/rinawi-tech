@@ -141,6 +141,19 @@ function ensureSettingsDefaults(db) {
   if (!db.settings.shopTagline) db.settings.shopTagline = 'موبايلات • صيانة • كارت الولاء';
   if (!db.settings.cardTitle) db.settings.cardTitle = 'Rinawi Tech VIP';
   if (!db.settings.cardTheme) db.settings.cardTheme = 'blue';
+  if (!db.settings.ui) db.settings.ui = {};
+  db.settings.ui = {
+    productLayout: db.settings.ui.productLayout || 'design3',
+    cardSize: db.settings.ui.cardSize || 'compact',
+    showTopRepair: db.settings.ui.showTopRepair !== false,
+    showRechargeStrip: db.settings.ui.showRechargeStrip !== false,
+    showFlashDeals: db.settings.ui.showFlashDeals !== false,
+    showSearchBar: db.settings.ui.showSearchBar !== false,
+    showCashbackBadge: db.settings.ui.showCashbackBadge !== false,
+    showAddToCart: db.settings.ui.showAddToCart !== false,
+    showWhishBtn: db.settings.ui.showWhishBtn !== false,
+    showReferralBtn: db.settings.ui.showReferralBtn !== false,
+  };
   if (!Array.isArray(db.settings.tiers) || !db.settings.tiers.length) db.settings.tiers = JSON.parse(JSON.stringify(DEFAULT_TIERS));
   if (!Array.isArray(db.settings.storeCategories) || !db.settings.storeCategories.length) db.settings.storeCategories = [...DEFAULT_STORE_CATS];
   if (!Array.isArray(db.settings.repairCategories) || !db.settings.repairCategories.length) db.settings.repairCategories = [...DEFAULT_REPAIR_CATS];
@@ -543,6 +556,21 @@ export default {
           if (body.shopTagline !== undefined) db.settings.shopTagline = String(body.shopTagline).trim();
           if (body.cardTitle !== undefined && String(body.cardTitle).trim()) db.settings.cardTitle = String(body.cardTitle).trim();
           if (body.cardTheme !== undefined) db.settings.cardTheme = String(body.cardTheme).trim() || 'blue';
+          if (body.ui && typeof body.ui === 'object') {
+            const cur = db.settings.ui || {};
+            db.settings.ui = {
+              productLayout: ['design3', 'grid', 'list'].includes(body.ui.productLayout) ? body.ui.productLayout : (cur.productLayout || 'design3'),
+              cardSize: ['compact', 'large'].includes(body.ui.cardSize) ? body.ui.cardSize : (cur.cardSize || 'compact'),
+              showTopRepair: body.ui.showTopRepair !== undefined ? Boolean(body.ui.showTopRepair) : (cur.showTopRepair !== false),
+              showRechargeStrip: body.ui.showRechargeStrip !== undefined ? Boolean(body.ui.showRechargeStrip) : (cur.showRechargeStrip !== false),
+              showFlashDeals: body.ui.showFlashDeals !== undefined ? Boolean(body.ui.showFlashDeals) : (cur.showFlashDeals !== false),
+              showSearchBar: body.ui.showSearchBar !== undefined ? Boolean(body.ui.showSearchBar) : (cur.showSearchBar !== false),
+              showCashbackBadge: body.ui.showCashbackBadge !== undefined ? Boolean(body.ui.showCashbackBadge) : (cur.showCashbackBadge !== false),
+              showAddToCart: body.ui.showAddToCart !== undefined ? Boolean(body.ui.showAddToCart) : (cur.showAddToCart !== false),
+              showWhishBtn: body.ui.showWhishBtn !== undefined ? Boolean(body.ui.showWhishBtn) : (cur.showWhishBtn !== false),
+              showReferralBtn: body.ui.showReferralBtn !== undefined ? Boolean(body.ui.showReferralBtn) : (cur.showReferralBtn !== false),
+            };
+          }
           if (Array.isArray(body.tiers) && body.tiers.length) {
             db.settings.tiers = body.tiers.map((t, i) => ({
               id: String(t.id || ('tier_' + i)),

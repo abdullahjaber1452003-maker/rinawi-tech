@@ -18,9 +18,7 @@
     * { box-sizing: border-box; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
     .font-num { font-family: 'Inter', 'Cairo', sans-serif; font-variant-numeric: tabular-nums; }
-    .brand-sidebar {
-      background: linear-gradient(180deg, #091d4a 0%, #0d2c6c 55%, #0c3d8a 100%);
-    }
+    .brand-sidebar { background: linear-gradient(180deg, #0d2167 0%, #091a54 100%); }
     .brand-hero {
       background:
         radial-gradient(circle at 12% 20%, rgba(56, 189, 248, 0.28), transparent 45%),
@@ -55,7 +53,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '13';
+    const APP_VERSION = '14';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -527,7 +525,7 @@
         {
           title: 'التسويق والإعدادات',
           items: [
-            { id: 'banner', label: 'الإعلان والواتساب', icon: 'megaphone' }
+            { id: 'banner', label: 'الإعدادات وتصميم الموقع', icon: 'settings' }
           ]
         }
       ];
@@ -608,7 +606,7 @@
                 <button type="button" id="openMobileMenuBtn" class="lg:hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">
                   <i data-lucide="menu" class="w-5 h-5"></i>
                 </button>
-                <h2 class="text-base sm:text-lg font-extrabold text-slate-900">${pageTitle}</h2>
+                <div class="flex items-center gap-2"><h2 class="text-base sm:text-lg font-extrabold text-slate-900">${pageTitle}</h2><span id="adminVerBadge" class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-num text-[11px] font-black">v${APP_VERSION}</span></div>
               </div>
               <div class="flex items-center gap-2">
                 <button type="button" id="topOrdersAlertBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${newOrdersCount > 0 ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-md animate-pulse' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
@@ -2407,7 +2405,106 @@
     }
 
     /* ================= 6. BANNER & WHATSAPP ================= */
+    function renderUiDesignControlCard(db) {
+      const ui = Object.assign({
+        productLayout: 'design3',
+        cardSize: 'compact',
+        showTopRepair: true,
+        showRechargeStrip: true,
+        showFlashDeals: true,
+        showSearchBar: true,
+        showCashbackBadge: true,
+        showAddToCart: true,
+        showWhishBtn: true,
+        showReferralBtn: true,
+      }, db?.settings?.ui || {});
+
+      const toggles = [
+        ['uiShowTopRepair', 'شريط تتبّع الصيانة بأعلى الصفحة (عند وجود صيانة)', ui.showTopRepair],
+        ['uiShowRechargeStrip', 'أزرار خدمات التشريج (ألفا وتاتش)', ui.showRechargeStrip],
+        ['uiShowFlashDeals', 'شريط عروض الفلاش والمميزة', ui.showFlashDeals],
+        ['uiShowSearchBar', 'شريط البحث والفرز بالمتجر', ui.showSearchBar],
+        ['uiShowCashbackBadge', 'شارة الكاش باك على بطاقة المنتج', ui.showCashbackBadge],
+        ['uiShowAddToCart', 'زر الإضافة السريعة للسلة (+)', ui.showAddToCart],
+        ['uiShowWhishBtn', 'زر شحن الرصيد عبر Whish داخل البطاقة', ui.showWhishBtn],
+        ['uiShowReferralBtn', 'زر كود الإحالة داخل البطاقة', ui.showReferralBtn],
+      ];
+
+      return `
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm mb-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="text-base font-black text-slate-900">🎨 التحكّم الكامل بواجهة الزبون وعرض المنتجات</h3>
+              <p class="text-xs text-slate-500 mt-0.5">اختر شكل المنتجات وحجم البطاقة والأقسام الظاهرة للزبون — يُطبّق فوراً على الموقع</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-sky-50 text-blue-700 border border-sky-200 text-xs font-bold">تحكّم مباشر</span>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-black text-slate-700">1) طريقة عرض المنتجات عند الزبون</label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <label class="cursor-pointer p-3.5 rounded-xl border-2 transition ${ui.productLayout === 'design3' ? 'border-blue-600 bg-sky-50/70' : 'border-slate-200 hover:border-blue-300'}">
+                <div class="flex items-center gap-2">
+                  <input type="radio" name="uiProductLayout" value="design3" ${ui.productLayout === 'design3' ? 'checked' : ''} class="text-blue-600" />
+                  <span class="text-xs font-black text-slate-900">التصميم 3 — الفخم البارز</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">بطاقتين بالصف + زر (+) عائم + زر «اطلب الآن» متدرّج</p>
+              </label>
+              <label class="cursor-pointer p-3.5 rounded-xl border-2 transition ${ui.productLayout === 'grid' ? 'border-blue-600 bg-sky-50/70' : 'border-slate-200 hover:border-blue-300'}">
+                <div class="flex items-center gap-2">
+                  <input type="radio" name="uiProductLayout" value="grid" ${ui.productLayout === 'grid' ? 'checked' : ''} class="text-blue-600" />
+                  <span class="text-xs font-black text-slate-900">التصميم 1 — شبكة عصرية</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">ستايل Apple / Noon النظيف مع زر سلة جانبي</p>
+              </label>
+              <label class="cursor-pointer p-3.5 rounded-xl border-2 transition ${ui.productLayout === 'list' ? 'border-blue-600 bg-sky-50/70' : 'border-slate-200 hover:border-blue-300'}">
+                <div class="flex items-center gap-2">
+                  <input type="radio" name="uiProductLayout" value="list" ${ui.productLayout === 'list' ? 'checked' : ''} class="text-blue-600" />
+                  <span class="text-xs font-black text-slate-900">التصميم 2 — قائمة سريعة</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">صف أفقي كامل لكل منتج مع عرض المواصفات مباشرة</p>
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-black text-slate-700">2) حجم بطاقة الولاء بالصفحة الرئيسية</label>
+            <div class="grid grid-cols-2 gap-2.5 max-w-md">
+              <label class="cursor-pointer p-3 rounded-xl border-2 flex items-center gap-2 ${ui.cardSize === 'compact' ? 'border-blue-600 bg-sky-50/70' : 'border-slate-200'}">
+                <input type="radio" name="uiCardSize" value="compact" ${ui.cardSize === 'compact' ? 'checked' : ''} class="text-blue-600" />
+                <span class="text-xs font-bold text-slate-900">مصغّرة ومضغوطة (موصى به)</span>
+              </label>
+              <label class="cursor-pointer p-3 rounded-xl border-2 flex items-center gap-2 ${ui.cardSize === 'large' ? 'border-blue-600 bg-sky-50/70' : 'border-slate-200'}">
+                <input type="radio" name="uiCardSize" value="large" ${ui.cardSize === 'large' ? 'checked' : ''} class="text-blue-600" />
+                <span class="text-xs font-bold text-slate-900">كبيرة مع QR واسع</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-black text-slate-700">3) إظهار أو إخفاء عناصر الصفحة عند الزبون</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${toggles.map(([id, label, checked]) => `
+                <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-sky-50/40 transition">
+                  <span class="text-xs font-bold text-slate-800">${label}</span>
+                  <input id="${id}" type="checkbox" ${checked ? 'checked' : ''} class="w-4 h-4 rounded text-blue-600 border-slate-300" />
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <button type="button" id="saveUiDesignBtn" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white text-xs sm:text-sm font-black shadow-md transition">
+            💾 حفظ وتطبيق التصميم على موقع الزبون
+          </button>
+        </div>
+      `;
+    }
+
     function renderBannerTab(db) {
+      return renderUiDesignControlCard(db) + renderBannerTabInner(db);
+    }
+
+    function renderBannerTabInner(db) {
       const b = db.settings.banner || { active: true, text: '', theme: 'blue' };
       const previewCls = (BANNER_THEMES[b.theme] || BANNER_THEMES.blue).classes;
       return `
@@ -2519,6 +2616,35 @@
         loadAdminState().catch(() => { state.pin = ''; state.unlocked = false; render(); });
       } else {
         render();
+      }
+    });
+      document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('#saveUiDesignBtn');
+      if (!btn) return;
+      btn.disabled = true;
+      const oldTxt = btn.textContent;
+      btn.textContent = 'جاري الحفظ...';
+      try {
+        const ui = {
+          productLayout: document.querySelector('input[name="uiProductLayout"]:checked')?.value || 'design3',
+          cardSize: document.querySelector('input[name="uiCardSize"]:checked')?.value || 'compact',
+          showTopRepair: Boolean(document.getElementById('uiShowTopRepair')?.checked),
+          showRechargeStrip: Boolean(document.getElementById('uiShowRechargeStrip')?.checked),
+          showFlashDeals: Boolean(document.getElementById('uiShowFlashDeals')?.checked),
+          showSearchBar: Boolean(document.getElementById('uiShowSearchBar')?.checked),
+          showCashbackBadge: Boolean(document.getElementById('uiShowCashbackBadge')?.checked),
+          showAddToCart: Boolean(document.getElementById('uiShowAddToCart')?.checked),
+          showWhishBtn: Boolean(document.getElementById('uiShowWhishBtn')?.checked),
+          showReferralBtn: Boolean(document.getElementById('uiShowReferralBtn')?.checked),
+        };
+        await adminApi('/api/admin/settings', 'PUT', { ui });
+        if (state.db?.settings) state.db.settings.ui = ui;
+        showToast('✓ تم حفظ وتطبيق تصميم واجهة الزبون بنجاح!', 'success');
+      } catch (err) {
+        showToast(err.message || 'تعذّر الحفظ', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldTxt;
       }
     });
   </script>
