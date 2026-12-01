@@ -856,8 +856,10 @@ export default {
               updated += 1;
             }
           });
+          if (!db.settings.cashbackRules || typeof db.settings.cashbackRules !== 'object') db.settings.cashbackRules = {};
+          db.settings.cashbackRules[target] = { mode, value: mode === 'fixed' ? fixedAmount : percent };
           await saveDB(env, db);
-          return json({ ok: true, updated });
+          return json({ ok: true, updated, rule: db.settings.cashbackRules[target] });
         }
 
         // Products: Bulk Add (1 single KV write — avoids 429 rate limit)

@@ -53,7 +53,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '24';
+    const APP_VERSION = '25';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -775,6 +775,7 @@
     /* ================= 2. LOYALTY PROGRAM (FULL EDITABLE TIERS & CARD DESIGNER) ================= */
     function renderGranularCashbackCard(db, loyalty) {
       const prods = db.products || [];
+      const rules = db.settings?.cashbackRules || {};
       const ushCnt = prods.filter(p => /ushare|يوشير/i.test((p.name||'') + ' ' + (p.specs||''))).length;
       const alfaCnt = prods.filter(p => /alfa|ألفا|الفا/i.test((p.name||'') + ' ' + (p.specs||'')) && !/ushare|يوشير/i.test((p.name||'') + ' ' + (p.specs||''))).length;
       const touchCnt = prods.filter(p => /touch|تاتش|mtc/i.test((p.name||'') + ' ' + (p.specs||''))).length;
@@ -792,31 +793,41 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h3 class="text-sm sm:text-base font-black text-slate-900">🎯 تحكّم تفصيلي بالكاش باك لكل شركة وقسم</h3>
-              <p class="text-xs text-slate-500">حدّد نسبة مئوية (%) أو مبلغ ثابت ($) أو صفّر الكاش باك (0) لكل قسم بشكل مستقل — يدعم الفواصل (مثل 0.5 أو 1,25)</p>
+              <p class="text-xs text-slate-500">كل قسم يحتفظ بنسبته أو مبلغه بشكل مستقل — يدعم الفواصل (مثل 0.5 أو 1,25) وزر (0) للتصفير</p>
             </div>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            ${rows.map((r, i) => `
+            ${rows.map((r, i) => {
+              const saved = rules[r.key];
+              const curVal = saved ? saved.value : loyalty.cashbackPercent;
+              const curMode = saved ? saved.mode : 'percent';
+              const badgeTxt = saved ? (saved.mode === 'fixed' ? ('$' + saved.value) : (saved.value + '%')) : ('افتراضي ' + loyalty.cashbackPercent + '%');
+              return `
               <div class="p-3 rounded-xl border ${r.tint} flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="text-xs sm:text-sm font-black text-slate-900">${r.icon} ${escapeHtml(r.label)}</div>
-                  <div class="text-[11px] font-num text-slate-500 font-semibold">${r.count} منتج/باقة</div>
+                  <div class="text-[11px] font-num text-slate-600 font-semibold flex items-center gap-1.5 mt-0.5">
+                    <span>${r.count} عنصر</span>
+                    <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-blue-700 font-black">الحالي: ${badgeTxt}</span>
+                  </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <input data-gcb-val="${i}" type="text" inputmode="decimal" value="${loyalty.cashbackPercent}" placeholder="0.5" class="w-16 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num font-bold text-center text-slate-900" />
+                  <input data-gcb-val="${i}" type="text" inputmode="decimal" value="${curVal}" placeholder="0.5" class="w-16 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num font-bold text-center text-slate-900" />
                   <select data-gcb-mode="${i}" class="px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700">
-                    <option value="percent">%</option>
-                    <option value="fixed">$</option>
+                    <option value="percent" ${curMode === 'percent' ? 'selected' : ''}>%</option>
+                    <option value="fixed" ${curMode === 'fixed' ? 'selected' : ''}>$</option>
                   </select>
-                  <button type="button" data-gcb-apply="${escapeHtml(r.key)}" data-gcb-idx="${i}" class="gcb-apply-btn px-2.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black">تطبيق</button>
-                  <button type="button" data-gcb-zero="${escapeHtml(r.key)}" class="gcb-zero-btn px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold" title="إلغاء الكاش باك لهذا القسم">0</button>
+                  <button type="button" data-gcb-apply="${escapeHtml(r.key)}" data-gcb-idx="${i}" data-gcb-cnt="${r.count}" class="gcb-apply-btn px-2.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black">تطبيق</button>
+                  <button type="button" data-gcb-zero="${escapeHtml(r.key)}" data-gcb-cnt="${r.count}" class="gcb-zero-btn px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold" title="إلغاء الكاش باك لهذا القسم">0</button>
                 </div>
               </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         </div>
       `;
     }
+
     function renderLoyaltyTab(db, loyalty) {
       const tiers = getTiers();
       const cardTitle = db.settings?.cardTitle || 'Rinawi Tech VIP';
@@ -1704,7 +1715,7 @@
                 <option value="percent">نسبة %</option>
                 <option value="fixed">مبلغ ثابت $</option>
               </select>
-              <input id="bulkPct" type="text" inputmode="decimal" value="${loyalty.cashbackPercent}" placeholder="0.5" class="w-20 px-2.5 py-2 rounded-xl bg-white border border-blue-400 text-xs font-num font-bold text-slate-900 text-center" />
+              <input id="bulkPct" type="text" inputmode="decimal" value="${state.lastBulkVal !== undefined ? state.lastBulkVal : loyalty.cashbackPercent}" placeholder="0.5" class="w-20 px-2.5 py-2 rounded-xl bg-white border border-blue-400 text-xs font-num font-bold text-slate-900 text-center" />
               <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">تطبيق الآن</button>
             </form>
           </div>
@@ -1842,7 +1853,7 @@
         e.preventDefault();
         try {
           const mode = document.getElementById('bulkMode')?.value || 'percent';
-          const val = parseDec(document.getElementById('bulkPct').value);
+          const val = parseDec(document.getElementById('bulkPct').value); state.lastBulkVal = val; state.lastBulkMode = mode;
           const r = await adminApi('/api/admin/products/bulk-cashback', 'POST', {
             category: document.getElementById('bulkCat').value,
             mode,
