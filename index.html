@@ -96,11 +96,11 @@
 
   <!-- Modal -->
   <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-    <div id="modalContent" class="w-full max-w-md bg-white rounded-2xl p-6 border border-slate-200 shadow-2xl fade-in"></div>
+    <div id="modalContent" class="w-full max-w-md bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-2xl fade-in max-h-[90vh] overflow-y-auto"></div>
   </div>
 
   <!-- Toast -->
-  <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
+  <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
 
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
@@ -478,8 +478,22 @@
               </div>
             </div>
           `);
-          document.getElementById('closeOrdDoneBtn')?.addEventListener('click', closeModal);
-          syncSessionFromCloud(true);
+          if (res.customer) {
+            state.data = {
+              settings: res.settings || state.data.settings,
+              customer: res.customer,
+              products: res.products || state.data.products,
+              repairs: res.repairs || state.data.repairs,
+              warranties: res.warranties || state.data.warranties,
+              transactions: res.transactions || state.data.transactions,
+              pendingRedeemRequests: res.pendingRedeemRequests || state.data.pendingRedeemRequests,
+              notifications: res.notifications || state.data.notifications,
+              orders: res.orders || state.data.orders
+            };
+            lastDataSignature = JSON.stringify(state.data);
+            saveJSON(CACHE_KEY, state.data);
+          }
+          document.getElementById('closeOrdDoneBtn')?.addEventListener('click', () => { closeModal(); renderApp(); });
           return true;
         }
       } catch (err) {
@@ -548,6 +562,16 @@
         </div>
       `);
       document.getElementById('closeCartBtn')?.addEventListener('click', closeModal);
+      const cartBalCb = document.getElementById('cartUseBalCb');
+      const cartDueTag = document.getElementById('cartCashDueTag');
+      if (cartBalCb && cartDueTag) {
+        const updCartDue = () => {
+          const maxU = Math.min(Number(state.data.customer?.balance) || 0, total);
+          cartDueTag.textContent = cartBalCb.checked ? ('متبقي كاش: ' + formatUSDFixed(Math.max(0, total - maxU))) : '';
+        };
+        cartBalCb.addEventListener('change', updCartDue);
+        updCartDue();
+      }
       document.getElementById('submitCartOrderBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('submitCartOrderBtn');
         if (btn) { btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...'; }
@@ -824,9 +848,10 @@
       document.getElementById('closeProdModalBtn')?.addEventListener('click', closeModal);
       document.getElementById('modalOrderNowBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('modalOrderNowBtn');
-        if (btn) { btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...'; }
         const useBal = document.getElementById('prodUseBalCb')?.checked ? Math.min(Number(state.data.customer?.balance) || 0, Number(p.price) || 0) : 0;
-        await submitDirectOrder([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${p.name}\n• السعر: ${formatUSD(p.price)}`, false, useBal);
+        if (btn) { btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...'; }
+        const ok = await submitDirectOrder([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${p.name}\n• السعر: ${formatUSD(p.price)}`, false, useBal);
+        if (!ok && btn) { btn.disabled = false; btn.textContent = '⚡ اطلبه الآن'; }
       });
       document.getElementById('modalAddCartBtn')?.addEventListener('click', () => {
         addToCart(p.id);
