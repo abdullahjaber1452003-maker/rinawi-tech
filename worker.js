@@ -821,15 +821,38 @@ export default {
           return json({ ok: true });
         }
 
-        // Products: Bulk apply cashback % to all or category
+        // Products: Bulk apply cashback % or fixed $ to specific provider, sub-group, or category
         if (request.method === 'POST' && path === '/api/admin/products/bulk-cashback') {
           const body = await request.json().catch(() => ({}));
-          const percent = Math.max(0, Math.min(50, Number(body.percent) || 0));
-          const category = String(body.category || 'الكل');
+          const mode = body.mode === 'fixed' ? 'fixed' : 'percent';
+          const percent = Math.max(0, Math.min(100, Number(body.percent) || 0));
+          const fixedAmount = Math.max(0, Number(body.fixedAmount) || 0);
+          const target = String(body.category || 'الكل');
+          const matchTarget = (p) => {
+            const n = String(p?.name || '');
+            const txt = n + ' ' + String(p?.specs || '');
+            const isUsh = /ushare|يوشير/i.test(txt);
+            const isAlfa = /alfa|ألفا|الفا/i.test(txt) && !isUsh;
+            const isTouch = /touch|تاتش|mtc/i.test(txt);
+            const isNet = p.category === 'تشريجات إنترنت' || isUsh || isAlfa || isTouch;
+            if (target === 'الكل') return true;
+            if (target === '__ALFA__') return isAlfa;
+            if (target === '__ALFA_GIFT__') return isAlfa && !/alfa\s*go|ألفا جو|night|5x5|ليل|booster|20\s*min|20\s*دقيقة|unlimited|ساعتين|3 أشهر|شهرين|weekly|أسبوعي|whatsapp|واتساب/i.test(txt) && !(/تشريج|voucher|recharge/i.test(n) && !/gb|mb/i.test(n));
+            if (target === '__ALFA_BOOSTER__') return isAlfa && /booster|20\s*min|20\s*دقيقة|دقائق|unlimited|ساعتين/i.test(txt) && !/night|ليل/i.test(txt);
+            if (target === '__ALFA_RECHARGE__') return isAlfa && /تشريج|voucher|recharge|رصيد/i.test(n) && !/gb|mb/i.test(n);
+            if (target === '__TOUCH__') return isTouch;
+            if (target === '__TOUCH_MAGIC__') return isTouch && !/whatsapp|واتساب|daily|2-days|4-days|weekly|يومي|أسبوعي|يومين|4 أيام/i.test(txt) && !(/تشريج|voucher|recharge/i.test(n) && !/gb|mb/i.test(n));
+            if (target === '__TOUCH_RECHARGE__') return isTouch && /تشريج|voucher|recharge|رصيد/i.test(n) && !/gb|mb/i.test(n);
+            if (target === '__USHARE__') return isUsh;
+            if (target === '__STORE_ONLY__') return !isNet;
+            return p.category === target;
+          };
           let updated = 0;
           db.products.forEach(p => {
-            if (category === 'الكل' || p.category === category) {
-              p.cashback = Number(((Number(p.price) || 0) * (percent / 100)).toFixed(2));
+            if (matchTarget(p)) {
+              p.cashback = mode === 'fixed'
+                ? Number(fixedAmount.toFixed(2))
+                : Number(((Number(p.price) || 0) * (percent / 100)).toFixed(2));
               updated += 1;
             }
           });

@@ -53,7 +53,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '23';
+    const APP_VERSION = '24';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -583,7 +583,7 @@
       let pageTitle = 'لوحة الأداء';
       let contentHtml = '';
       if (state.tab === 'overview') { pageTitle = 'لوحة الأداء'; contentHtml = renderOverview(db, loyalty); }
-      else if (state.tab === 'loyalty') { pageTitle = 'برنامج الولاء والكاش باك'; contentHtml = renderLoyaltyTab(db, loyalty); }
+      else if (state.tab === 'loyalty') { pageTitle = 'برنامج الولاء والكاش باك'; contentHtml = renderLoyaltyTab(db, loyalty) + renderGranularCashbackCard(db, loyalty); }
       else if (state.tab === 'customers') { pageTitle = 'الزبائن والفواتير'; contentHtml = renderCustomersTab(db, loyalty); }
       else if (state.tab === 'orders') { pageTitle = 'طلبات الزبائن الواردة'; contentHtml = renderOrdersTab(db); }
       else if (state.tab === 'analytics') { pageTitle = 'المبيعات والأرباح والتوقعات'; contentHtml = renderAnalyticsTab(db, loyalty); }
@@ -773,6 +773,50 @@
     }
 
     /* ================= 2. LOYALTY PROGRAM (FULL EDITABLE TIERS & CARD DESIGNER) ================= */
+    function renderGranularCashbackCard(db, loyalty) {
+      const prods = db.products || [];
+      const ushCnt = prods.filter(p => /ushare|يوشير/i.test((p.name||'') + ' ' + (p.specs||''))).length;
+      const alfaCnt = prods.filter(p => /alfa|ألفا|الفا/i.test((p.name||'') + ' ' + (p.specs||'')) && !/ushare|يوشير/i.test((p.name||'') + ' ' + (p.specs||''))).length;
+      const touchCnt = prods.filter(p => /touch|تاتش|mtc/i.test((p.name||'') + ' ' + (p.specs||''))).length;
+      const storeCats = getStoreCats().filter(c => c !== 'تشريجات إنترنت');
+      const rows = [
+        { key: '__ALFA__', icon: '🔴', label: 'خدمات ألفا (Alfa)', count: alfaCnt, tint: 'border-rose-200 bg-rose-50/40' },
+        { key: '__TOUCH__', icon: '🔵', label: 'خدمات تاتش (Touch)', count: touchCnt, tint: 'border-blue-200 bg-sky-50/40' },
+        { key: '__USHARE__', icon: '🌐', label: 'باقات يوشير (Ushare)', count: ushCnt, tint: 'border-cyan-200 bg-cyan-50/40' },
+        ...storeCats.map(c => ({
+          key: c, icon: '📦', label: c, count: prods.filter(p => p.category === c).length, tint: 'border-slate-200 bg-slate-50/60'
+        }))
+      ];
+      return `
+        <div class="saas-card rounded-2xl p-5 mt-5 border border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm sm:text-base font-black text-slate-900">🎯 تحكّم تفصيلي بالكاش باك لكل شركة وقسم</h3>
+              <p class="text-xs text-slate-500">حدّد نسبة مئوية (%) أو مبلغ ثابت ($) أو صفّر الكاش باك (0) لكل قسم بشكل مستقل — يدعم الفواصل (مثل 0.5 أو 1,25)</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${rows.map((r, i) => `
+              <div class="p-3 rounded-xl border ${r.tint} flex flex-wrap items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-black text-slate-900">${r.icon} ${escapeHtml(r.label)}</div>
+                  <div class="text-[11px] font-num text-slate-500 font-semibold">${r.count} منتج/باقة</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input data-gcb-val="${i}" type="text" inputmode="decimal" value="${loyalty.cashbackPercent}" placeholder="0.5" class="w-16 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num font-bold text-center text-slate-900" />
+                  <select data-gcb-mode="${i}" class="px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700">
+                    <option value="percent">%</option>
+                    <option value="fixed">$</option>
+                  </select>
+                  <button type="button" data-gcb-apply="${escapeHtml(r.key)}" data-gcb-idx="${i}" class="gcb-apply-btn px-2.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black">تطبيق</button>
+                  <button type="button" data-gcb-zero="${escapeHtml(r.key)}" class="gcb-zero-btn px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold" title="إلغاء الكاش باك لهذا القسم">0</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
     function renderLoyaltyTab(db, loyalty) {
       const tiers = getTiers();
       const cardTitle = db.settings?.cardTitle || 'Rinawi Tech VIP';
@@ -1639,12 +1683,28 @@
               <p class="text-xs text-slate-600">تحديث الكاش باك تلقائياً لكل منتجات قسم معيّن أو كل المتجر بكبسة</p>
             </div>
             <form id="bulkCashbackForm" class="flex flex-wrap items-center gap-2">
-              <select id="bulkCat" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900">
-                <option value="الكل">كل البضاعة</option>
-                ${getStoreCats().map(c => `<option value="${c}">${c}</option>`).join('')}
+              <select id="bulkCat" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-900">
+                <optgroup label="شركات الإنترنت والتشريج">
+                  <option value="__ALFA__">🔴 ألفا بالكامل (Alfa)</option>
+                  <option value="__ALFA_GIFT__">🎁 ألفا جيفت (الشهري)</option>
+                  <option value="__ALFA_BOOSTER__">⚡ ألفا بوستر + 20 دقيقة</option>
+                  <option value="__ALFA_RECHARGE__">💳 تشريج ألفا فقط</option>
+                  <option value="__TOUCH__">🔵 تاتش بالكامل (Touch)</option>
+                  <option value="__TOUCH_MAGIC__">📶 تاتش شهري Magic</option>
+                  <option value="__TOUCH_RECHARGE__">💳 تشريج تاتش فقط</option>
+                  <option value="__USHARE__">🌐 يوشير بالكامل (Ushare)</option>
+                </optgroup>
+                <optgroup label="أقسام البضاعة بالمتجر">
+                  <option value="__STORE_ONLY__">📱 كل بضاعة المتجر (بدون تشريج)</option>
+                  ${getStoreCats().filter(c => c !== 'تشريجات إنترنت').map(c => `<option value="${escapeHtml(c)}">📦 ${escapeHtml(c)}</option>`).join('')}
+                </optgroup>
+                <option value="الكل">🌍 كل البضاعة والخدمات معاً</option>
               </select>
-              <input id="bulkPct" type="text" inputmode="decimal" min="0" max="50" value="${loyalty.cashbackPercent}" class="w-20 px-2.5 py-2 rounded-xl bg-white border border-blue-400 text-xs font-num font-bold text-slate-900" />
-              <span class="text-xs text-slate-700 font-bold">%</span>
+              <select id="bulkMode" class="px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-800">
+                <option value="percent">نسبة %</option>
+                <option value="fixed">مبلغ ثابت $</option>
+              </select>
+              <input id="bulkPct" type="text" inputmode="decimal" value="${loyalty.cashbackPercent}" placeholder="0.5" class="w-20 px-2.5 py-2 rounded-xl bg-white border border-blue-400 text-xs font-num font-bold text-slate-900 text-center" />
               <button type="submit" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold">تطبيق الآن</button>
             </form>
           </div>
@@ -1781,9 +1841,13 @@
       document.getElementById('bulkCashbackForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
+          const mode = document.getElementById('bulkMode')?.value || 'percent';
+          const val = parseDec(document.getElementById('bulkPct').value);
           const r = await adminApi('/api/admin/products/bulk-cashback', 'POST', {
             category: document.getElementById('bulkCat').value,
-            percent: parseDec(document.getElementById('bulkPct').value)
+            mode,
+            percent: mode === 'percent' ? val : 0,
+            fixedAmount: mode === 'fixed' ? val : 0
           });
           showToast(`تم تحديث الكاش باك على ${r.updated} منتج`, 'success');
           await loadAdminState();
@@ -3176,7 +3240,39 @@
         render();
         return;
       }
-            const pSubBtn = e.target.closest('.prod-sub-btn');
+                  const gcbApply = e.target.closest('.gcb-apply-btn');
+      if (gcbApply) {
+        const key = gcbApply.dataset.gcbApply;
+        const idx = gcbApply.dataset.gcbIdx;
+        const val = parseDec(document.querySelector(`[data-gcb-val="${idx}"]`)?.value);
+        const mode = document.querySelector(`[data-gcb-mode="${idx}"]`)?.value || 'percent';
+        gcbApply.disabled = true;
+        try {
+          const r = await adminApi('/api/admin/products/bulk-cashback', 'POST', {
+            category: key, mode, percent: mode === 'percent' ? val : 0, fixedAmount: mode === 'fixed' ? val : 0
+          });
+          showToast(`✓ تم تحديث الكاش باك على ${r.updated} عنصر بنجاح!`, 'success');
+          await loadAdminState(true);
+        } catch (err) { showToast(err.message, 'error'); }
+        finally { gcbApply.disabled = false; }
+        return;
+      }
+      const gcbZero = e.target.closest('.gcb-zero-btn');
+      if (gcbZero) {
+        const key = gcbZero.dataset.gcbZero;
+        if (!confirm('تصفير الكاش باك ($0) لجميع عناصر هذا القسم؟')) return;
+        gcbZero.disabled = true;
+        try {
+          const r = await adminApi('/api/admin/products/bulk-cashback', 'POST', {
+            category: key, mode: 'fixed', percent: 0, fixedAmount: 0
+          });
+          showToast(`✓ تم تصفير الكاش باك على ${r.updated} عنصر`, 'success');
+          await loadAdminState(true);
+        } catch (err) { showToast(err.message, 'error'); }
+        finally { gcbZero.disabled = false; }
+        return;
+      }
+      const pSubBtn = e.target.closest('.prod-sub-btn');
       if (pSubBtn) {
         state.prodSubSec = pSubBtn.dataset.prodSub || 'all';
         render();
