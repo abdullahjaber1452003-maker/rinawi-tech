@@ -53,7 +53,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '19';
+    const APP_VERSION = '20';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -2762,8 +2762,38 @@
       `;
     }
 
+    function renderStoreCategoriesCard(db) {
+      const curCats = getStoreCats().filter(c => c !== 'تشريجات إنترنت');
+      const prods = db.products || [];
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm sm:text-base font-black text-slate-900">🗂️ أقسام البضاعة في المتجر (Categories)</h3>
+              <p class="text-[11px] text-slate-500">تظهر هذه الأقسام للزبون تحت «خدمات التشريج» مباشرة، وتظهر لك تلقائياً عند إضافة أو تعديل البضاعة</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 mb-3">
+            ${curCats.map(c => {
+              const cnt = prods.filter(p => p.category === c).length;
+              return `
+                <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800">
+                  <span>${escapeHtml(c)}</span>
+                  <span class="font-num text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700">${cnt}</span>
+                  <button type="button" data-del-cat="${escapeHtml(c)}" class="del-store-cat-btn text-rose-500 hover:text-rose-700 font-black px-1" title="حذف القسم">✕</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input id="newStoreCatIn" type="text" placeholder="اسم القسم الجديد (مثلاً: كفرات وحماية، شواحن، سماعات...)" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-blue-600 focus:bg-white focus:outline-none text-xs font-bold text-slate-900" />
+            <button type="button" id="addStoreCatBtn" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black shadow-sm shrink-0">➕ إضافة قسم</button>
+          </div>
+        </div>
+      `;
+    }
     function renderBannerTab(db) {
-      return renderUiDesignControlCard(db) + renderBannerTabInner(db);
+      return renderStoreCategoriesCard(db) + renderUiDesignControlCard(db) + renderBannerTabInner(db);
     }
 
     function renderBannerTabInner(db) {
@@ -3018,7 +3048,36 @@
       }
     });
     document.addEventListener('click', async (e) => {
-            const pSec = e.target.closest('.prod-sec-btn');
+                  const addCatBtn = e.target.closest('#addStoreCatBtn');
+      if (addCatBtn) {
+        const inp = document.getElementById('newStoreCatIn');
+        const val = (inp?.value || '').trim();
+        if (!val) { showToast('اكتب اسم القسم الجديد أولاً', 'error'); return; }
+        const cur = getStoreCats();
+        if (cur.includes(val)) { showToast('هذا القسم موجود مسبقاً', 'error'); return; }
+        addCatBtn.disabled = true;
+        try {
+          const next = [...cur, val];
+          await adminApi('/api/admin/settings', 'PUT', { storeCategories: next });
+          showToast('✓ تمت إضافة القسم: ' + val, 'success');
+          await loadAdminState(true);
+        } catch (err) { showToast(err.message, 'error'); }
+        finally { addCatBtn.disabled = false; }
+        return;
+      }
+      const delCatBtn = e.target.closest('.del-store-cat-btn');
+      if (delCatBtn) {
+        const target = delCatBtn.dataset.delCat;
+        if (!target || !confirm('حذف قسم "' + target + '" من القائمة؟ (لن تُحذف البضاعة نفسها)')) return;
+        try {
+          const next = getStoreCats().filter(x => x !== target);
+          await adminApi('/api/admin/settings', 'PUT', { storeCategories: next });
+          showToast('✓ تم حذف القسم: ' + target, 'success');
+          await loadAdminState(true);
+        } catch (err) { showToast(err.message, 'error'); }
+        return;
+      }
+      const pSec = e.target.closest('.prod-sec-btn');
       if (pSec) {
         const targetSec = pSec.dataset.prodSec || '';
         state.prodSection = (state.prodSection === targetSec) ? '' : targetSec;
