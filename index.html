@@ -104,7 +104,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '11';
+    const APP_VERSION = '12';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -915,11 +915,21 @@
             <span class="text-[11px] text-slate-400 font-bold">اضغط على الشركة لعرض الباقات</span>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" data-recharge-prov="alfa" class="recharge-prov-btn p-3 rounded-xl border-2 transition flex items-center justify-between gap-2 ${activeProv === 'alfa' ? 'border-rose-600 bg-rose-50 shadow-sm' : 'border-slate-200 bg-slate-50 hover:border-rose-300'}">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-black">alfa</span>
-                <span class="text-xs sm:text-sm font-black text-slate-900">خدمات ألفا</span>
+            <button type="button" data-recharge-prov="alfa" class="recharge-prov-btn py-2.5 px-3 rounded-xl transition flex items-center justify-between gap-2 shadow-sm ${activeProv === 'alfa' ? 'bg-rose-700 text-white ring-2 ring-rose-300' : 'bg-gradient-to-l from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white'}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded bg-white/20 text-white text-[11px] font-black shrink-0">alfa</span>
+                <span class="text-xs sm:text-sm font-black truncate">خدمات ألفا</span>
               </div>
+              <span class="text-[11px] font-num font-bold bg-black/15 px-1.5 py-0.5 rounded-full">${alfaCards.length}</span>
+            </button>
+            <button type="button" data-recharge-prov="touch" class="recharge-prov-btn py-2.5 px-3 rounded-xl transition flex items-center justify-between gap-2 shadow-sm ${activeProv === 'touch' ? 'bg-blue-800 text-white ring-2 ring-sky-300' : 'bg-gradient-to-l from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white'}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded bg-white/20 text-white text-[11px] font-black shrink-0">touch</span>
+                <span class="text-xs sm:text-sm font-black truncate">خدمات تاتش</span>
+              </div>
+              <span class="text-[11px] font-num font-bold bg-black/15 px-1.5 py-0.5 rounded-full">${touchCards.length}</span>
+            </button>
+          </div>
               <span class="text-[11px] font-num font-bold text-rose-700">${alfaCards.length}</span>
             </button>
             <button type="button" data-recharge-prov="touch" class="recharge-prov-btn p-3 rounded-xl border-2 transition flex items-center justify-between gap-2 ${activeProv === 'touch' ? 'border-blue-600 bg-sky-50 shadow-sm' : 'border-slate-200 bg-slate-50 hover:border-blue-300'}">
@@ -996,27 +1006,33 @@
               const badge = p.status === 'متوفر' ? 'bg-emerald-600 text-white' : p.status === 'آخر قطعة' ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white';
               const wa = buildWhatsAppUrl(`مرحباً Rinawi Tech، أرغب بطلب: ${p.name} — السعر: ${formatUSD(p.price)}`);
               return `
-                <article class="clean-card rounded-2xl overflow-hidden flex flex-col hover:border-blue-300 transition ${p.featured ? 'ring-2 ring-sky-400/60' : ''}">
-                  <button type="button" data-open-prod="${p.id}" class="open-prod-btn text-right block w-full relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                    <img src="${escapeHtml(p.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-45 grayscale' : ''}" />
-                    <span class="absolute top-2 right-2 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full shadow-sm ${badge}">${escapeHtml(p.status)}</span>
-                    ${p.featured ? `<span class="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shadow-sm">⭐</span>` : ''}
-                    ${Number(p.cashback) > 0 ? `<span class="absolute bottom-2 left-2 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-700/95 text-white shadow">+${formatUSD(p.cashback)} كاش باك</span>` : ''}
-                  </button>
-                  <div class="p-3 sm:p-4 flex flex-col flex-1 justify-between gap-2.5">
-                    <button type="button" data-open-prod="${p.id}" class="open-prod-btn text-right">
-                      <span class="text-[10px] sm:text-[11px] font-bold text-blue-600 block">${escapeHtml(p.category)}</span>
-                      <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5 leading-snug line-clamp-2">${escapeHtml(p.name)}</h3>
+                <article class="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-200/90 shadow-sm hover:shadow-md hover:border-blue-300 transition flex flex-col justify-between gap-2.5 ${p.featured ? 'ring-2 ring-sky-400/70' : ''}">
+                  <div class="relative rounded-xl bg-sky-50/90 aspect-[4/3] overflow-hidden">
+                    <button type="button" data-open-prod="${p.id}" class="open-prod-btn block w-full h-full">
+                      <img src="${escapeHtml(p.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-45 grayscale' : ''}" />
                     </button>
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <span class="pointer-events-none absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm ${badge}">${escapeHtml(p.status)}</span>
+                    ${!out ? `<button type="button" data-add-cart="${p.id}" title="أضف للسلة" class="add-cart-btn absolute top-2 left-2 w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-md flex items-center justify-center text-lg font-black leading-none transition z-10">+</button>` : ''}
+                    ${p.featured ? `<span class="pointer-events-none absolute bottom-2 right-2 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shadow-sm">⭐ مميز</span>` : ''}
+                  </div>
+
+                  <div class="flex flex-col flex-1 justify-between gap-2 px-0.5">
+                    <button type="button" data-open-prod="${p.id}" class="open-prod-btn text-right space-y-1">
+                      <div class="flex flex-wrap items-center gap-1">
+                        ${Number(p.cashback) > 0 ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-gradient-to-l from-amber-400 to-rose-500 text-white shadow-sm">كاش باك +${formatUSD(p.cashback)}</span>` : `<span class="text-[10px] font-bold text-blue-600">${escapeHtml(p.category)}</span>`}
+                      </div>
+                      <h3 class="text-xs sm:text-sm font-black text-slate-900 leading-snug line-clamp-2">${escapeHtml(p.name)}</h3>
+                    </button>
+
+                    <div class="space-y-2 pt-1">
                       <div class="flex items-baseline gap-1.5">
-                        <span class="font-num text-base sm:text-lg font-black text-slate-900">${formatUSD(p.price)}</span>
+                        <span class="font-num text-lg sm:text-xl font-black text-slate-950 leading-none">${formatUSD(p.price)}</span>
                         ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-[11px] line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
                       </div>
-                      ${out ? `<span class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-[11px] font-bold text-center">نفد</span>` : `<div class="flex items-center gap-1">
-                        <button type="button" data-add-cart="${p.id}" class="add-cart-btn px-2 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold">+ سلة</button>
-                        <button type="button" data-quick-order="${p.id}" class="quick-order-btn px-2.5 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-bold shadow-sm">اطلب</button>
-                      </div>`}
+                      ${out
+                        ? `<span class="block w-full py-2 rounded-full bg-slate-100 text-slate-400 text-xs font-bold text-center">غير متوفر</span>`
+                        : `<button type="button" data-quick-order="${p.id}" class="quick-order-btn w-full py-2 rounded-full bg-gradient-to-l from-blue-700 via-blue-600 to-sky-500 hover:from-blue-800 hover:to-sky-600 active:scale-[0.98] text-white text-xs font-extrabold shadow-md shadow-blue-600/20 transition">اطلب الآن</button>`
+                      }
                     </div>
                   </div>
                 </article>
