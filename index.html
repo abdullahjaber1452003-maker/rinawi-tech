@@ -49,7 +49,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-10 h-10 rounded-full border border-sky-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v27</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v28</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -110,7 +110,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '27';
+    const APP_VERSION = '28';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1227,8 +1227,12 @@
       const p = (state.data.products || []).find(x => x.id === prodId);
       if (!p) return;
       const out = p.status === 'نفد';
+      const variants = Array.isArray(p.variants) ? p.variants.filter(v => v && v.label && Number(v.price) > 0) : [];
+      let selectedVariant = variants.length ? variants[0] : null;
+      const curPrice = () => selectedVariant ? Number(selectedVariant.price) : (Number(p.price) || 0);
+      const curName = () => selectedVariant ? `${p.name} (${selectedVariant.label})` : p.name;
       const badge = p.status === 'متوفر' ? 'bg-emerald-600 text-white' : p.status === 'آخر قطعة' ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white';
-      const wa = buildWhatsAppUrl(`مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${p.name}\n• السعر: ${formatUSD(p.price)}`);
+      const wa = buildWhatsAppUrl(`مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${curName()}\n• السعر: ${formatUSD(curPrice())}`);
       openModal(`
         <div class="space-y-4">
           <div class="relative rounded-2xl overflow-hidden bg-slate-100 aspect-[4/3]">
@@ -1241,9 +1245,21 @@
             <h3 class="text-lg font-black text-slate-900 mt-0.5 leading-snug">${escapeHtml(p.name)}</h3>
             ${(p.specs && !extractActSms(p.specs)) ? `<p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed bg-slate-50 border border-slate-100 rounded-xl p-3">${escapeHtml(p.specs)}</p>` : ''}
           </div>
+          ${variants.length ? `
+            <div class="space-y-1.5">
+              <span class="text-[11px] font-extrabold text-slate-600">اختر الخيار (السعة / اللون):</span>
+              <div class="flex flex-wrap gap-1.5" id="prodVariantsWrap">
+                ${variants.map((v, i) => `
+                  <button type="button" data-var-idx="${i}" class="prod-var-btn px-3 py-1.5 rounded-xl border text-xs font-extrabold transition ${i === 0 ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-400'}">
+                    ${escapeHtml(v.label)} • <span class="font-num">${formatUSD(v.price)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
           <div class="flex items-center justify-between gap-2 bg-sky-50/70 border border-sky-200 rounded-xl p-3.5">
             <div class="flex items-baseline gap-2">
-              <span class="font-num text-2xl font-black text-slate-900">${formatUSD(p.price)}</span>
+              <span id="modalProdPriceVal" class="font-num text-2xl font-black text-slate-900">${formatUSD(curPrice())}</span>
               ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-sm line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
             </div>
             ${Number(p.cashback) > 0 ? `<span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-700 text-white">تكسب ${formatUSD(p.cashback)} كاش باك</span>` : ''}
@@ -1314,11 +1330,22 @@
             : ('كاش عند الاستلام: ' + formatUSDFixed(p.price));
         });
       }
+      document.querySelectorAll('.prod-var-btn').forEach(vb => vb.addEventListener('click', () => {
+        const i = Number(vb.dataset.varIdx) || 0;
+        selectedVariant = variants[i] || null;
+        document.querySelectorAll('.prod-var-btn').forEach((b, bi) => {
+          b.className = 'prod-var-btn px-3 py-1.5 rounded-xl border text-xs font-extrabold transition ' + (bi === i ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-400');
+        });
+        const pv = document.getElementById('modalProdPriceVal');
+        if (pv) pv.textContent = formatUSD(curPrice());
+      }));
       document.getElementById('modalOrderNowBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('modalOrderNowBtn');
-        const useBal = document.getElementById('prodUseBalCb')?.checked ? Math.min(Number(state.data.customer?.balance) || 0, Number(p.price) || 0) : 0;
+        const finalPrice = curPrice();
+        const finalName = curName();
+        const useBal = document.getElementById('prodUseBalCb')?.checked ? Math.min(Number(state.data.customer?.balance) || 0, finalPrice) : 0;
         if (btn) { btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...'; }
-        const ok = await submitDirectOrder([{ id: p.id, name: p.name, price: p.price, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${p.name}\n• السعر: ${formatUSD(p.price)}`, false, useBal);
+        const ok = await submitDirectOrder([{ id: p.id, name: finalName, price: finalPrice, cashback: p.cashback, qty: 1 }], `مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${finalName}\n• السعر: ${formatUSD(finalPrice)}`, false, useBal);
         if (!ok && btn) { btn.disabled = false; btn.textContent = '⚡ اطلبه الآن'; }
       });
       document.getElementById('modalAddCartBtn')?.addEventListener('click', () => {
@@ -1948,7 +1975,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=27').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=28').catch(() => {});
       });
     }
 

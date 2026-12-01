@@ -174,6 +174,8 @@ function ensureSettingsDefaults(db) {
   if (!Array.isArray(db.notifications)) db.notifications = [];
   if (!Array.isArray(db.orders)) db.orders = [];
   if (!Array.isArray(db.subscriptions)) db.subscriptions = [];
+  if (!Array.isArray(db.expenses)) db.expenses = [];
+  if (!Array.isArray(db.debts)) db.debts = [];
   return db;
 }
 
@@ -213,6 +215,11 @@ function sanitizeProductsForClient(products) {
     cashback: Number(p.cashback) || 0,
     featured: Boolean(p.featured),
     image: p.image || 'assets/phones.jpg',
+    variants: Array.isArray(p.variants) ? p.variants.map(v => ({
+      label: String(v.label || '').trim(),
+      price: Number(v.price) || 0,
+      oldPrice: Number(v.oldPrice) || 0,
+    })).filter(v => v.label && v.price > 0) : [],
   }));
 }
 
@@ -266,8 +273,8 @@ function computeCustomerTier(db, phone) {
   };
 }
 
-function sanitizeCustomerForClient(c, db = null) {
-  return {
+function sanitizeCustomerForClient(c, db = null, includePrivate = false) {
+  const baseObj = {
     id: c.id,
     name: c.name,
     phone: c.phone,
@@ -277,6 +284,11 @@ function sanitizeCustomerForClient(c, db = null) {
     hasPin: Boolean(c.pin),
     tier: db ? computeCustomerTier(db, c.phone) : null,
   };
+  if (includePrivate) {
+    baseObj.notes = String(c.notes || '');
+    baseObj.tags = Array.isArray(c.tags) ? c.tags : [];
+  }
+  return baseObj;
 }
 
 function buildCustomerBundle(db, customer) {
@@ -540,7 +552,7 @@ export default {
         if (request.method === 'GET' && path === '/api/admin/state') {
           return json({
             settings: db.settings,
-            customers: db.customers.map(c => sanitizeCustomerForClient(c, db)),
+            customers: db.customers.map(c => sanitizeCustomerForClient(c, db, true)),
             products: db.products,
             repairs: db.repairs,
             warranties: db.warranties,
@@ -550,6 +562,8 @@ export default {
             notifications: db.notifications.slice(0, 40),
             orders: db.orders.slice(0, 60),
             subscriptions: db.subscriptions,
+            expenses: db.expenses.slice(0, 200),
+            debts: db.debts.slice(0, 200),
           });
         }
 
@@ -679,6 +693,8 @@ export default {
           if (request.method === 'PATCH') {
             const body = await request.json().catch(() => ({}));
             if (body.name !== undefined && String(body.name).trim()) cust.name = String(body.name).trim();
+            if (body.notes !== undefined) cust.notes = String(body.notes || '').trim();
+            if (Array.isArray(body.tags)) cust.tags = body.tags.map(t => String(t || '').trim()).filter(Boolean).slice(0, 10);
             if (body.resetPin) {
               cust.pin = '';
               cust.sessionToken = randomToken();
@@ -974,6 +990,11 @@ export default {
             status: String(body.status || 'متوفر'),
             featured: Boolean(body.featured),
             image: String(body.image || 'assets/phones.jpg'),
+            variants: Array.isArray(body.variants) ? body.variants.map(v => ({
+              label: String(v.label || '').trim(),
+              price: Math.max(0, Number(v.price) || 0),
+              oldPrice: Math.max(0, Number(v.oldPrice) || 0),
+            })).filter(v => v.label && v.price > 0) : [],
           };
           if (!prod.name || prod.price <= 0) return json({ error: 'يرجى إدخال اسم وسعر صحيح للمنتج' }, 400);
           db.products.unshift(prod);
@@ -1008,6 +1029,13 @@ export default {
             if (body.status !== undefined) prod.status = String(body.status);
             if (body.featured !== undefined) prod.featured = Boolean(body.featured);
             if (body.image !== undefined && String(body.image).trim()) prod.image = String(body.image).trim();
+            if (Array.isArray(body.variants)) {
+              prod.variants = body.variants.map(v => ({
+                label: String(v.label || '').trim(),
+                price: Math.max(0, Number(v.price) || 0),
+                oldPrice: Math.max(0, Number(v.oldPrice) || 0),
+              })).filter(v => v.label && v.price > 0);
+            }
             await saveDB(env, db);
             return json({ ok: true, product: prod });
           }
@@ -1404,6 +1432,157 @@ export default {
         if (request.method === 'DELETE' && path.startsWith('/api/admin/subscriptions/')) {
           const id = decodeURIComponent(path.replace('/api/admin/subscriptions/', ''));
           db.subscriptions = db.subscriptions.filter(s => s.id !== id);
+          await saveDB(env, db);
+          return json({ ok: true });
+        }
+
+        // Expenses & Stock Purchases (رأس المال المدفوع على البضاعة + المصاريف اليومية)
+        if (request.method === 'POST' && path === '/api/admin/expenses') {
+          const body = await request.json().catch(() => ({}));
+          const type = body.type === 'stock_purchase' ? 'stock_purchase' : 'expense';
+          const title = String(body.title || '').trim();
+          const category = String(body.category || (type === 'stock_purchase' ? 'إكسسوارات' : 'مصروف يومي')).trim();
+          const qty = Math.max(1, Number(body.qty) || 1);
+          const unitCost = Math.max(0, Number(body.unitCost) || 0);
+          const unitSell = Math.max(0, Number(body.unitSell) || 0);
+          const totalCost = body.totalCost !== undefined && Number(body.totalCost) > 0
+            ? Number(Number(body.totalCost).toFixed(2))
+            : Number((unitCost * qty).toFixed(2));
+          const effUnitCost = qty > 0 ? Number((totalCost / qty).toFixed(2)) : unitCost;
+          const expectedRevenue = type === 'stock_purchase' ? Number((unitSell * qty).toFixed(2)) : 0;
+          const expectedProfit = type === 'stock_purchase' ? Number((expectedRevenue - totalCost).toFixed(2)) : 0;
+          const date = String(body.date || todayISO()).slice(0, 10);
+          if (!title || totalCost <= 0) return json({ error: 'يرجى إدخال الوصف والمبلغ المدفوع' }, 400);
+
+          const rec = {
+            id: 'EXP-' + Date.now(),
+            type,
+            title,
+            category,
+            qty,
+            unitCost: effUnitCost,
+            unitSell,
+            totalCost,
+            expectedRevenue,
+            expectedProfit,
+            notes: String(body.notes || '').trim(),
+            date,
+            createdAt: new Date().toISOString(),
+          };
+          db.expenses.unshift(rec);
+          db.expenses = db.expenses.slice(0, 300);
+
+          if (type === 'stock_purchase' && body.addToStore && unitSell > 0) {
+            const existing = db.products.find(p => String(p.name || '').trim().toLowerCase() === title.toLowerCase());
+            if (existing) {
+              existing.costPrice = effUnitCost;
+              existing.price = unitSell;
+              existing.stockQty = (Number(existing.stockQty) || 0) + qty;
+              if (existing.status === 'نفد') existing.status = 'متوفر';
+            } else {
+              db.products.unshift({
+                id: 'PRD-' + Date.now(),
+                name: title,
+                category,
+                price: unitSell,
+                costPrice: effUnitCost,
+                stockQty: qty,
+                oldPrice: 0,
+                specs: String(body.notes || '').trim(),
+                cashback: 0,
+                status: 'متوفر',
+                featured: false,
+                image: 'assets/phones.jpg',
+                variants: [],
+              });
+            }
+          }
+
+          await saveDB(env, db);
+          return json({ ok: true, expense: rec });
+        }
+
+        if (request.method === 'DELETE' && path.startsWith('/api/admin/expenses/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/expenses/', ''));
+          db.expenses = db.expenses.filter(x => x.id !== id);
+          await saveDB(env, db);
+          return json({ ok: true });
+        }
+
+        // Debts & Deposits Ledger (دفتر الديون والعربون)
+        if (request.method === 'POST' && path === '/api/admin/debts') {
+          const body = await request.json().catch(() => ({}));
+          const phone = normalizePhone(body.customerPhone);
+          const cust = db.customers.find(c => c.phone === phone);
+          const customerName = cust ? cust.name : String(body.customerName || phone).trim();
+          const title = String(body.title || '').trim();
+          const type = body.type === 'deposit' ? 'deposit' : 'debt';
+          const totalAmount = Math.max(0, Number(body.totalAmount) || 0);
+          const paidAmount = Math.max(0, Math.min(totalAmount, Number(body.paidAmount) || 0));
+          const remainingAmount = Number((totalAmount - paidAmount).toFixed(2));
+          if (!customerName || !title || totalAmount <= 0) return json({ error: 'يرجى إدخال اسم الزبون والبيان والمبلغ الإجمالي' }, 400);
+
+          const rec = {
+            id: 'DBT-' + Math.floor(1000 + Math.random() * 9000),
+            customerPhone: phone,
+            customerName,
+            type,
+            title,
+            totalAmount: Number(totalAmount.toFixed(2)),
+            paidAmount: Number(paidAmount.toFixed(2)),
+            remainingAmount,
+            dueDate: String(body.dueDate || '').slice(0, 10),
+            notes: String(body.notes || '').trim(),
+            status: remainingAmount <= 0 ? 'settled' : 'open',
+            createdAt: new Date().toISOString(),
+            settledAt: remainingAmount <= 0 ? todayISO() : '',
+          };
+          db.debts.unshift(rec);
+          db.debts = db.debts.slice(0, 300);
+          if (phone && remainingAmount > 0) {
+            pushNotification(
+              db,
+              phone,
+              type === 'deposit' ? `📝 تم تسجيل عربون: ${title}` : `📒 تم تسجيل حساب مفتوح: ${title}`,
+              `الإجمالي $${rec.totalAmount} • المدفوع $${rec.paidAmount} • المتبقي $${rec.remainingAmount}`,
+              'info'
+            );
+          }
+          await saveDB(env, db);
+          return json({ ok: true, debt: rec });
+        }
+
+        if (request.method === 'POST' && path.startsWith('/api/admin/debts/') && path.endsWith('/pay')) {
+          const id = decodeURIComponent(path.replace('/api/admin/debts/', '').replace('/pay', ''));
+          const body = await request.json().catch(() => ({}));
+          const rec = db.debts.find(d => d.id === id);
+          if (!rec) return json({ error: 'السجل غير موجود' }, 404);
+          const payAmt = Math.max(0, Number(body.amount) || 0);
+          if (payAmt <= 0) return json({ error: 'يرجى إدخال مبلغ دفعة صحيح' }, 400);
+          rec.paidAmount = Number(Math.min(rec.totalAmount, (Number(rec.paidAmount) || 0) + payAmt).toFixed(2));
+          rec.remainingAmount = Math.max(0, Number((rec.totalAmount - rec.paidAmount).toFixed(2)));
+          if (rec.remainingAmount <= 0) {
+            rec.status = 'settled';
+            rec.settledAt = todayISO();
+          }
+          if (rec.customerPhone) {
+            pushNotification(
+              db,
+              rec.customerPhone,
+              rec.status === 'settled' ? `✓ تم تسديد الحساب بالكامل: ${rec.title}` : `💵 تم استلام دفعة على: ${rec.title}`,
+              rec.status === 'settled'
+                ? 'شكراً لك! تم إغلاق الحساب بنجاح.'
+                : `تم دفع $${payAmt.toFixed(2)} • المتبقي الآن $${rec.remainingAmount.toFixed(2)}`,
+              'info'
+            );
+          }
+          await saveDB(env, db);
+          return json({ ok: true, debt: rec });
+        }
+
+        if (request.method === 'DELETE' && path.startsWith('/api/admin/debts/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/debts/', ''));
+          db.debts = db.debts.filter(d => d.id !== id);
           await saveDB(env, db);
           return json({ ok: true });
         }
