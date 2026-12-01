@@ -36,11 +36,21 @@ function randomToken() {
 }
 
 const DEFAULT_LOYALTY = {
-  cashbackPercent: 3,   // % تلقائي للإكسسوارات والصيانة
-  minRedeemUsd: 10,     // الحد الأدنى لاستخدام الرصيد ($)
-  welcomeGiftUsd: 1,    // هدية الترحيب للزبون الجديد ($)
-  referralBonusUsd: 2,  // مكافأة الإحالة ($)
+  cashbackPercent: 3,
+  minRedeemUsd: 10,
+  welcomeGiftUsd: 1,
+  referralBonusUsd: 2,
 };
+
+const DEFAULT_TIERS = [
+  { id: 'bronze', name: 'برونزي', icon: '🥉', minSpent: 0, bonusPercent: 0 },
+  { id: 'silver', name: 'فضي', icon: '🥈', minSpent: 100, bonusPercent: 0.5 },
+  { id: 'gold', name: 'ذهبي', icon: '🥇', minSpent: 300, bonusPercent: 1.0 },
+  { id: 'platinum', name: 'بلاتيني VIP', icon: '💎', minSpent: 700, bonusPercent: 1.5 },
+];
+
+const DEFAULT_STORE_CATS = ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'تشريجات إنترنت', 'صيانة وشاشات'];
+const DEFAULT_REPAIR_CATS = ['شاشات', 'بطاريات', 'شحن ومداخل', 'سوفتوير', 'لابتوب', 'أخرى'];
 
 function createInitialDB() {
   return {
@@ -127,6 +137,13 @@ function ensureSettingsDefaults(db) {
   };
   if (!db.settings.banner) db.settings.banner = createInitialDB().settings.banner;
   if (!db.settings.whishNumber) db.settings.whishNumber = '76426252';
+  if (!db.settings.shopName) db.settings.shopName = 'Rinawi Tech';
+  if (!db.settings.shopTagline) db.settings.shopTagline = 'موبايلات • صيانة • كارت الولاء';
+  if (!db.settings.cardTitle) db.settings.cardTitle = 'Rinawi Tech VIP';
+  if (!db.settings.cardTheme) db.settings.cardTheme = 'blue';
+  if (!Array.isArray(db.settings.tiers) || !db.settings.tiers.length) db.settings.tiers = JSON.parse(JSON.stringify(DEFAULT_TIERS));
+  if (!Array.isArray(db.settings.storeCategories) || !db.settings.storeCategories.length) db.settings.storeCategories = [...DEFAULT_STORE_CATS];
+  if (!Array.isArray(db.settings.repairCategories) || !db.settings.repairCategories.length) db.settings.repairCategories = [...DEFAULT_REPAIR_CATS];
   if (!Array.isArray(db.customers)) db.customers = [];
   if (!Array.isArray(db.products)) db.products = [];
   if (!Array.isArray(db.repairs)) db.repairs = [];
@@ -190,14 +207,10 @@ function pushNotification(db, target, title, body, kind = 'info') {
   db.notifications = db.notifications.slice(0, 120);
 }
 
-const LOYALTY_TIERS = [
-  { id: 'bronze', name: 'برونزي', icon: '🥉', minSpent: 0, bonusPercent: 0 },
-  { id: 'silver', name: 'فضي', icon: '🥈', minSpent: 100, bonusPercent: 0.5 },
-  { id: 'gold', name: 'ذهبي', icon: '🥇', minSpent: 300, bonusPercent: 1.0 },
-  { id: 'platinum', name: 'بلاتيني VIP', icon: '💎', minSpent: 700, bonusPercent: 1.5 },
-];
-
 function computeCustomerTier(db, phone) {
+  const tiers = (Array.isArray(db.settings?.tiers) && db.settings.tiers.length ? db.settings.tiers : DEFAULT_TIERS)
+    .slice()
+    .sort((a, b) => (Number(a.minSpent) || 0) - (Number(b.minSpent) || 0));
   const totalSpent = Number((db.transactions || [])
     .filter(t => t.customerPhone === phone)
     .reduce((s, t) => s + (Number(t.invoiceAmount) || 0), 0)
@@ -205,11 +218,11 @@ function computeCustomerTier(db, phone) {
   const basePct = Number(db.settings?.loyalty?.cashbackPercent ?? 3);
 
   let tierIdx = 0;
-  for (let i = 0; i < LOYALTY_TIERS.length; i++) {
-    if (totalSpent >= LOYALTY_TIERS[i].minSpent) tierIdx = i;
+  for (let i = 0; i < tiers.length; i++) {
+    if (totalSpent >= (Number(tiers[i].minSpent) || 0)) tierIdx = i;
   }
-  const cur = LOYALTY_TIERS[tierIdx];
-  const next = LOYALTY_TIERS[tierIdx + 1] || null;
+  const cur = tiers[tierIdx] || DEFAULT_TIERS[0];
+  const next = tiers[tierIdx + 1] || null;
   const effectivePercent = Number((basePct + cur.bonusPercent).toFixed(2));
   const remainingToNext = next ? Math.max(0, Number((next.minSpent - totalSpent).toFixed(2))) : 0;
   const progressPct = next
@@ -525,6 +538,25 @@ export default {
               welcomeGiftUsd: Math.max(0, Number(body.loyalty.welcomeGiftUsd) || 0),
               referralBonusUsd: Math.max(0, Number(body.loyalty.referralBonusUsd) || 0),
             };
+          }
+          if (body.shopName !== undefined && String(body.shopName).trim()) db.settings.shopName = String(body.shopName).trim();
+          if (body.shopTagline !== undefined) db.settings.shopTagline = String(body.shopTagline).trim();
+          if (body.cardTitle !== undefined && String(body.cardTitle).trim()) db.settings.cardTitle = String(body.cardTitle).trim();
+          if (body.cardTheme !== undefined) db.settings.cardTheme = String(body.cardTheme).trim() || 'blue';
+          if (Array.isArray(body.tiers) && body.tiers.length) {
+            db.settings.tiers = body.tiers.map((t, i) => ({
+              id: String(t.id || ('tier_' + i)),
+              name: String(t.name || '').trim() || ('مستوى ' + (i + 1)),
+              icon: String(t.icon || '⭐').trim(),
+              minSpent: Math.max(0, Number(t.minSpent) || 0),
+              bonusPercent: Math.max(0, Math.min(50, Number(t.bonusPercent) || 0)),
+            }));
+          }
+          if (Array.isArray(body.storeCategories) && body.storeCategories.length) {
+            db.settings.storeCategories = body.storeCategories.map(s => String(s || '').trim()).filter(Boolean);
+          }
+          if (Array.isArray(body.repairCategories) && body.repairCategories.length) {
+            db.settings.repairCategories = body.repairCategories.map(s => String(s || '').trim()).filter(Boolean);
           }
           await saveDB(env, db);
           return json({ ok: true, settings: db.settings });
