@@ -11,7 +11,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="config.js?v=3"></script>
+  <script src="config.js?v=6"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
@@ -795,6 +795,16 @@
               <div>• يحصل الزبون الجديد على <strong id="prevWelText" class="font-num text-emerald-700">${formatUSD(loyalty.welcomeGiftUsd)}</strong> هدية ترحيب.</div>
               <div>• مكافأة دعوة صديق: <strong id="prevRefText" class="font-num text-blue-700">${formatUSD(loyalty.referralBonusUsd)}</strong>.</div>
             </div>
+
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5 text-xs space-y-2">
+              <div class="font-extrabold text-slate-900">🏆 مستويات الولاء التلقائية (تزيد الكاش باك تلقائياً):</div>
+              <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-100">🥉 <strong>برونزي</strong> ($0+): <span class="font-num font-bold text-blue-700">${loyalty.cashbackPercent}%</span></div>
+                <div class="p-2 rounded-lg bg-slate-50 border border-slate-100">🥈 <strong>فضي</strong> ($100+): <span class="font-num font-bold text-blue-700">${(Number(loyalty.cashbackPercent) + 0.5).toFixed(1)}%</span></div>
+                <div class="p-2 rounded-lg bg-amber-50/60 border border-amber-200">🥇 <strong>ذهبي</strong> ($300+): <span class="font-num font-bold text-amber-800">${(Number(loyalty.cashbackPercent) + 1.0).toFixed(1)}%</span></div>
+                <div class="p-2 rounded-lg bg-sky-50 border border-sky-200">💎 <strong>بلاتيني</strong> ($700+): <span class="font-num font-bold text-blue-800">${(Number(loyalty.cashbackPercent) + 1.5).toFixed(1)}%</span></div>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -945,6 +955,7 @@
                       <button type="button" data-profile="${escapeHtml(c.phone)}" class="profile-btn text-right text-sm font-extrabold text-blue-900 hover:text-blue-600 hover:underline">${escapeHtml(c.name)} <span class="font-num text-xs text-slate-500 font-normal">(${escapeHtml(c.phone)})</span> <span class="font-num text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600">${escapeHtml(c.id || '')}</span></button>
                       <div class="flex flex-wrap items-center gap-1.5 mt-1">
                         <span class="text-xs text-emerald-700 font-num font-bold">الرصيد: ${formatUSDFixed(c.balance)}</span>
+                        ${c.tier ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">${escapeHtml(c.tier.icon)} ${escapeHtml(c.tier.name)} (${c.tier.effectivePercent}%)</span>` : ''}
                         ${Number(c.balance) >= Number(loyalty.minRedeemUsd)
                           ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">✓ مؤهّل للاستخدام</span>`
                           : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">أقل من الحد الأدنى (${formatUSD(loyalty.minRedeemUsd)})</span>`

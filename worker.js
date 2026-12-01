@@ -190,7 +190,49 @@ function pushNotification(db, target, title, body, kind = 'info') {
   db.notifications = db.notifications.slice(0, 120);
 }
 
-function sanitizeCustomerForClient(c) {
+const LOYALTY_TIERS = [
+  { id: 'bronze', name: 'برونزي', icon: '🥉', minSpent: 0, bonusPercent: 0 },
+  { id: 'silver', name: 'فضي', icon: '🥈', minSpent: 100, bonusPercent: 0.5 },
+  { id: 'gold', name: 'ذهبي', icon: '🥇', minSpent: 300, bonusPercent: 1.0 },
+  { id: 'platinum', name: 'بلاتيني VIP', icon: '💎', minSpent: 700, bonusPercent: 1.5 },
+];
+
+function computeCustomerTier(db, phone) {
+  const totalSpent = Number((db.transactions || [])
+    .filter(t => t.customerPhone === phone)
+    .reduce((s, t) => s + (Number(t.invoiceAmount) || 0), 0)
+    .toFixed(2));
+  const basePct = Number(db.settings?.loyalty?.cashbackPercent ?? 3);
+
+  let tierIdx = 0;
+  for (let i = 0; i < LOYALTY_TIERS.length; i++) {
+    if (totalSpent >= LOYALTY_TIERS[i].minSpent) tierIdx = i;
+  }
+  const cur = LOYALTY_TIERS[tierIdx];
+  const next = LOYALTY_TIERS[tierIdx + 1] || null;
+  const effectivePercent = Number((basePct + cur.bonusPercent).toFixed(2));
+  const remainingToNext = next ? Math.max(0, Number((next.minSpent - totalSpent).toFixed(2))) : 0;
+  const progressPct = next
+    ? Math.min(100, Math.round(((totalSpent - cur.minSpent) / Math.max(1, next.minSpent - cur.minSpent)) * 100))
+    : 100;
+
+  return {
+    id: cur.id,
+    name: cur.name,
+    icon: cur.icon,
+    bonusPercent: cur.bonusPercent,
+    effectivePercent,
+    totalSpent,
+    nextTierName: next ? next.name : null,
+    nextTierIcon: next ? next.icon : null,
+    nextTierMin: next ? next.minSpent : null,
+    nextTierBonus: next ? next.bonusPercent : null,
+    remainingToNext,
+    progressPct,
+  };
+}
+
+function sanitizeCustomerForClient(c, db = null) {
   return {
     id: c.id,
     name: c.name,
@@ -199,6 +241,7 @@ function sanitizeCustomerForClient(c) {
     referralCode: c.referralCode,
     joinedAt: c.joinedAt,
     hasPin: Boolean(c.pin),
+    tier: db ? computeCustomerTier(db, c.phone) : null,
   };
 }
 
@@ -206,7 +249,7 @@ function buildCustomerBundle(db, customer) {
   return {
     settings: db.settings,
     products: sanitizeProductsForClient(db.products),
-    customer: sanitizeCustomerForClient(customer),
+    customer: sanitizeCustomerForClient(customer, db),
     repairs: db.repairs.filter(r => r.customerPhone === customer.phone),
     warranties: db.warranties.filter(w => w.customerPhone === customer.phone),
     transactions: db.transactions.filter(t => t.customerPhone === customer.phone),
@@ -447,7 +490,7 @@ export default {
         if (request.method === 'GET' && path === '/api/admin/state') {
           return json({
             settings: db.settings,
-            customers: db.customers.map(sanitizeCustomerForClient),
+            customers: db.customers.map(c => sanitizeCustomerForClient(c, db)),
             products: db.products,
             repairs: db.repairs,
             warranties: db.warranties,
@@ -565,7 +608,10 @@ export default {
           const phone = normalizePhone(body.phone);
           const amount = Number(body.amount) || 0;
           const mode = body.mode === 'fixed' ? 'fixed' : 'percent';
-          const customPercent = body.percent !== undefined ? Number(body.percent) : Number(db.settings.loyalty.cashbackPercent);
+          const custObjForTier = db.customers.find(c => c.phone === phone);
+          const tierInfo = custObjForTier ? computeCustomerTier(db, phone) : { bonusPercent: 0, name: 'برونزي' };
+          const basePctInput = body.percent !== undefined ? Number(body.percent) : Number(db.settings.loyalty.cashbackPercent);
+          const customPercent = Number((basePctInput + (body.includeTierBonus === false ? 0 : (tierInfo.bonusPercent || 0))).toFixed(2));
           const fixedCredit = Number(body.fixedCredit) || 0;
 
           const cust = db.customers.find(c => c.phone === phone);
