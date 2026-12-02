@@ -32,20 +32,20 @@
       const dist = haversineMeters(pos.coords.latitude, pos.coords.longitude, Number(locCfg.lat), Number(locCfg.lng));
       if (dist <= (Number(locCfg.radiusMeters) || 500)) {
         localStorage.setItem('rinawi_prox_last', String(Date.now()));
-        const balTxt = cust ? ` رصيدك الحالي $${Number(cust.balance || 0).toFixed(2)}.` : '';
-        const msg = (locCfg.welcomeMsg || '📍 أنت قريب من Rinawi Tech!') + balTxt;
+        const balTxt = cust ? (' \u0631\u0635\u064a\u062f\u0643 \u0627\u0644\u062d\u0627\u0644\u064a $' + Number(cust.balance || 0).toFixed(2) + '.') : '';
+        const msg = (locCfg.welcomeMsg || '\ud83d\udccd \u0623\u0646\u062a \u0642\u0631\u064a\u0628 \u0645\u0646 Rinawi Tech!') + balTxt;
         if ('Notification' in window && Notification.permission === 'granted') {
-          try { new Notification('Rinawi Tech 📍', { body: msg }); } catch {}
+          try { new Notification('Rinawi Tech \ud83d\udccd', { body: msg }); } catch {}
         }
         const bar = document.createElement('div');
         bar.className = 'fixed top-3 left-3 right-3 z-50 max-w-md mx-auto bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-2 text-xs';
-        bar.innerHTML = `<div><b class="block text-sm">📍 أنت قريب من المحل!</b><span>${esc(msg)}</span></div><div class="flex gap-1.5 shrink-0">${locCfg.mapsUrl ? `<a href="${esc(locCfg.mapsUrl)}" target="_blank" class="px-2.5 py-1.5 bg-white text-blue-700 font-black rounded-xl">الخريطة</a>` : ''}<button onclick="this.closest('div.fixed').remove()" class="px-2 py-1.5 bg-white/20 rounded-xl font-bold">✕</button></div>`;
+        bar.innerHTML = `<div><b class="block text-sm">\ud83d\udccd \u0623\u0646\u062a \u0642\u0631\u064a\u0628 \u0645\u0646 \u0627\u0644\u0645\u062d\u0644!</b><span>${esc(msg)}</span></div><div class="flex gap-1.5 shrink-0">${locCfg.mapsUrl ? `<a href="${esc(locCfg.mapsUrl)}" target="_blank" class="px-2.5 py-1.5 bg-white text-blue-700 font-black rounded-xl">\u0627\u0644\u062e\u0631\u064a\u0637\u0629</a>` : ''}<button onclick="this.closest('div.fixed').remove()" class="px-2 py-1.5 bg-white/20 rounded-xl font-bold">\u2715</button></div>`;
         document.body.appendChild(bar);
       }
     }, () => {}, { timeout: 8000, maximumAge: 60000 });
   }
 
-  async function initV29() {
+  async function initV30() {
     try {
       const pubRes = await fetch(API + '/api/public').then(r => r.json());
       const settings = pubRes.settings || {};
@@ -59,154 +59,117 @@
       checkProximity(settings.location, cust);
 
       const host = document.createElement('section');
-      host.id = 'v29CustomerSections';
+      host.id = 'v30CustomerSections';
       host.className = 'max-w-5xl mx-auto px-3 sm:px-4 pt-4 pb-24 space-y-5';
       const waShop = (settings.whatsappNumber || '96171906604').replace(/[^\d]/g, '');
-      const stCfg = settings.stamps || { enabled: true, target: 5, rewardText: 'سكرين حماية مجاني أو خصم $3' };
+      const stCfg = settings.stamps || { enabled: true, target: 5, rewardText: '\u0633\u0643\u0631\u064a\u0646 \u062d\u0645\u0627\u064a\u0629 \u0645\u062c\u0627\u0646\u064a \u0623\u0648 \u062e\u0635\u0645 $3' };
       const curStamps = cust ? (Number(cust.stamps) || 0) : 0;
       const target = Math.max(2, Number(stCfg.target) || 5);
       const qrData = cust ? encodeURIComponent('RINAWI:' + cust.phone) : '';
-
       let html = '';
 
       if (cust) {
         const dots = Array.from({ length: target }, (_, i) => i < curStamps
-          ? `<div class="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center font-black shadow-sm">✓</div>`
+          ? `<div class="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center font-black shadow-sm">\u2713</div>`
           : `<div class="w-9 h-9 rounded-full bg-slate-100 border-2 border-dashed border-slate-300 text-slate-400 flex items-center justify-center text-xs font-bold">${i + 1}</div>`
         ).join('');
         html += `
           <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
             <div class="md:col-span-8 space-y-2.5">
               <div class="flex items-center justify-between flex-wrap gap-2">
-                <h3 class="font-black text-slate-900 text-sm sm:text-base">⭐ كارت الأختام الخاص بك (${curStamps} / ${target})</h3>
-                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">الهدية: ${esc(stCfg.rewardText)}</span>
+                <h3 class="font-black text-slate-900 text-sm sm:text-base">\u2b50 \u0643\u0627\u0631\u062a \u0627\u0644\u0623\u062e\u062a\u0627\u0645 \u0627\u0644\u062e\u0627\u0635 \u0628\u0643 (${curStamps} / ${target})</h3>
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">\u0627\u0644\u0647\u062f\u064a\u0629: ${esc(stCfg.rewardText)}</span>
               </div>
               <div class="flex flex-wrap gap-2">${dots}</div>
-              <p class="text-xs text-slate-500">${curStamps >= target ? '🎉 مبروك! هديتك جاهزة، أظهر الكود للكاشير في المحل.' : `فاضل <b>${target - curStamps}</b> أختام فقط للحصول على هديتك!`}</p>
+              <p class="text-xs text-slate-500">${curStamps >= target ? '\ud83c\udf89 \u0645\u0628\u0631\u0648\u0643! \u0647\u062f\u064a\u062a\u0643 \u062c\u0627\u0647\u0632\u0629\u060c \u0623\u0638\u0647\u0631 \u0627\u0644\u0643\u0648\u062f \u0644\u0644\u0643\u0627\u0634\u064a\u0631 \u0641\u064a \u0627\u0644\u0645\u062d\u0644.' : `\u0641\u0627\u0636\u0644 <b>${target - curStamps}</b> \u0623\u062e\u062a\u0627\u0645 \u0641\u0642\u0637 \u0644\u0644\u062d\u0635\u0648\u0644 \u0639\u0644\u0649 \u0647\u062f\u064a\u062a\u0643!`}</p>
               <div class="flex flex-wrap items-center gap-2 pt-1">
-                <button type="button" id="v29BdayBtn" class="px-3 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-xs font-bold">🎂 ${cust.birthday ? 'عيد ميلادك: ' + esc(cust.birthday) : 'أضف عيد ميلادك لهدية خاصة'}</button>
-                ${settings.location?.enabled ? `<button type="button" id="v29ProxBtn" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold">📍 ${localStorage.getItem('rinawi_prox_optin') === '1' ? 'ترحيب القرب مفعّل ✓' : 'تفعيل ترحيب القرب من المحل'}</button>` : ''}
+                <button type="button" id="v30BdayBtn" class="px-3 py-1.5 rounded-xl bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 text-xs font-bold">\ud83c\udf82 ${cust.birthday ? '\u0639\u064a\u062f \u0645\u064a\u0644\u0627\u062f\u0643: ' + esc(cust.birthday) : '\u0623\u0636\u0641 \u0639\u064a\u062f \u0645\u064a\u0644\u0627\u062f\u0643 \u0644\u0647\u062f\u064a\u0629 \u062e\u0627\u0635\u0629'}</button>
+                ${settings.location?.enabled ? `<button type="button" id="v30ProxBtn" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold">\ud83d\udccd ${localStorage.getItem('rinawi_prox_optin') === '1' ? '\u062a\u0631\u062d\u064a\u0628 \u0627\u0644\u0642\u0631\u0628 \u0645\u0641\u0639\u0651\u0644 \u2713' : '\u062a\u0641\u0639\u064a\u0644 \u062a\u0631\u062d\u064a\u0628 \u0627\u0644\u0642\u0631\u0628 \u0645\u0646 \u0627\u0644\u0645\u062d\u0644'}</button>` : ''}
               </div>
             </div>
             <div class="md:col-span-4 flex flex-col items-center justify-center bg-slate-50 rounded-2xl p-3 border border-slate-200">
               <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${qrData}" alt="QR" class="w-28 h-28 rounded-xl bg-white p-1.5 border border-slate-200" />
-              <span class="text-[11px] font-bold text-slate-600 mt-1.5">أظهر هذا الـ QR للكاشير على الكاونتر</span>
+              <span class="text-[11px] font-bold text-slate-600 mt-1.5">\u0623\u0638\u0647\u0631 \u0647\u0630\u0627 \u0627\u0644\u0640 QR \u0644\u0644\u0643\u0627\u0634\u064a\u0631 \u0639\u0644\u0649 \u0627\u0644\u0643\u0627\u0648\u0646\u062a\u0631</span>
             </div>
           </div>`;
       } else if (settings.location?.enabled) {
-        html += `<div class="flex justify-center"><button type="button" id="v29ProxBtn" class="px-4 py-2 rounded-2xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-black">📍 ${localStorage.getItem('rinawi_prox_optin') === '1' ? 'ترحيب القرب من المحل مفعّل ✓' : 'فعّل عروض وترحيب القرب من محل Rinawi Tech'}</button></div>`;
+        html += `<div class="flex justify-center"><button type="button" id="v30ProxBtn" class="px-4 py-2 rounded-2xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-black">\ud83d\udccd ${localStorage.getItem('rinawi_prox_optin') === '1' ? '\u062a\u0631\u062d\u064a\u0628 \u0627\u0644\u0642\u0631\u0628 \u0645\u0641\u0639\u0651\u0644 \u2713' : '\u0641\u0639\u0651\u0644 \u0639\u0631\u0648\u0636 \u0648\u062a\u0631\u062d\u064a\u0628 \u0627\u0644\u0642\u0631\u0628 \u0645\u0646 Rinawi Tech'}</button></div>`;
       }
 
       const bundles = pubRes.bundles || [];
       if (bundles.length) {
-        html += `
-          <div class="space-y-2.5">
-            <h3 class="font-black text-slate-900 text-base">🎁 باقات التوفير الجاهزة</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${bundles.map(b => {
-                const msg = encodeURIComponent(`مرحباً Rinawi Tech، أريد طلب باقة التوفير: ${b.name} ($${b.price})`);
-                return `<div class="bg-gradient-to-br from-indigo-50 via-white to-blue-50 rounded-3xl p-4 border border-indigo-100 shadow-sm flex flex-col justify-between gap-3">
-                  <div>
-                    <div class="flex items-center justify-between gap-2"><span class="font-black text-slate-900 text-sm">${esc(b.name)}</span>${b.cashback > 0 ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">+$${b.cashback} كاش باك</span>` : ''}</div>
-                    <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${esc(b.itemsText)}</p>
-                  </div>
-                  <div class="flex items-center justify-between pt-2 border-t border-indigo-100/70">
-                    <div><span class="text-lg font-black text-blue-700">$${b.price}</span>${b.oldPrice > b.price ? ` <span class="text-xs line-through text-slate-400">$${b.oldPrice}</span>` : ''}</div>
-                    <a href="https://wa.me/${waShop}?text=${msg}" target="_blank" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black">اطلب الباقة</a>
-                  </div>
-                </div>`;
-              }).join('')}
-            </div>
-          </div>`;
+        html += `<div class="space-y-2.5"><h3 class="font-black text-slate-900 text-base">\ud83c\udf81 \u0628\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0648\u0641\u064a\u0631 \u0627\u0644\u062c\u0627\u0647\u0632\u0629</h3><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${bundles.map(b => {
+          const msg = encodeURIComponent('\u0645\u0631\u062d\u0628\u0627\u064b Rinawi Tech\u060c \u0623\u0631\u064a\u062f \u0637\u0644\u0628 \u0628\u0627\u0642\u0629: ' + b.name + ' ($' + b.price + ')');
+          return `<div class="bg-gradient-to-br from-indigo-50 via-white to-blue-50 rounded-3xl p-4 border border-indigo-100 shadow-sm flex flex-col justify-between gap-3"><div><span class="font-black text-slate-900 text-sm">${esc(b.name)}</span><p class="text-xs text-slate-600 mt-1">${esc(b.itemsText)}</p></div><div class="flex items-center justify-between pt-2 border-t border-indigo-100/70"><div><span class="text-lg font-black text-blue-700">$${b.price}</span>${b.oldPrice > b.price ? ` <span class="text-xs line-through text-slate-400">$${b.oldPrice}</span>` : ''}</div><a href="https://wa.me/${waShop}?text=${msg}" target="_blank" class="px-3.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-black">\u0627\u0637\u0644\u0628 \u0627\u0644\u0628\u0627\u0642\u0629</a></div></div>`;
+        }).join('')}</div></div>`;
       }
 
       const gallery = pubRes.gallery || [];
       if (gallery.length) {
-        html += `
-          <div class="space-y-2.5">
-            <h3 class="font-black text-slate-900 text-base">📸 من أعمالنا في الصيانة والأجهزة</h3>
-            <div class="flex gap-3 overflow-x-auto pb-2">
-              ${gallery.map(g => `<div class="w-56 shrink-0 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-                <img src="${esc(g.image)}" alt="${esc(g.title)}" class="w-full h-36 object-cover bg-slate-100" />
-                <div class="p-2.5"><div class="font-black text-xs text-slate-900 truncate">${esc(g.title)}</div>${g.caption ? `<p class="text-[11px] text-slate-500 mt-0.5 line-clamp-2">${esc(g.caption)}</p>` : ''}</div>
-              </div>`).join('')}
-            </div>
-          </div>`;
+        html += `<div class="space-y-2.5"><h3 class="font-black text-slate-900 text-base">\ud83d\udcf8 \u0645\u0646 \u0623\u0639\u0645\u0627\u0644\u0646\u0627 \u0641\u064a \u0627\u0644\u0635\u064a\u0627\u0646\u0629 \u0648\u0627\u0644\u0623\u062c\u0647\u0632\u0629</h3><div class="flex gap-3 overflow-x-auto pb-2">${gallery.map(g => `<div class="w-56 shrink-0 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm"><img src="${esc(g.image)}" class="w-full h-36 object-cover bg-slate-100" /><div class="p-2.5 font-black text-xs text-slate-900 truncate">${esc(g.title)}</div></div>`).join('')}</div></div>`;
       }
 
       const reviews = pubRes.reviews || [];
       html += `
         <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-black text-slate-900 text-base">⭐ آراء وتقييمات زبائننا</h3>
-            <button type="button" id="v29OpenRevBtn" class="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-black">✍️ قيّم تجربتك معنا</button>
+            <h3 class="font-black text-slate-900 text-base">\u2b50 \u0622\u0631\u0627\u0621 \u0648\u062a\u0642\u064a\u064a\u0645\u0627\u062a \u0632\u0628\u0627\u0626\u0646\u0646\u0627</h3>
+            <button type="button" id="v30OpenRevBtn" class="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-black">\u270d\ufe0f \u0642\u064a\u0651\u0645 \u062a\u062c\u0631\u0628\u062a\u0643 \u0645\u0639\u0646\u0627</button>
           </div>
-          ${reviews.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">${reviews.slice(0, 6).map(r => `
-            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
-              <div class="flex items-center justify-between text-xs mb-1"><b class="text-slate-900">${esc(r.customerName)}</b><span class="text-amber-500">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span></div>
-              <p class="text-xs text-slate-600 leading-relaxed">${esc(r.comment)}</p>
-            </div>`).join('')}</div>` : '<p class="text-xs text-slate-400">كن أول من يشارك تجربته مع Rinawi Tech!</p>'}
+          ${reviews.length ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">${reviews.slice(0, 6).map(r => `<div class="bg-slate-50 rounded-2xl p-3 border border-slate-100"><div class="flex items-center justify-between text-xs mb-1"><b>${esc(r.customerName)}</b><span class="text-amber-500">${'\u2605'.repeat(r.rating)}${'\u2606'.repeat(5 - r.rating)}</span></div><p class="text-xs text-slate-600">${esc(r.comment)}</p></div>`).join('')}</div>` : '<p class="text-xs text-slate-400">\u0643\u0646 \u0623\u0648\u0644 \u0645\u0646 \u064a\u0634\u0627\u0631\u0643 \u062a\u062c\u0631\u0628\u062a\u0647 \u0645\u0639 Rinawi Tech!</p>'}
         </div>`;
 
       html += `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
-            <h3 class="font-black text-slate-900 text-sm mb-3">🚀 كيف تستفيد من تطبيق Rinawi Tech؟</h3>
+            <h3 class="font-black text-slate-900 text-sm mb-3">\ud83d\ude80 \u0643\u064a\u0641 \u062a\u0633\u062a\u0641\u064a\u062f \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 Rinawi Tech\u061f</h3>
             <div class="grid grid-cols-2 gap-2.5 text-xs">
-              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-blue-700 block mb-0.5">1. تصفّح واطلب</b>تصفّح الموبايلات والتشريجات واطلب بضغطة زر.</div>
-              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-emerald-700 block mb-0.5">2. اجمع كاش باك وأختام</b>فعّل بطاقتك برقمك واجمع رصيداً وأختاماً بكل زيارة.</div>
-              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-violet-700 block mb-0.5">3. تابع صيانتك</b>اعرف حالة جهازك وكفالتك الرقمية لحظة بلحظة.</div>
-              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-amber-700 block mb-0.5">4. اصرف رصيدك</b>استخدم رصيدك كخصم مباشر على الإكسسوارات والخدمات.</div>
+              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-blue-700 block mb-0.5">1. \u062a\u0635\u0641\u0651\u062d \u0648\u0627\u0637\u0644\u0628</b>\u062a\u0635\u0641\u0651\u062d \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644\u0627\u062a \u0648\u0627\u0644\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0648\u0627\u0637\u0644\u0628 \u0628\u0636\u063a\u0637\u0629 \u0632\u0631.</div>
+              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-emerald-700 block mb-0.5">2. \u0627\u062c\u0645\u0639 \u0643\u0627\u0634 \u0628\u0627\u0643 \u0648\u0623\u062e\u062a\u0627\u0645</b>\u0641\u0639\u0651\u0644 \u0628\u0637\u0627\u0642\u062a\u0643 \u0628\u0631\u0642\u0645\u0643 \u0648\u0627\u062c\u0645\u0639 \u0631\u0635\u064a\u062f\u0627\u064b \u0648\u0623\u062e\u062a\u0627\u0645\u0627\u064b \u0628\u0643\u0644 \u0632\u064a\u0627\u0631\u0629.</div>
+              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-violet-700 block mb-0.5">3. \u062a\u0627\u0628\u0639 \u0635\u064a\u0627\u0646\u062a\u0643</b>\u0627\u0639\u0631\u0641 \u062d\u0627\u0644\u0629 \u062c\u0647\u0627\u0632\u0643 \u0648\u0643\u0641\u0627\u0644\u062a\u0643 \u0627\u0644\u0631\u0642\u0645\u064a\u0629 \u0644\u062d\u0638\u0629 \u0628\u0644\u062d\u0638\u0629.</div>
+              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-amber-700 block mb-0.5">4. \u0627\u0635\u0631\u0641 \u0631\u0635\u064a\u062f\u0643</b>\u0627\u0633\u062a\u062e\u062f\u0645 \u0631\u0635\u064a\u062f\u0643 \u0643\u062e\u0635\u0645 \u0645\u0628\u0627\u0634\u0631 \u0639\u0644\u0649 \u0627\u0644\u0625\u0643\u0633\u0633\u0648\u0627\u0631\u0627\u062a \u0648\u0627\u0644\u062e\u062f\u0645\u0627\u062a.</div>
             </div>
-            ${settings.location?.mapsUrl ? `<a href="${esc(settings.location.mapsUrl)}" target="_blank" class="mt-3 w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black">📍 موقع محل Rinawi Tech على خرائط Google</a>` : ''}
+            ${settings.location?.mapsUrl ? `<a href="${esc(settings.location.mapsUrl)}" target="_blank" class="mt-3 w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black">\ud83d\udccd \u0645\u0648\u0642\u0639 \u0645\u062d\u0644 Rinawi Tech \u0639\u0644\u0649 \u062e\u0631\u0627\u0626\u0637 Google</a>` : ''}
           </div>
           <div class="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-2">
-            <h3 class="font-black text-slate-900 text-sm mb-2">❓ الأسئلة الشائعة</h3>
-            <details class="bg-slate-50 rounded-xl p-2.5 text-xs"><summary class="font-bold cursor-pointer">كيف أجمع وأصرف الكاش باك؟</summary><p class="text-slate-600 mt-1.5">كل فاتورة مسجلة برقمك تضيف نسبة كاش باك لبطاقتك تلقائياً، وعند الوصول للحد الأدنى يمكنك خصم الرصيد مباشرة في المحل أو من السلة.</p></details>
-            <details class="bg-slate-50 rounded-xl p-2.5 text-xs"><summary class="font-bold cursor-pointer">كيف أدفع عبر Whish Money؟</summary><p class="text-slate-600 mt-1.5">حوّل على رقم Whish الخاص بالمحل (${esc(settings.whishNumber || '76426252')}) وأرسل لقطة التحويل عبر واتساب للتأكيد الفوري.</p></details>
-            <details class="bg-slate-50 rounded-xl p-2.5 text-xs"><summary class="font-bold cursor-pointer">كيف يعمل كارت الأختام؟</summary><p class="text-slate-600 mt-1.5">أظهر الـ QR الخاص ببطاقتك للكاشير في كل زيارة لتحصل على ختم، وعند إكمال ${target} أختام تحصل على: ${esc(stCfg.rewardText)}.</p></details>
+            <h3 class="font-black text-slate-900 text-sm mb-2">\u2753 \u0627\u0644\u0623\u0633\u0626\u0644\u0629 \u0627\u0644\u0634\u0627\u0626\u0639\u0629</h3>
+            <details class="bg-slate-50 rounded-xl p-2.5 text-xs"><summary class="font-bold cursor-pointer">\u0643\u064a\u0641 \u0623\u062c\u0645\u0639 \u0648\u0623\u0635\u0631\u0641 \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643\u061f</summary><p class="text-slate-600 mt-1.5">\u0643\u0644 \u0641\u0627\u062a\u0648\u0631\u0629 \u0645\u0633\u062c\u0644\u0629 \u0628\u0631\u0642\u0645\u0643 \u062a\u0636\u064a\u0641 \u0646\u0633\u0628\u0629 \u0643\u0627\u0634 \u0628\u0627\u0643 \u0644\u0628\u0637\u0627\u0642\u062a\u0643 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b\u060c \u0648\u0639\u0646\u062f \u0627\u0644\u0648\u0635\u0648\u0644 \u0644\u0644\u062d\u062f \u0627\u0644\u0623\u062f\u0646\u0649 \u064a\u0645\u0643\u0646\u0643 \u062e\u0635\u0645 \u0627\u0644\u0631\u0635\u064a\u062f \u0645\u0628\u0627\u0634\u0631\u0629 \u0641\u064a \u0627\u0644\u0645\u062d\u0644 \u0623\u0648 \u0645\u0646 \u0627\u0644\u0633\u0644\u0629.</p></details>
+            <details class="bg-slate-50 rounded-xl p-2.5 text-xs"><summary class="font-bold cursor-pointer">\u0643\u064a\u0641 \u0623\u062f\u0641\u0639 \u0639\u0628\u0631 Whish Money\u061f</summary><p class="text-slate-600 mt-1.5">\u062d\u0648\u0651\u0644 \u0639\u0644\u0649 \u0631\u0642\u0645 Whish \u0627\u0644\u062e\u0627\u0635 \u0628\u0627\u0644\u0645\u062d\u0644 (${esc(settings.whishNumber || '76426252')}) \u0648\u0623\u0631\u0633\u0644 \u0644\u0642\u0637\u0629 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u0639\u0628\u0631 \u0648\u0627\u062a\u0633\u0627\u0628 \u0644\u0644\u062a\u0623\u0643\u064a\u062f \u0627\u0644\u0641\u0648\u0631\u064a.</p></details>
+            <details class="bg-slate-50 rounded-xl p-2.5 text-xs"><summary class="font-bold cursor-pointer">\u0643\u064a\u0641 \u064a\u0639\u0645\u0644 \u0643\u0627\u0631\u062a \u0627\u0644\u0623\u062e\u062a\u0627\u0645\u061f</summary><p class="text-slate-600 mt-1.5">\u0623\u0638\u0647\u0631 \u0627\u0644\u0640 QR \u0627\u0644\u062e\u0627\u0635 \u0628\u0628\u0637\u0627\u0642\u062a\u0643 \u0644\u0644\u0643\u0627\u0634\u064a\u0631 \u0641\u064a \u0643\u0644 \u0632\u064a\u0627\u0631\u0629 \u0644\u062a\u062d\u0635\u0644 \u0639\u0644\u0649 \u062e\u062a\u0645\u060c \u0648\u0639\u0646\u062f \u0625\u0643\u0645\u0627\u0644 ${target} \u0623\u062e\u062a\u0627\u0645 \u062a\u062d\u0635\u0644 \u0639\u0644\u0649: ${esc(stCfg.rewardText)}.</p></details>
           </div>
         </div>`;
 
       host.innerHTML = html;
       document.body.appendChild(host);
 
-      document.getElementById('v29ProxBtn')?.addEventListener('click', async () => {
+      document.getElementById('v30ProxBtn')?.addEventListener('click', async () => {
         if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch {} }
         localStorage.setItem('rinawi_prox_optin', '1');
         localStorage.removeItem('rinawi_prox_last');
         checkProximity(settings.location, cust);
-        alert('تم تفعيل ترحيب القرب من المحل ✓ سيظهر لك تنبيه تلقائي عند فتح الموقع بالقرب من Rinawi Tech.');
+        alert('\u062a\u0645 \u062a\u0641\u0639\u064a\u0644 \u062a\u0631\u062d\u064a\u0628 \u0627\u0644\u0642\u0631\u0628 \u0645\u0646 \u0627\u0644\u0645\u062d\u0644 \u2713');
       });
 
-      document.getElementById('v29BdayBtn')?.addEventListener('click', async () => {
-        const val = prompt('أدخل تاريخ ميلادك (مثال: 2000-05-14):', cust?.birthday || '');
+      document.getElementById('v30BdayBtn')?.addEventListener('click', async () => {
+        const val = prompt('\u0623\u062f\u062e\u0644 \u062a\u0627\u0631\u064a\u062e \u0645\u064a\u0644\u0627\u062f\u0643 (2000-05-14):', cust?.birthday || '');
         if (!val || !sess) return;
-        await fetch(API + '/api/customer/profile', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', 'X-Session-Token': sess.token },
-          body: JSON.stringify({ phone: sess.phone, birthday: val.trim() }),
-        });
-        alert('تم حفظ تاريخ ميلادك بنجاح 🎂');
+        await fetch(API + '/api/customer/profile', { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-Session-Token': sess.token }, body: JSON.stringify({ phone: sess.phone, birthday: val.trim() }) });
+        alert('\u062a\u0645 \u062d\u0641\u0638 \u062a\u0627\u0631\u064a\u062e \u0645\u064a\u0644\u0627\u062f\u0643 \ud83c\udf82');
         location.reload();
       });
 
-      document.getElementById('v29OpenRevBtn')?.addEventListener('click', async () => {
-        const name = cust?.name || prompt('اسمك الكريم:') || '';
+      document.getElementById('v30OpenRevBtn')?.addEventListener('click', async () => {
+        const name = cust?.name || prompt('\u0627\u0633\u0645\u0643 \u0627\u0644\u0643\u0631\u064a\u0645:') || '';
         if (!name.trim()) return;
-        const stars = Number(prompt('تقييمك من 1 إلى 5 نجوم:', '5')) || 5;
-        const comment = prompt('اكتب رأيك باختصار:') || '';
+        const stars = Number(prompt('\u062a\u0642\u064a\u064a\u0645\u0643 \u0645\u0646 1 \u0625\u0644\u0649 5:', '5')) || 5;
+        const comment = prompt('\u0627\u0643\u062a\u0628 \u0631\u0623\u064a\u0643 \u0628\u0627\u062e\u062a\u0635\u0627\u0631:') || '';
         if (!comment.trim()) return;
-        const r = await fetch(API + '/api/customer/reviews', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ customerName: name.trim(), phone: cust?.phone || '', rating: stars, comment: comment.trim() }),
-        }).then(x => x.json());
-        alert(r.ok ? 'شكراً لتقييمك! سيظهر على الموقع فور مراجعته ⭐' : (r.error || 'حدث خطأ'));
+        const r = await fetch(API + '/api/customer/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customerName: name.trim(), phone: cust?.phone || '', rating: stars, comment: comment.trim() }) }).then(x => x.json());
+        alert(r.ok ? '\u0634\u0643\u0631\u0627\u064b \u0644\u062a\u0642\u064a\u064a\u0645\u0643! \u0633\u064a\u0638\u0647\u0631 \u0641\u0648\u0631 \u0645\u0631\u0627\u062c\u0639\u062a\u0647 \u2b50' : (r.error || 'Error'));
       });
     } catch {}
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(initV29, 700));
-  else setTimeout(initV29, 700);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(initV30, 700));
+  else setTimeout(initV30, 700);
 })();
