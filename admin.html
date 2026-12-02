@@ -38,6 +38,7 @@
     .fade-in { animation: fadeIn 0.2s ease-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
   </style>
+  <link rel="manifest" href="admin-manifest.json" />
 </head>
 <body class="min-h-screen bg-[#f4f7fb] text-slate-900">
   <div id="appShell" class="min-h-screen"></div>
@@ -3915,5 +3916,6 @@
     });
   </script>
   <script src="v30_admin.js?v=29c"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=30').catch(()=>{});}</script>
 </body>
 </html>
