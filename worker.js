@@ -756,12 +756,14 @@ export default {
           return json({ ok: true, settings: db.settings });
         }
 
-        // Customers: Add
+        // Customers: Add (phone is optional; temporary 00xxxxxx assigned if omitted so it can be added later)
         if (request.method === 'POST' && path === '/api/admin/customers') {
           const body = await request.json().catch(() => ({}));
           const name = String(body.name || '').trim();
-          const phone = normalizePhone(body.phone);
-          if (!name || phone.length < 6) return json({ error: 'الاسم أو رقم الهاتف غير صحيح' }, 400);
+          let phone = normalizePhone(body.phone);
+          if (!name) return json({ error: 'يرجى إدخال اسم الزبون' }, 400);
+          if (phone && phone.length < 6) return json({ error: 'رقم الهاتف غير صحيح' }, 400);
+          if (!phone) phone = '00' + String(Date.now()).slice(-6);
           if (db.customers.some(c => c.phone === phone)) return json({ error: 'هذا الرقم مسجل مسبقاً' }, 409);
 
           const welcome = Math.max(0, Number(db.settings.loyalty.welcomeGiftUsd) || 0);
@@ -791,7 +793,7 @@ export default {
           return json({ ok: true, customer: sanitizeCustomerForClient(customer) });
         }
 
-        // Customers: Edit / Reset PIN / Delete
+        // Customers: Edit / Update Phone / Reset PIN / Delete
         if (path.startsWith('/api/admin/customers/')) {
           const phone = normalizePhone(decodeURIComponent(path.replace('/api/admin/customers/', '')));
           const cust = db.customers.find(c => c.phone === phone);
@@ -800,6 +802,23 @@ export default {
           if (request.method === 'PATCH') {
             const body = await request.json().catch(() => ({}));
             if (body.name !== undefined && String(body.name).trim()) cust.name = String(body.name).trim();
+            if (body.newPhone !== undefined) {
+              const np = normalizePhone(body.newPhone);
+              if (np && np !== cust.phone) {
+                if (np.length < 6) return json({ error: 'رقم الهاتف الجديد غير صحيح' }, 400);
+                if (db.customers.some(c => c.phone === np && c.id !== cust.id)) return json({ error: 'هذا الرقم مسجل لزبون آخر' }, 409);
+                const oldPh = cust.phone;
+                cust.phone = np;
+                (db.transactions || []).forEach(x => { if (x.customerPhone === oldPh) x.customerPhone = np; });
+                (db.repairs || []).forEach(x => { if (x.customerPhone === oldPh) x.customerPhone = np; });
+                (db.warranties || []).forEach(x => { if (x.customerPhone === oldPh) x.customerPhone = np; });
+                (db.orders || []).forEach(x => { if (x.customerPhone === oldPh) x.customerPhone = np; });
+                (db.debts || []).forEach(x => { if (x.customerPhone === oldPh) x.customerPhone = np; });
+                (db.subscriptions || []).forEach(x => { if (x.customerPhone === oldPh) x.customerPhone = np; });
+                (db.redeemRequests || []).forEach(x => { if (x.customerPhone === oldPh) x.customerPhone = np; });
+                (db.notifications || []).forEach(x => { if (x.target === oldPh) x.target = np; });
+              }
+            }
             if (body.notes !== undefined) cust.notes = String(body.notes || '').trim();
             if (Array.isArray(body.tags)) cust.tags = body.tags.map(t => String(t || '').trim()).filter(Boolean).slice(0, 10);
             if (body.resetPin) {
@@ -838,20 +857,48 @@ export default {
           }
         }
 
-        // Invoices: Record & auto-calc cashback (dynamic percent OR custom percent OR fixed $)
+        // Invoices: Record & auto-calc cashback (supports instant new customer creation with optional phone)
         if (request.method === 'POST' && path === '/api/admin/invoices') {
           const body = await request.json().catch(() => ({}));
-          const phone = normalizePhone(body.phone);
+          let phone = normalizePhone(body.phone);
           const amount = Number(body.amount) || 0;
           const mode = body.mode === 'fixed' ? 'fixed' : 'percent';
-          const custObjForTier = db.customers.find(c => c.phone === phone);
-          const tierInfo = custObjForTier ? computeCustomerTier(db, phone) : { bonusPercent: 0, name: 'برونزي' };
+          let cust = phone ? db.customers.find(c => c.phone === phone) : null;
+          if (!cust && body.createNewCustomer) {
+            const newName = String(body.newCustomerName || '').trim();
+            if (!newName) return json({ error: 'يرجى إدخال اسم الزبون الجديد' }, 400);
+            if (phone && phone.length < 6) return json({ error: 'رقم الهاتف غير صحيح' }, 400);
+            if (!phone) phone = '00' + String(Date.now()).slice(-6);
+            const welcome = Math.max(0, Number(db.settings.loyalty.welcomeGiftUsd) || 0);
+            cust = {
+              id: 'CUST-' + Math.floor(1000 + Math.random() * 9000),
+              name: newName,
+              phone,
+              pin: '',
+              balance: welcome,
+              referralCode: 'RTP-' + phone.slice(-4) + Math.floor(10 + Math.random() * 89),
+              joinedAt: todayISO(),
+              sessionToken: randomToken(),
+            };
+            db.customers.unshift(cust);
+            if (welcome > 0) {
+              db.transactions.unshift({
+                id: 'TX-' + (Date.now() - 2),
+                customerPhone: phone,
+                type: 'earn',
+                title: 'هدية ترحيب بانضمامك إلى Rinawi Tech',
+                invoiceAmount: 0,
+                creditDelta: welcome,
+                date: todayISO(),
+              });
+            }
+          }
+          if (!cust) return json({ error: 'الزبون غير موجود' }, 404);
+          const tierInfo = computeCustomerTier(db, cust.phone);
           const basePctInput = body.percent !== undefined ? Number(body.percent) : Number(db.settings.loyalty.cashbackPercent);
           const customPercent = Number((basePctInput + (body.includeTierBonus === false ? 0 : (tierInfo.bonusPercent || 0))).toFixed(2));
           const fixedCredit = Number(body.fixedCredit) || 0;
-
-          const cust = db.customers.find(c => c.phone === phone);
-          if (!cust) return json({ error: 'الزبون غير موجود' }, 404);
+          phone = cust.phone;
 
           const deductFromCard = Math.max(0, Number(Number(body.deductFromCard || 0).toFixed(2)));
           if (deductFromCard > Number(cust.balance || 0)) {

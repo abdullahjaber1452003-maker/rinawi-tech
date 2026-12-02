@@ -191,25 +191,182 @@
   async function openQuickInvoiceModal() {
     try { await ensureState(true); } catch (e) { return toast(e.message, 'error'); }
     const custs = STATE?.customers || [];
+    const defaultPct = Number(STATE?.settings?.loyalty?.cashbackPercent ?? 3);
+    let custMode = 'existing';
+
     openBox(`
-      <h3 class="font-black text-base text-slate-900 mb-1">🧾 تسجيل فاتورة سريعة + كاش باك</h3>
-      <p class="text-xs text-slate-500 mb-3">اختر الزبون وأدخل مبلغ الفاتورة لحساب الكاش باك وإشعاره فوراً.</p>
-      <form id="v31QInvF" class="space-y-2.5 text-xs">
-        <select id="qiCust" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 font-bold"><option value="">— اختر الزبون —</option>${custs.map(c => `<option value="${esc(c.phone)}">${esc(c.name)} (${esc(c.phone)}) — $${Number(c.balance || 0).toFixed(2)}</option>`).join('')}</select>
-        <input id="qiAmt" type="text" inputmode="decimal" required placeholder="مبلغ الفاتورة $" class="w-full bg-slate-50 border rounded-xl px-3 py-2.5 font-black text-sm" />
-        <input id="qiTtl" type="text" placeholder="الوصف (مثال: شاحن، كفر، صيانة...)" class="w-full bg-slate-50 border rounded-xl px-3 py-2.5" />
-        <label class="inline-flex items-center gap-2 font-bold text-slate-700"><input id="qiSt" type="checkbox" checked /> إضافة +1 ختم تلقائياً مع الفاتورة</label>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm">تسجيل الفاتورة ✓</button>
+      <h3 class="font-black text-base text-slate-900 mb-2">🧾 تسجيل فاتورة وكاش باك</h3>
+      <div class="grid grid-cols-2 gap-1.5 mb-3 text-xs">
+        <button type="button" id="qiTabExist" class="py-2 rounded-xl font-black bg-blue-600 text-white shadow-sm">👤 زبون مسجّل</button>
+        <button type="button" id="qiTabNew" class="py-2 rounded-xl font-black bg-slate-100 text-slate-700 hover:bg-slate-200">✨ زبون جديد (فوراً)</button>
+      </div>
+      <form id="v31QInvF" class="space-y-2.5 text-xs max-h-[75vh] overflow-y-auto pr-0.5">
+        <div id="qiExistWrap" class="space-y-1.5">
+          <input id="qiSearch" type="search" placeholder="🔍 ابحث بالاسم أو الهاتف أو الرقم التعريفي (CUST)..." class="w-full px-3 py-2 rounded-xl bg-white border border-sky-200 focus:border-blue-500 focus:outline-none text-xs text-slate-900" />
+          <select id="qiCust" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-bold text-slate-900">
+            ${custs.length ? custs.map(c => `<option value="${esc(c.phone)}">${esc(c.name)} (${/^00\d{6}$/.test(c.phone) ? 'بدون رقم' : esc(c.phone)} • ${esc(c.id || '')}) — $${Number(c.balance || 0).toFixed(2)}</option>`).join('') : '<option value="">لا يوجد زبائن مسجلون بعد</option>'}
+          </select>
+        </div>
+        <div id="qiNewWrap" class="hidden space-y-2 p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+          <input id="qiNewName" type="text" placeholder="اسم الزبون الجديد (مطلوب)" class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-300 font-bold text-slate-900" />
+          <input id="qiNewPhone" type="tel" placeholder="رقم الهاتف — اختياري (تقدر تضيفه لاحقاً)" class="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
+          <p class="text-[10px] text-emerald-800 font-bold">💡 سيُحفظ الزبون تلقائياً مع فاتورته، ولو ما لحقت تسأله عن رقمه تقدر تضيفه لاحقاً من «تعديل».</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <select id="qiMode" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-bold text-slate-900">
+            <option value="percent">نسبة مئوية (%)</option>
+            <option value="fixed">مبلغ ثابت ($)</option>
+          </select>
+          <input id="qiPct" type="text" inputmode="decimal" value="${defaultPct}" placeholder="%" class="px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 font-black text-blue-900 text-sm" />
+          <input id="qiFixed" type="text" inputmode="decimal" placeholder="كاش باك ثابت $" class="hidden px-3 py-2.5 rounded-xl bg-sky-50 border border-blue-400 font-black text-blue-900 text-sm" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <input id="qiAmt" type="text" inputmode="decimal" required placeholder="قيمة الفاتورة $" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-black text-sm text-slate-900" />
+          <div class="px-3 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-black flex items-center justify-between">
+            <span class="text-[11px]">الرصيد:</span>
+            <span id="qiPrevVal" class="text-sm">$0.00</span>
+          </div>
+        </div>
+
+        <div id="qiCardBox" class="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2">
+          <label class="flex items-center justify-between gap-2 text-xs font-extrabold text-blue-950 cursor-pointer">
+            <span class="flex items-center gap-1.5">
+              <input id="qiUseCardCb" type="checkbox" class="rounded border-blue-400 text-blue-700" />
+              💳 خصم من رصيد بطاقة الزبون مباشرة
+            </span>
+            <span id="qiAvailBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-white border border-sky-200 text-emerald-700">متاح: $0.00</span>
+          </label>
+          <div id="qiDeductWrap" class="hidden space-y-1.5 pt-1">
+            <div class="flex gap-1.5">
+              <input id="qiDeductAmt" type="text" inputmode="decimal" placeholder="المبلغ المخصوم $" class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-blue-300 font-bold text-slate-900" />
+              <button type="button" id="qiDeductMax" class="px-2.5 py-1.5 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 text-[11px] font-bold">كامل الرصيد</button>
+            </div>
+            <div class="flex items-center justify-between text-xs bg-white rounded-lg px-2.5 py-1.5 border border-sky-100">
+              <span class="text-slate-600 font-bold">المطلوب كاش من الزبون:</span>
+              <strong id="qiNetCash" class="text-blue-800 text-sm">$0.00</strong>
+            </div>
+          </div>
+        </div>
+
+        <input id="qiTtl" type="text" placeholder="وصف الفاتورة (مثال: تبديل شاشة / إكسسوارات)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900" />
+        <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer"><input id="qiSt" type="checkbox" checked class="rounded" /> ⭐ إضافة +1 ختم تلقائياً مع الفاتورة</label>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-black text-sm shadow-sm">تسجيل الفاتورة وتحديث الرصيد ✓</button>
       </form>
     `);
+
+    const sel = document.getElementById('qiCust');
+    const searchIn = document.getElementById('qiSearch');
+    const modeSel = document.getElementById('qiMode');
+    const pctIn = document.getElementById('qiPct');
+    const fixIn = document.getElementById('qiFixed');
+    const amtIn = document.getElementById('qiAmt');
+    const prevVal = document.getElementById('qiPrevVal');
+    const cardBox = document.getElementById('qiCardBox');
+    const useCardCb = document.getElementById('qiUseCardCb');
+    const availBadge = document.getElementById('qiAvailBadge');
+    const deductWrap = document.getElementById('qiDeductWrap');
+    const deductIn = document.getElementById('qiDeductAmt');
+    const netCashEl = document.getElementById('qiNetCash');
+
+    const getCurCust = () => custMode === 'existing' ? custs.find(c => c.phone === sel.value) : null;
+
+    const recalc = () => {
+      const c = getCurCust();
+      const bal = c ? (Number(c.balance) || 0) : 0;
+      availBadge.textContent = 'متاح: $' + bal.toFixed(2);
+      const amt = parseDec(amtIn.value);
+      let ded = 0;
+      if (custMode === 'existing' && useCardCb.checked) {
+        ded = Math.min(bal, amt, Math.max(0, parseDec(deductIn.value)));
+      }
+      const net = Math.max(0, amt - ded);
+      netCashEl.textContent = '$' + net.toFixed(2);
+      const credit = modeSel.value === 'fixed'
+        ? Math.max(0, parseDec(fixIn.value))
+        : Math.max(0, net * (Math.max(0, parseDec(pctIn.value)) / 100));
+      prevVal.textContent = '$' + credit.toFixed(2);
+    };
+
+    document.getElementById('qiTabExist').onclick = () => {
+      custMode = 'existing';
+      document.getElementById('qiTabExist').className = 'py-2 rounded-xl font-black bg-blue-600 text-white shadow-sm';
+      document.getElementById('qiTabNew').className = 'py-2 rounded-xl font-black bg-slate-100 text-slate-700 hover:bg-slate-200';
+      document.getElementById('qiExistWrap').classList.remove('hidden');
+      document.getElementById('qiNewWrap').classList.add('hidden');
+      cardBox.classList.remove('hidden');
+      recalc();
+    };
+    document.getElementById('qiTabNew').onclick = () => {
+      custMode = 'new';
+      document.getElementById('qiTabNew').className = 'py-2 rounded-xl font-black bg-emerald-600 text-white shadow-sm';
+      document.getElementById('qiTabExist').className = 'py-2 rounded-xl font-black bg-slate-100 text-slate-700 hover:bg-slate-200';
+      document.getElementById('qiExistWrap').classList.add('hidden');
+      document.getElementById('qiNewWrap').classList.remove('hidden');
+      cardBox.classList.add('hidden');
+      useCardCb.checked = false;
+      deductWrap.classList.add('hidden');
+      recalc();
+      document.getElementById('qiNewName').focus();
+    };
+
+    searchIn.oninput = () => {
+      const q = searchIn.value.trim().toLowerCase();
+      const filtered = custs.filter(c => !q || (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.id || '').toLowerCase().includes(q));
+      sel.innerHTML = filtered.length
+        ? filtered.map(c => `<option value="${esc(c.phone)}">${esc(c.name)} (${/^00\d{6}$/.test(c.phone) ? 'بدون رقم' : esc(c.phone)} • ${esc(c.id || '')}) — $${Number(c.balance || 0).toFixed(2)}</option>`).join('')
+        : '<option value="">لا توجد نتائج مطابقة</option>';
+      recalc();
+    };
+    sel.onchange = recalc;
+    modeSel.onchange = () => {
+      pctIn.classList.toggle('hidden', modeSel.value === 'fixed');
+      fixIn.classList.toggle('hidden', modeSel.value !== 'fixed');
+      recalc();
+    };
+    useCardCb.onchange = () => { deductWrap.classList.toggle('hidden', !useCardCb.checked); recalc(); };
+    document.getElementById('qiDeductMax').onclick = () => {
+      const c = getCurCust();
+      const bal = c ? (Number(c.balance) || 0) : 0;
+      const amt = parseDec(amtIn.value);
+      deductIn.value = (amt > 0 ? Math.min(bal, amt) : bal).toFixed(2);
+      recalc();
+    };
+    [pctIn, fixIn, amtIn, deductIn].forEach(el => el.oninput = recalc);
+    recalc();
+
     document.getElementById('v31QInvF').onsubmit = async (ev) => {
       ev.preventDefault();
-      const phone = document.getElementById('qiCust').value, amount = parseDec(document.getElementById('qiAmt').value);
-      if (!phone || amount <= 0) return toast('أكمل الزبون والمبلغ', 'error');
+      const amount = parseDec(amtIn.value);
+      if (amount <= 0) return toast('أدخل قيمة الفاتورة', 'error');
+      const payload = {
+        amount,
+        mode: modeSel.value,
+        percent: parseDec(pctIn.value),
+        fixedCredit: parseDec(fixIn.value),
+        title: document.getElementById('qiTtl').value.trim(),
+      };
+      if (custMode === 'new') {
+        const nm = document.getElementById('qiNewName').value.trim();
+        if (!nm) return toast('أدخل اسم الزبون الجديد', 'error');
+        payload.createNewCustomer = true;
+        payload.newCustomerName = nm;
+        payload.phone = document.getElementById('qiNewPhone').value.trim();
+      } else {
+        if (!sel.value) return toast('اختر الزبون أولاً', 'error');
+        payload.phone = sel.value;
+        if (useCardCb.checked) payload.deductFromCard = parseDec(deductIn.value);
+      }
       try {
-        await api('/api/admin/invoices', 'POST', { phone, amount, title: document.getElementById('qiTtl').value.trim() });
-        if (document.getElementById('qiSt').checked) await api('/api/admin/customers/' + encodeURIComponent(phone) + '/stamp', 'POST', { delta: 1 }).catch(() => {});
-        toast('تم تسجيل الفاتورة بنجاح ✓'); closeBox(); triggerRefresh();
+        const res = await api('/api/admin/invoices', 'POST', payload);
+        const targetPhone = payload.phone || '';
+        if (document.getElementById('qiSt').checked && targetPhone && !payload.createNewCustomer) {
+          await api('/api/admin/customers/' + encodeURIComponent(targetPhone) + '/stamp', 'POST', { delta: 1 }).catch(() => {});
+        }
+        toast('تم تسجيل الفاتورة بنجاح ✓' + (res.credit > 0 ? ' (+$' + Number(res.credit).toFixed(2) + ' كاش باك)' : ''));
+        closeBox();
+        triggerRefresh();
       } catch (e) { toast(e.message, 'error'); }
     };
   }
