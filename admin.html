@@ -54,7 +54,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '30';
+    const APP_VERSION = '31';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -526,7 +526,7 @@
         {
           title: 'المتجر والعمليات',
           items: [
-            { id: 'orders', label: 'طلبات الزبائن', icon: 'bell-ring', badge: newOrdersCount, alert: newOrdersCount > 0 },
+
             { id: 'analytics', label: 'المبيعات والأرباح', icon: 'trending-up' },
             { id: 'products', label: 'إدارة البضاعة', icon: 'package', badge: db.products.length },
             { id: 'repairs', label: 'الصيانة والكفالات', icon: 'wrench', badge: activeReps }
@@ -1201,28 +1201,51 @@
               <input id="dbtDue" type="date" class="bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs" />
               <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl py-2 px-3 transition">+ تسجيل</button>
             </form>
-            <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
-              ${openDebts.length ? openDebts.map(d => {
-                const waLink = d.customerPhone ? `https://wa.me/${formatPhoneForWA(d.customerPhone)}?text=${encodeURIComponent(`مرحباً ${d.customerName}، تذكير لطيف من Rinawi Tech بخصوص (${d.title}): المتبقي ${formatUSDFixed(d.remainingAmount)} من أصل ${formatUSDFixed(d.totalAmount)}.`)}` : '';
-                return `
-                  <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-2xl bg-rose-50/50 border border-rose-100 text-xs">
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${d.type === 'deposit' ? 'bg-blue-100 text-blue-700' : 'bg-rose-100 text-rose-700'}">${d.type === 'deposit' ? 'عربون' : 'دين'}</span>
-                        <span class="font-black text-slate-900">${escapeHtml(d.customerName)}</span>
-                        <span class="text-slate-600">— ${escapeHtml(d.title)}</span>
+            <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+              ${(() => {
+                if (!openDebts.length) return '<p class="text-xs text-slate-400 text-center py-3">لا توجد ديون أو عربونات مفتوحة حالياً ✓</p>';
+                const grouped = {};
+                openDebts.forEach(d => {
+                  const key = (d.customerPhone || d.customerName || '').trim().toLowerCase();
+                  if (!grouped[key]) grouped[key] = { name: d.customerName, phone: d.customerPhone, items: [], sumRem: 0, sumTot: 0, sumPaid: 0 };
+                  grouped[key].items.push(d);
+                  grouped[key].sumRem += (Number(d.remainingAmount) || 0);
+                  grouped[key].sumTot += (Number(d.totalAmount) || 0);
+                  grouped[key].sumPaid += (Number(d.paidAmount) || 0);
+                });
+                return Object.values(grouped).map(g => {
+                  const breakdownTxt = g.items.map(x => `${x.title}: ${formatUSDFixed(x.remainingAmount)}`).join(' + ');
+                  const waAll = g.phone ? `https://wa.me/${formatPhoneForWA(g.phone)}?text=${encodeURIComponent(`مرحباً ${g.name}، تذكير من Rinawi Tech بحسابك المفتوح (${breakdownTxt}) — الإجمالي المتبقي: ${formatUSDFixed(g.sumRem)}.`)}` : '';
+                  return `
+                    <div class="p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 text-xs space-y-2">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span class="font-black text-slate-900 text-sm">${escapeHtml(g.name)}</span>
+                          ${g.phone ? `<span class="text-[11px] text-slate-500 mr-1" dir="ltr">(${escapeHtml(g.phone)})</span>` : ''}
+                          <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black mr-1.5">المجموع المتبقي: ${formatUSDFixed(g.sumRem)}</span>
+                        </div>
+                        ${waAll ? `<a href="${waAll}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-600 hover:bg-green-700 text-white text-[11px] font-bold">💬 تذكير بالإجمالي</a>` : ''}
                       </div>
-                      <div class="text-[11px] text-slate-500 mt-0.5">
-                        الإجمالي: <b>${formatUSDFixed(d.totalAmount)}</b> • المدفوع: <b class="text-emerald-700">${formatUSDFixed(d.paidAmount)}</b> • المتبقي: <b class="text-rose-700">${formatUSDFixed(d.remainingAmount)}</b>${d.dueDate ? ` • استحقاق: ${escapeHtml(d.dueDate)}` : ''}
+                      <div class="text-[11px] text-slate-600 bg-white/80 rounded-xl px-2.5 py-1.5 border border-rose-100">
+                        <b>تفصيل المجموع (${g.items.length}):</b> ${escapeHtml(breakdownTxt)}
                       </div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      <button type="button" data-paydebt="${escapeHtml(d.id)}" data-rem="${Number(d.remainingAmount) || 0}" data-title="${escapeHtml(d.customerName + ' — ' + d.title)}" class="pay-debt-btn px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">💵 دفعة</button>
-                      ${waLink ? `<a href="${waLink}" target="_blank" class="px-2 py-1 rounded-lg bg-green-100 hover:bg-green-200 text-green-800 text-[11px] font-bold">واتساب</a>` : ''}
-                      <button type="button" data-deldebt="${escapeHtml(d.id)}" class="del-debt-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 text-[11px] font-bold">✕</button>
-                    </div>
-                  </div>`;
-              }).join('') : '<p class="text-xs text-slate-400 text-center py-3">لا توجد ديون أو عربونات مفتوحة حالياً ✓</p>'}
+                      <div class="space-y-1.5">
+                        ${g.items.map(d => `
+                          <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-xl px-2.5 py-1.5 border border-slate-100">
+                            <div class="min-w-0">
+                              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${d.type === 'deposit' ? 'bg-blue-100 text-blue-700' : 'bg-rose-100 text-rose-700'}">${d.type === 'deposit' ? 'عربون' : 'دين'}</span>
+                              <b class="text-slate-800">${escapeHtml(d.title)}</b>
+                              <span class="text-[11px] text-slate-500">— إجمالي ${formatUSDFixed(d.totalAmount)} • مدفوع ${formatUSDFixed(d.paidAmount)} • متبقي <b class="text-rose-700">${formatUSDFixed(d.remainingAmount)}</b></span>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                              <button type="button" data-paydebt="${escapeHtml(d.id)}" data-rem="${Number(d.remainingAmount) || 0}" data-title="${escapeHtml(d.customerName + ' — ' + d.title)}" class="pay-debt-btn px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">💵 دفعة</button>
+                              <button type="button" data-deldebt="${escapeHtml(d.id)}" class="del-debt-btn px-1.5 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 text-[11px] font-bold">✕</button>
+                            </div>
+                          </div>`).join('')}
+                      </div>
+                    </div>`;
+                }).join('');
+              })()}
               ${settledDebts.length ? `<details class="pt-1"><summary class="text-[11px] font-bold text-slate-400 cursor-pointer">حسابات مسددة مؤخراً (${settledDebts.length})</summary><div class="space-y-1 mt-1.5">${settledDebts.map(d => `<div class="flex items-center justify-between text-[11px] text-slate-500 bg-slate-50 rounded-xl px-2.5 py-1.5"><span>✓ ${escapeHtml(d.customerName)} — ${escapeHtml(d.title)} (${formatUSDFixed(d.totalAmount)})</span><button type="button" data-deldebt="${escapeHtml(d.id)}" class="del-debt-btn text-slate-400 hover:text-rose-600 font-bold">حذف</button></div>`).join('')}</div></details>` : ''}
             </div>
           </div>
@@ -1363,6 +1386,7 @@
                     <button type="button" data-hist="${escapeHtml(c.phone)}" class="hist-btn px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold">السجل</button>
                     <button type="button" data-editc="${escapeHtml(c.phone)}" class="editc-btn px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold">تعديل / Reset PIN</button>
                     <button type="button" data-crm="${escapeHtml(c.phone)}" class="open-crm-btn px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-[11px] font-bold">📝 ملاحظات${(c.notes || (c.tags && c.tags.length)) ? ' •' : ''}</button>
+                    <button type="button" data-qstamp="${escapeHtml(c.phone)}" class="quick-stamp-btn px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">⭐ +1 ختم (${Number(c.stamps) || 0}/${Number(db.settings?.stamps?.target) || 5})</button>
                   </div>
                 </div>
               `).join('') : '<p class="text-xs text-slate-400 text-center py-8">لا يوجد زبائن بعد</p>'}
@@ -1943,16 +1967,7 @@
             </form>
           </div>
 
-          <!-- Quick Import Alfa Lebanon Services -->
-          <div class="saas-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-rose-200 bg-rose-50/40">
-            <div>
-              <h3 class="text-sm font-extrabold text-rose-950">📡 باقات وخدمات ألفا لبنان (alfa.com.lb)</h3>
-              <p class="text-xs text-slate-600">إضافة 21 باقة ألفا الرسمية (شهري، شهرين، 3 أشهر، أسبوعي، بوستر، واتساب) بأسعارها الأساسية لتعدّل عليها لاحقاً</p>
-            </div>
-            <button type="button" id="importAlfaBtn" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap shadow-sm transition">
-              + إضافة باقات ألفا للمتجر
-            </button>
-          </div>
+
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div class="lg:col-span-5 saas-card rounded-2xl p-5 h-fit">
@@ -2641,71 +2656,52 @@
     let monthlyChartInstance = null;
 
     function renderStockCapitalAndCashbox(db) {
-      const today = new Date().toISOString().slice(0, 10);
       const sales = db.sales || [];
-      const expenses = db.expenses || [];
-      const todaySales = sales.filter(s => String(s.date || '').slice(0, 10) === today);
-      const todayRev = todaySales.reduce((s, x) => s + (Number(x.totalSale) || 0), 0);
-      const todaySalesProfit = todaySales.reduce((s, x) => s + (Number(x.profit) || 0), 0);
-      const todayExp = expenses.filter(x => x.type !== 'stock_purchase' && String(x.date || '').slice(0, 10) === today).reduce((s, x) => s + (Number(x.totalCost) || 0), 0);
-      const todayStockCap = expenses.filter(x => x.type === 'stock_purchase' && String(x.date || '').slice(0, 10) === today).reduce((s, x) => s + (Number(x.totalCost) || 0), 0);
-      const todayNetProfit = todaySalesProfit - todayExp;
-      const drawerCash = todayRev - todayExp - todayStockCap;
-
-      const allStockPurchases = expenses.filter(x => x.type === 'stock_purchase');
+      const allStockPurchases = (db.expenses || []).filter(x => x.type === 'stock_purchase');
       const totalStockCapital = allStockPurchases.reduce((s, x) => s + (Number(x.totalCost) || 0), 0);
       const totalExpectedRev = allStockPurchases.reduce((s, x) => s + (Number(x.expectedRevenue) || 0), 0);
       const totalExpectedProfit = allStockPurchases.reduce((s, x) => s + (Number(x.expectedProfit) || 0), 0);
+      const totalActualSales = sales.reduce((s, x) => s + (Number(x.totalSale) || 0), 0);
+      const totalActualProfit = sales.reduce((s, x) => s + (Number(x.profit) || 0), 0);
       const cats = typeof getStoreCats === 'function' ? getStoreCats() : ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'صيانة وشاشات'];
 
       return `
         <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white rounded-3xl p-4 sm:p-5 shadow-md">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h3 class="font-black text-sm sm:text-base">🧾 إغلاق الصندوق اليومي (Z-Report) — ${today}</h3>
-              <p class="text-[11px] text-slate-300">ملخص فوري لمبيعات اليوم، المصاريف، مشتريات البضاعة، وصافي الصندوق</p>
+              <h3 class="font-black text-sm sm:text-base">📦 رأس مال البضاعة والربح عند المبيع</h3>
+              <p class="text-[11px] text-slate-300">سجّل كم دفعت رأس مال على البضاعة التي اشتريتها ليبين معك مربحها المتوقع والفعلي عند المبيع</p>
             </div>
-            <span class="px-3 py-1 rounded-full text-xs font-black ${drawerCash >= 0 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/20 text-rose-300 border border-rose-400/30'}">صافي الصندوق اليوم: ${formatUSDFixed(drawerCash)}</span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
-              <p class="text-[11px] text-slate-300">مبيعات اليوم</p>
-              <p class="text-base font-black text-white mt-0.5">${formatUSDFixed(todayRev)}</p>
+              <p class="text-[11px] text-slate-300">رأس مال البضاعة المشتراة</p>
+              <p class="text-base font-black text-sky-300 mt-0.5">${formatUSDFixed(totalStockCapital)}</p>
             </div>
             <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
-              <p class="text-[11px] text-slate-300">مصاريف المحل اليوم</p>
-              <p class="text-base font-black text-amber-300 mt-0.5">${formatUSDFixed(todayExp)}</p>
+              <p class="text-[11px] text-slate-300">المبيع المتوقع للبضاعة</p>
+              <p class="text-base font-black text-white mt-0.5">${formatUSDFixed(totalExpectedRev)}</p>
             </div>
             <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
-              <p class="text-[11px] text-slate-300">شراء بضاعة اليوم</p>
-              <p class="text-base font-black text-sky-300 mt-0.5">${formatUSDFixed(todayStockCap)}</p>
+              <p class="text-[11px] text-slate-300">الربح المتوقع من البضاعة</p>
+              <p class="text-base font-black text-emerald-300 mt-0.5">${formatUSDFixed(totalExpectedProfit)}</p>
             </div>
             <div class="bg-white/10 rounded-2xl p-3 border border-white/10">
-              <p class="text-[11px] text-slate-300">صافي ربح اليوم</p>
-              <p class="text-base font-black ${todayNetProfit >= 0 ? 'text-emerald-300' : 'text-rose-300'} mt-0.5">${formatUSDFixed(todayNetProfit)}</p>
-            </div>
-            <div class="bg-white/10 rounded-2xl p-3 border border-white/10 col-span-2 sm:col-span-1">
-              <p class="text-[11px] text-slate-300">الكاش بالصندوق</p>
-              <p class="text-base font-black ${drawerCash >= 0 ? 'text-emerald-300' : 'text-rose-300'} mt-0.5">${formatUSDFixed(drawerCash)}</p>
+              <p class="text-[11px] text-slate-300">الربح الفعلي من المبيعات (${formatUSDFixed(totalActualSales)})</p>
+              <p class="text-base font-black text-amber-300 mt-0.5">${formatUSDFixed(totalActualProfit)}</p>
             </div>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-7 bg-white rounded-3xl p-4 sm:p-5 border border-slate-100 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <h3 class="font-black text-slate-900 text-sm">📦 تسجيل شراء بضاعة (رأس المال والربح المتوقع)</h3>
-                <p class="text-[11px] text-slate-500">سجّل كم دفعت رأس مال على البضاعة وبكم ناوي تبيعها ليحسب الربح فوراً</p>
-              </div>
-              <div class="flex flex-wrap gap-1.5 text-[11px] font-black">
-                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">رأس المال: ${formatUSDFixed(totalStockCapital)}</span>
-                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">الربح المتوقع: ${formatUSDFixed(totalExpectedProfit)}</span>
-              </div>
+            <div class="mb-3">
+              <h3 class="font-black text-slate-900 text-sm">+ تسجيل بضاعة مشتراة (رأس المال وسعر المبيع)</h3>
+              <p class="text-[11px] text-slate-500">أدخل الكمية وما دفعته كرأس مال وسعر المبيع ليبين الربح فوراً</p>
             </div>
             <form id="stockPurchaseForm" class="space-y-2.5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="spTitle" type="text" required placeholder="اسم البضاعة (مثال: كفرات آيفون 15 أو شواحن)" class="sm:col-span-2 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
+                <input id="spTitle" type="text" required placeholder="اسم البضاعة (مثال: شواحن Anker أو كفرات)" class="sm:col-span-2 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
                 <select id="spCat" class="bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold">
                   ${cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
                 </select>
@@ -2742,38 +2738,19 @@
           </div>
 
           <div class="lg:col-span-5 bg-white rounded-3xl p-4 sm:p-5 border border-slate-100 shadow-sm">
-            <h3 class="font-black text-slate-900 text-sm mb-1">💸 مصاريف المحل اليومية</h3>
-            <p class="text-[11px] text-slate-500 mb-3">إيجار، موتور/كهرباء، إنترنت، أو أي مصروف يومي يُخصم من الصندوق</p>
-            <form id="shopExpenseForm" class="space-y-2 bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200/70 mb-3">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input id="exTitle" type="text" required placeholder="الوصف (مثال: اشتراك موتور)" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
-                <select id="exCat" class="bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold">
-                  <option value="كهرباء/موتور">كهرباء/موتور</option>
-                  <option value="إيجار">إيجار</option>
-                  <option value="إنترنت">إنترنت</option>
-                  <option value="رواتب">رواتب</option>
-                  <option value="مصاريف عامة">مصاريف عامة</option>
-                </select>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <input id="exAmt" type="text" inputmode="decimal" required placeholder="المبلغ المدفوع $" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-black" />
-                <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-black text-xs rounded-xl py-2 px-3 transition">+ تسجيل مصروف</button>
-              </div>
-            </form>
-            <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-              ${expenses.length ? expenses.slice(0, 20).map(x => `
-                <div class="flex items-center justify-between gap-2 text-xs p-2 rounded-xl border ${x.type === 'stock_purchase' ? 'bg-blue-50/50 border-blue-100' : 'bg-slate-50 border-slate-100'}">
+            <h3 class="font-black text-slate-900 text-sm mb-2">📋 سجل البضاعة المشتراة ورأس مالها (${allStockPurchases.length})</h3>
+            <div class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+              ${allStockPurchases.length ? allStockPurchases.slice(0, 25).map(x => `
+                <div class="flex items-center justify-between gap-2 text-xs p-2.5 rounded-xl border bg-blue-50/50 border-blue-100">
                   <div class="min-w-0">
-                    <div class="font-bold text-slate-800 truncate">${x.type === 'stock_purchase' ? '📦' : '💸'} ${escapeHtml(x.title)} <span class="text-[10px] text-slate-400">(${escapeHtml(x.date || '')})</span></div>
-                    <div class="text-[10px] text-slate-500">
-                      ${x.type === 'stock_purchase'
-                        ? `كمية: ${x.qty} • رأس المال: <b>${formatUSDFixed(x.totalCost)}</b> • مبيع متوقع: <b>${formatUSDFixed(x.expectedRevenue)}</b> • ربح متوقع: <b class="text-emerald-700">${formatUSDFixed(x.expectedProfit)}</b>`
-                        : `${escapeHtml(x.category || '')} • المدفوع: <b class="text-amber-700">${formatUSDFixed(x.totalCost)}</b>`}
+                    <div class="font-bold text-slate-800 truncate">📦 ${escapeHtml(x.title)} <span class="text-[10px] text-slate-400">(${escapeHtml(x.date || '')})</span></div>
+                    <div class="text-[10px] text-slate-600 mt-0.5">
+                      كمية: <b>${x.qty}</b> • رأس المال: <b>${formatUSDFixed(x.totalCost)}</b> • مبيع متوقع: <b>${formatUSDFixed(x.expectedRevenue)}</b> • الربح المتوقع: <b class="text-emerald-700">${formatUSDFixed(x.expectedProfit)}</b>
                     </div>
                   </div>
                   <button type="button" data-delexp="${escapeHtml(x.id)}" class="del-exp-btn px-2 py-1 rounded-lg bg-white hover:bg-rose-100 text-slate-400 hover:text-rose-700 text-[11px] font-bold shrink-0">✕</button>
                 </div>
-              `).join('') : '<p class="text-xs text-slate-400 text-center py-3">لا توجد مشتريات بضاعة أو مصاريف مسجلة بعد.</p>'}
+              `).join('') : '<p class="text-xs text-slate-400 text-center py-6">لا توجد مشتريات بضاعة مسجلة بعد.</p>'}
             </div>
           </div>
         </div>
@@ -3739,6 +3716,16 @@
         });
         return;
       }
+      const qStampBtn = e.target.closest('.quick-stamp-btn');
+      if (qStampBtn) {
+        const ph = qStampBtn.dataset.qstamp;
+        try {
+          await adminApi('/api/admin/customers/' + encodeURIComponent(ph) + '/stamp', 'POST', { delta: 1 });
+          showToast('تمت إضافة +1 ختم وإشعار الزبون ⭐');
+          await loadAdminState(true);
+        } catch (err) { showToast(err.message, 'error'); }
+        return;
+      }
       const crmBtn = e.target.closest('.open-crm-btn');
       if (crmBtn) {
         const phone = crmBtn.dataset.crm;
@@ -3915,7 +3902,7 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=29c"></script>
+  <script src="v30_admin.js?v=31"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=30').catch(()=>{});}</script>
 </body>
 </html>

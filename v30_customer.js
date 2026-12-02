@@ -49,6 +49,7 @@
     try {
       const pubRes = await fetch(API + '/api/public').then(r => r.json());
       const settings = pubRes.settings || {};
+      const products = pubRes.products || [];
       const sess = getSavedSession();
       let cust = null;
       if (sess) {
@@ -67,6 +68,11 @@
       const target = Math.max(2, Number(stCfg.target) || 5);
       const qrData = cust ? encodeURIComponent('RINAWI:' + cust.phone) : '';
       let html = '';
+      const subMap = settings.subCategories || {};
+      const catsWithSubs = Object.keys(subMap).filter(k => Array.isArray(subMap[k]) && subMap[k].length);
+      if (catsWithSubs.length) {
+        html += `<div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-3"><h3 class="font-black text-slate-900 text-sm sm:text-base">🏷️ تصفّح حسب القسم والماركة</h3><div class="space-y-2">${catsWithSubs.map(cat => `<div class="bg-slate-50 rounded-2xl p-3 border border-slate-100"><div class="font-black text-xs text-slate-800 mb-2">${esc(cat)}</div><div class="flex flex-wrap gap-1.5">${subMap[cat].map(sb => `<button type="button" data-fcat="${esc(cat)}" data-fsub="${esc(sb)}" class="v31-sub-pill px-3 py-1 rounded-full bg-white hover:bg-blue-600 hover:text-white border border-slate-200 text-xs font-bold text-slate-700 transition">${esc(sb)} (${products.filter(p => p.category === cat && p.subCategory === sb).length})</button>`).join('')}</div></div>`).join('')}</div><div id="v31SubResults" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 hidden"></div></div>`;
+      }
 
       if (cust) {
         const dots = Array.from({ length: target }, (_, i) => i < curStamps
@@ -158,14 +164,40 @@
         location.reload();
       });
 
-      document.getElementById('v30OpenRevBtn')?.addEventListener('click', async () => {
-        const name = cust?.name || prompt('\u0627\u0633\u0645\u0643 \u0627\u0644\u0643\u0631\u064a\u0645:') || '';
-        if (!name.trim()) return;
-        const stars = Number(prompt('\u062a\u0642\u064a\u064a\u0645\u0643 \u0645\u0646 1 \u0625\u0644\u0649 5:', '5')) || 5;
-        const comment = prompt('\u0627\u0643\u062a\u0628 \u0631\u0623\u064a\u0643 \u0628\u0627\u062e\u062a\u0635\u0627\u0631:') || '';
-        if (!comment.trim()) return;
-        const r = await fetch(API + '/api/customer/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customerName: name.trim(), phone: cust?.phone || '', rating: stars, comment: comment.trim() }) }).then(x => x.json());
-        alert(r.ok ? '\u0634\u0643\u0631\u0627\u064b \u0644\u062a\u0642\u064a\u064a\u0645\u0643! \u0633\u064a\u0638\u0647\u0631 \u0641\u0648\u0631 \u0645\u0631\u0627\u062c\u0639\u062a\u0647 \u2b50' : (r.error || 'Error'));
+      document.querySelectorAll('.v31-sub-pill').forEach(btn => {
+        btn.onclick = () => {
+          const cat = btn.dataset.fcat, sb = btn.dataset.fsub;
+          const box = document.getElementById('v31SubResults');
+          if (!box) return;
+          const list = products.filter(p => p.category === cat && p.subCategory === sb);
+          box.classList.remove('hidden');
+          box.innerHTML = list.length ? list.map(p => `<div class="bg-slate-50 rounded-2xl p-2.5 border border-slate-200 flex flex-col justify-between gap-2 text-xs"><div><img src="${esc(p.image || 'assets/phones.jpg')}" class="w-full h-24 object-cover rounded-xl mb-1.5 bg-white" /><b class="text-slate-900 block truncate">${esc(p.name)}</b><span class="text-[10px] text-slate-500">${esc(sb)}</span></div><div class="flex items-center justify-between"><b class="text-blue-700">$${p.price}</b><a href="https://wa.me/${waShop}?text=${encodeURIComponent('مرحباً، أريد طلب: ' + p.name + ' (' + sb + ')')}" target="_blank" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-black">اطلب</a></div></div>`).join('') : '<p class="col-span-full text-xs text-slate-400 text-center py-2">لا توجد منتجات في هذا القسم الفرعي بعد.</p>';
+        };
+      });
+
+      document.getElementById('v30OpenRevBtn')?.addEventListener('click', () => {
+        document.getElementById('v31RevModal')?.remove();
+        let stars = 5;
+        const w = document.createElement('div');
+        w.id = 'v31RevModal';
+        w.className = 'fixed inset-0 z-[9990] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3';
+        w.innerHTML = `<div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl relative space-y-3" dir="rtl"><button type="button" id="v31RC" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-slate-100 font-black">✕</button><h3 class="font-black text-base text-slate-900">⭐ قيّم تجربتك معنا</h3><p class="text-xs text-slate-500">اختر النجوم (التعليق اختياري)</p><div class="flex justify-center gap-2 py-1 text-3xl">${[1,2,3,4,5].map(n => `<button type="button" data-st="${n}" class="v31-st text-amber-400">★</button>`).join('')}</div><form id="v31RF" class="space-y-2"><input id="v31RN" required value="${esc(cust?.name || '')}" placeholder="اسمك الكريم" class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold" /><textarea id="v31RT" rows="2" placeholder="تعليقك (اختياري)..." class="w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs"></textarea><button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs">إرسال التقييم ⭐</button></form></div>`;
+        w.onclick = e => { if (e.target === w) w.remove(); };
+        document.body.appendChild(w);
+        document.getElementById('v31RC').onclick = () => w.remove();
+        document.querySelectorAll('.v31-st').forEach(b => b.onclick = () => {
+          stars = Number(b.dataset.st);
+          document.querySelectorAll('.v31-st').forEach(x => x.className = 'v31-st ' + (Number(x.dataset.st) <= stars ? 'text-amber-400' : 'text-slate-300'));
+        });
+        document.getElementById('v31RF').onsubmit = async ev => {
+          ev.preventDefault();
+          const name = document.getElementById('v31RN').value.trim();
+          const comment = document.getElementById('v31RT').value.trim();
+          if (!name) return;
+          const r = await fetch(API + '/api/customer/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ customerName: name, phone: cust?.phone || '', rating: stars, comment }) }).then(x => x.json());
+          w.remove();
+          alert(r.ok ? 'شكراً لتقييمك! تم الحفظ بنجاح ⭐' : (r.error || 'حدث خطأ'));
+        };
       });
     } catch {}
   }

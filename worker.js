@@ -180,11 +180,18 @@ function ensureSettingsDefaults(db) {
   if (!Array.isArray(db.gallery)) db.gallery = [];
   if (!Array.isArray(db.bundles)) db.bundles = [];
   if (!db.settings.stamps || typeof db.settings.stamps !== 'object') {
-    db.settings.stamps = { enabled: true, target: 5, rewardText: 'Ø³ÙƒØ±ÙŠÙ† Ø­Ù…Ø§ÙŠØ© Ù…Ø¬Ø§Ù†ÙŠ Ø£Ùˆ Ø®ØµÙ… $3' };
+    db.settings.stamps = { enabled: true, target: 5, rewardText: 'سكرين حماية مجاني أو خصم $3' };
+  }
+  if (!db.settings.stamps.rewardText || /[ØÙ]/.test(db.settings.stamps.rewardText)) {
+    db.settings.stamps.rewardText = 'سكرين حماية مجاني أو خصم $3';
   }
   if (!db.settings.location || typeof db.settings.location !== 'object') {
-    db.settings.location = { enabled: false, lat: '', lng: '', radiusMeters: 500, mapsUrl: '', welcomeMsg: 'ðŸ“ Ø£Ù†Øª Ù‚Ø±ÙŠØ¨ Ù…Ù† Rinawi Tech! ØªÙØ¶Ù‘Ù„ Ø¨Ø²ÙŠØ§Ø±ØªÙ†Ø§ ÙˆØ§Ø³ØªÙØ¯ Ù…Ù† Ø±ØµÙŠØ¯Ùƒ ÙˆØ¹Ø±ÙˆØ¶ Ø§Ù„ÙŠÙˆÙ….' };
+    db.settings.location = { enabled: false, lat: '', lng: '', radiusMeters: 500, mapsUrl: '', welcomeMsg: '📍 أنت قريب من Rinawi Tech! تفضّل بزيارتنا واستفد من رصيدك وعروض اليوم.' };
   }
+  if (!db.settings.location.welcomeMsg || /[ØÙ]/.test(db.settings.location.welcomeMsg)) {
+    db.settings.location.welcomeMsg = '📍 أنت قريب من Rinawi Tech! تفضّل بزيارتنا واستفد من رصيدك وعروض اليوم.';
+  }
+  if (!db.settings.subCategories || typeof db.settings.subCategories !== 'object') db.settings.subCategories = {};
   if (!Array.isArray(db.settings.staffPins)) db.settings.staffPins = [];
   return db;
 }
@@ -211,10 +218,10 @@ function getAdminAuth(request, env, db = null) {
   const expected = String(env.ADMIN_PIN || '1234').trim();
   const provided = String(request.headers.get('X-Admin-Pin') || '').trim();
   if (!provided) return null;
-  if (provided === expected) return { role: 'owner', name: 'Ø§Ù„Ù…Ø¯ÙŠØ±' };
+  if (provided === expected) return { role: 'owner', name: 'المدير' };
   if (db && Array.isArray(db.settings?.staffPins)) {
     const st = db.settings.staffPins.find(s => s.active !== false && String(s.pin || '').trim() === provided);
-    if (st) return { role: 'staff', name: st.name || 'ÙƒØ§Ø´ÙŠØ±', id: st.id };
+    if (st) return { role: 'staff', name: st.name || 'كاشير', id: st.id };
   }
   return null;
 }
@@ -224,6 +231,7 @@ function sanitizeProductsForClient(products) {
     id: p.id,
     name: p.name,
     category: p.category,
+    subCategory: String(p.subCategory || '').trim(),
     price: Number(p.price) || 0,
     oldPrice: Number(p.oldPrice) || 0,
     specs: p.specs || '',
@@ -554,7 +562,7 @@ export default {
         const phone = normalizePhone(body.phone);
         const rating = Math.max(1, Math.min(5, Math.round(Number(body.rating) || 5)));
         const comment = String(body.comment || '').trim();
-        if (!name || !comment) return json({ error: '\u064a\u0631\u062c\u0649 \u0643\u062a\u0627\u0628\u0629 \u0627\u0633\u0645\u0643 \u0648\u062a\u0639\u0644\u064a\u0642\u0643' }, 400);
+        if (!name) return json({ error: 'يرجى كتابة اسمك' }, 400);
         const db = await loadDB(env);
         const rev = { id: 'REV-' + Date.now(), customerName: name, customerPhone: phone, rating, comment, approved: false, createdAt: todayISO() };
         db.reviews.unshift(rev);
@@ -705,11 +713,20 @@ export default {
           if (Array.isArray(body.repairCategories) && body.repairCategories.length) {
             db.settings.repairCategories = body.repairCategories.map(s => String(s || '').trim()).filter(Boolean);
           }
+          if (body.subCategories && typeof body.subCategories === 'object') {
+            const cleanSubs = {};
+            Object.keys(body.subCategories).forEach(k => {
+              const key = String(k || '').trim();
+              const arr = Array.isArray(body.subCategories[k]) ? body.subCategories[k].map(x => String(x || '').trim()).filter(Boolean) : [];
+              if (key && arr.length) cleanSubs[key] = arr;
+            });
+            db.settings.subCategories = cleanSubs;
+          }
           if (body.stamps && typeof body.stamps === 'object') {
             db.settings.stamps = {
               enabled: body.stamps.enabled !== false,
               target: Math.max(2, Math.min(20, Number(body.stamps.target) || 5)),
-              rewardText: String(body.stamps.rewardText || 'Ø³ÙƒØ±ÙŠÙ† Ø­Ù…Ø§ÙŠØ© Ù…Ø¬Ø§Ù†ÙŠ Ø£Ùˆ Ø®ØµÙ… $3').trim(),
+              rewardText: String(body.stamps.rewardText || 'سكرين حماية مجاني أو خصم $3').trim(),
             };
           }
           if (body.location && typeof body.location === 'object') {
@@ -719,7 +736,7 @@ export default {
               lng: String(body.location.lng || '').trim(),
               radiusMeters: Math.max(50, Math.min(5000, Number(body.location.radiusMeters) || 500)),
               mapsUrl: String(body.location.mapsUrl || '').trim(),
-              welcomeMsg: String(body.location.welcomeMsg || 'ðŸ“ Ø£Ù†Øª Ù‚Ø±ÙŠØ¨ Ù…Ù† Rinawi Tech! ØªÙØ¶Ù‘Ù„ Ø¨Ø²ÙŠØ§Ø±ØªÙ†Ø§ ÙˆØ§Ø³ØªÙØ¯ Ù…Ù† Ø±ØµÙŠØ¯Ùƒ ÙˆØ¹Ø±ÙˆØ¶ Ø§Ù„ÙŠÙˆÙ….').trim(),
+              welcomeMsg: String(body.location.welcomeMsg || '📍 أنت قريب من Rinawi Tech! تفضّل بزيارتنا واستفد من رصيدك وعروض اليوم.').trim(),
             };
           }
           if (Array.isArray(body.staffPins)) {
@@ -1066,6 +1083,7 @@ export default {
             id: 'PRD-' + Date.now(),
             name: String(body.name || '').trim(),
             category: String(body.category || 'موبايلات جديدة'),
+            subCategory: String(body.subCategory || '').trim(),
             price: Number(body.price) || 0,
             costPrice: Math.max(0, Number(body.costPrice) || 0),
             stockQty: body.stockQty !== undefined && body.stockQty !== '' ? Math.max(0, Number(body.stockQty) || 0) : null,
@@ -1105,6 +1123,7 @@ export default {
             if (!prod) return json({ error: 'المنتج غير موجود' }, 404);
             if (body.name !== undefined && String(body.name).trim()) prod.name = String(body.name).trim();
             if (body.category !== undefined) prod.category = String(body.category);
+            if (body.subCategory !== undefined) prod.subCategory = String(body.subCategory || '').trim();
             if (body.price !== undefined && Number(body.price) > 0) prod.price = Number(body.price);
             if (body.costPrice !== undefined) prod.costPrice = Math.max(0, Number(body.costPrice) || 0);
             if (body.stockQty !== undefined) prod.stockQty = body.stockQty === '' || body.stockQty === null ? null : Math.max(0, Number(body.stockQty) || 0);
@@ -1677,21 +1696,21 @@ export default {
           const phone = normalizePhone(decodeURIComponent(path.replace('/api/admin/customers/', '').replace('/stamp', '')));
           const body = await request.json().catch(() => ({}));
           const cust = db.customers.find(c => c.phone === phone);
-          if (!cust) return json({ error: 'Ø§Ù„Ø²Ø¨ÙˆÙ† ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯' }, 404);
-          const stCfg = db.settings.stamps || { target: 5, rewardText: 'Ù‡Ø¯ÙŠØ© Ø®Ø§ØµØ©' };
+          if (!cust) return json({ error: 'الزبون غير موجود' }, 404);
+          const stCfg = db.settings.stamps || { target: 5, rewardText: 'هدية خاصة' };
           const target = Math.max(2, Number(stCfg.target) || 5);
           if (body.redeem) {
-            if ((Number(cust.stamps) || 0) < target) return json({ error: 'Ø§Ù„Ø£Ø®ØªØ§Ù… Ù„Ù… ØªÙƒØªÙ…Ù„ Ø¨Ø¹Ø¯' }, 400);
+            if ((Number(cust.stamps) || 0) < target) return json({ error: 'الأختام لم تكتمل بعد' }, 400);
             cust.stamps = Math.max(0, (Number(cust.stamps) || 0) - target);
-            pushNotification(db, phone, 'ðŸŽ ØªÙ… ØµØ±Ù Ù‡Ø¯ÙŠØ© ÙƒØ§Ø±Øª Ø§Ù„Ø£Ø®ØªØ§Ù…!', `Ø£Ù„Ù Ù…Ø¨Ø±ÙˆÙƒ! ØªÙ… ØªØ³Ù„ÙŠÙ…Ùƒ: ${stCfg.rewardText} â€” Ø£Ø®ØªØ§Ù…Ùƒ Ø§Ù„Ù…ØªØ¨Ù‚ÙŠØ©: ${cust.stamps}/${target}`, 'promo');
+            pushNotification(db, phone, '🎁 تم صرف هدية كارت الأختام!', `ألف مبروك! تم تسليمك: ${stCfg.rewardText} — أختامك المتبقية: ${cust.stamps}/${target}`, 'promo');
           } else {
             const delta = Math.max(1, Number(body.delta) || 1);
             cust.stamps = (Number(cust.stamps) || 0) + delta;
             const rem = Math.max(0, target - cust.stamps);
             if (rem === 0) {
-              pushNotification(db, phone, 'ðŸŽ‰ Ù…Ø¨Ø±ÙˆÙƒ! ÙƒØ§Ø±Øª Ø§Ù„Ø£Ø®ØªØ§Ù… Ø§ÙƒØªÙ…Ù„!', `ÙˆØµÙ„Øª ${cust.stamps}/${target} Ø£Ø®ØªØ§Ù… â€” Ù‡Ø¯ÙŠØªÙƒ (${stCfg.rewardText}) Ø¬Ø§Ù‡Ø²Ø© ÙÙŠ Ø§Ù„Ù…Ø­Ù„!`, 'promo');
+              pushNotification(db, phone, '🎉 مبروك! كارت الأختام اكتمل!', `وصلت ${cust.stamps}/${target} أختام — هديتك (${stCfg.rewardText}) جاهزة في المحل!`, 'promo');
             } else {
-              pushNotification(db, phone, `â­ Ø®ØªÙ… Ø¬Ø¯ÙŠØ¯ (+${delta}) Ø¹Ù„Ù‰ Ø¨Ø·Ø§Ù‚ØªÙƒ!`, `Ø£Ø®ØªØ§Ù…Ùƒ Ø§Ù„Ø¢Ù† ${cust.stamps}/${target} â€” ÙØ§Ø¶Ù„ ${rem} ÙÙ‚Ø· Ø¹Ù„Ù‰ (${stCfg.rewardText})!`, 'cashback');
+              pushNotification(db, phone, `⭐ ختم جديد (+${delta}) على بطاقتك!`, `أختامك الآن ${cust.stamps}/${target} — فاضل ${rem} فقط على (${stCfg.rewardText})!`, 'cashback');
             }
           }
           await saveDB(env, db);
@@ -1704,11 +1723,11 @@ export default {
           const phones = Array.isArray(body.phones) ? body.phones.map(normalizePhone).filter(Boolean) : [];
           const title = String(body.title || '').trim();
           const tpl = String(body.body || '').trim();
-          if (!phones.length || !title || !tpl) return json({ error: 'Ø£ÙƒÙ…Ù„ Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ø­Ù…Ù„Ø©' }, 400);
+          if (!phones.length || !title || !tpl) return json({ error: 'أكمل بيانات الحملة' }, 400);
           let sent = 0;
           phones.forEach(ph => {
             const c = db.customers.find(x => x.phone === ph);
-            const txt = tpl.replace(/\{name\}/g, c ? c.name : 'Ø¹Ù…ÙŠÙ„Ù†Ø§ Ø§Ù„Ø¹Ø²ÙŠØ²');
+            const txt = tpl.replace(/\{name\}/g, c ? c.name : 'عميلنا العزيز');
             pushNotification(db, ph, title, txt, 'promo');
             sent += 1;
           });
@@ -1722,7 +1741,7 @@ export default {
           if (request.method === 'PATCH') {
             const body = await request.json().catch(() => ({}));
             const rev = db.reviews.find(r => r.id === id);
-            if (!rev) return json({ error: 'Ø§Ù„ØªÙ‚ÙŠÙŠÙ… ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯' }, 404);
+            if (!rev) return json({ error: 'التقييم غير موجود' }, 404);
             rev.approved = Boolean(body.approved);
             await saveDB(env, db);
             return json({ ok: true, review: rev });
@@ -1739,7 +1758,7 @@ export default {
           const body = await request.json().catch(() => ({}));
           const title = String(body.title || '').trim();
           const image = String(body.image || '').trim();
-          if (!title || !image) return json({ error: 'Ø£Ø¯Ø®Ù„ Ø¹Ù†ÙˆØ§Ù†Ø§Ù‹ ÙˆØµÙˆØ±Ø© Ù„Ù„Ø¹Ù…Ù„' }, 400);
+          if (!title || !image) return json({ error: 'أدخل عنواناً وصورة للعمل' }, 400);
           const item = { id: 'GAL-' + Date.now(), title, caption: String(body.caption || '').trim(), image, date: todayISO() };
           db.gallery.unshift(item);
           db.gallery = db.gallery.slice(0, 30);
@@ -1758,7 +1777,7 @@ export default {
           const body = await request.json().catch(() => ({}));
           const name = String(body.name || '').trim();
           const price = Math.max(0, Number(body.price) || 0);
-          if (!name || price <= 0) return json({ error: 'Ø£Ø¯Ø®Ù„ Ø§Ø³Ù… ÙˆØ³Ø¹Ø± Ø§Ù„Ø¨Ø§Ù‚Ø©' }, 400);
+          if (!name || price <= 0) return json({ error: 'أدخل اسم وسعر الباقة' }, 400);
           const b = {
             id: 'BND-' + Date.now(),
             name,

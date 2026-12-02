@@ -1,9 +1,10 @@
-const CACHE_NAME = 'rinawi-pwa-v30';
+const CACHE_NAME = 'rinawi-pwa-v31';
 const SHELL_ASSETS = [
   './assets/logo.png',
   './assets/logo-192.png',
   './assets/logo-512.png',
-  './manifest.json'
+  './manifest.json',
+  './admin-manifest.json'
 ];
 
 self.addEventListener('install', (event) => {

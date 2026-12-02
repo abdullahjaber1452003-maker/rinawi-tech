@@ -9,10 +9,19 @@
   const origFetch = window.fetch.bind(window);
   window.fetch = async function (input, init) {
     try {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
       const hdrs = init && init.headers;
       if (hdrs) {
         const p = hdrs['X-Admin-Pin'] || hdrs['x-admin-pin'] || (typeof hdrs.get === 'function' ? hdrs.get('X-Admin-Pin') : '');
         if (p) PIN = String(p).trim();
+      }
+      if (init && init.method === 'POST' && url.endsWith('/api/admin/products') && typeof init.body === 'string') {
+        const subVal = document.getElementById('pSubCat')?.value || '';
+        if (subVal && subVal !== '__ADD_NEW_SUB__') {
+          const parsed = JSON.parse(init.body);
+          parsed.subCategory = subVal;
+          init = { ...init, body: JSON.stringify(parsed) };
+        }
       }
     } catch {}
     const res = await origFetch(input, init);
@@ -81,7 +90,15 @@
 
   function getCats() {
     const list = STATE?.settings?.storeCategories;
-    return (Array.isArray(list) && list.length) ? list.slice() : ['\u0645\u0648\u0628\u0627\u064a\u0644\u0627\u062a \u062c\u062f\u064a\u062f\u0629', '\u0645\u0633\u062a\u0639\u0645\u0644\u0629 \u0646\u0638\u064a\u0641\u0629', '\u0625\u0643\u0633\u0633\u0648\u0627\u0631\u0627\u062a', '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a', '\u0635\u064a\u0627\u0646\u0629 \u0648\u0634\u0627\u0634\u0627\u062a'];
+    return (Array.isArray(list) && list.length) ? list.slice() : ['موبايلات جديدة', 'مستعملة نظيفة', 'إكسسوارات', 'تشريجات إنترنت', 'صيانة وشاشات'];
+  }
+  function getSubMap() {
+    const m = STATE?.settings?.subCategories;
+    return (m && typeof m === 'object') ? JSON.parse(JSON.stringify(m)) : {};
+  }
+  function triggerRefresh() {
+    const refBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('تحديث'));
+    if (refBtn) refBtn.click();
   }
 
   async function saveNewCategory(name) {
@@ -89,55 +106,112 @@
     if (!clean) return '';
     await ensureState();
     const cats = getCats();
-    if (cats.includes(clean)) { toast('\u0647\u0630\u0627 \u0627\u0644\u0642\u0633\u0645 \u0645\u0648\u062c\u0648\u062f \u0645\u0633\u0628\u0642\u0627\u064b', 'error'); return clean; }
+    if (cats.includes(clean)) { toast('هذا القسم موجود مسبقاً', 'error'); return clean; }
     cats.push(clean);
     await api('/api/admin/settings', 'PUT', { storeCategories: cats });
     if (STATE && STATE.settings) STATE.settings.storeCategories = cats;
-    toast('\u062a\u0645\u062a \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0642\u0633\u0645: ' + clean + ' \u2713');
+    toast('تمت إضافة القسم: ' + clean + ' ✓');
     return clean;
+  }
+
+  async function saveNewSubCategory(parentCat, subName) {
+    const p = String(parentCat || '').trim(), s = String(subName || '').trim();
+    if (!p || !s) return '';
+    await ensureState();
+    const map = getSubMap();
+    if (!Array.isArray(map[p])) map[p] = [];
+    if (map[p].includes(s)) { toast('هذا القسم الفرعي موجود مسبقاً', 'error'); return s; }
+    map[p].push(s);
+    await api('/api/admin/settings', 'PUT', { subCategories: map });
+    if (STATE && STATE.settings) STATE.settings.subCategories = map;
+    toast('تمت إضافة الفرعي: ' + s + ' داخل ' + p + ' ✓');
+    return s;
   }
 
   async function openCatManagerModal() {
     try { await ensureState(true); } catch (e) { return toast(e.message, 'error'); }
-    const cats = getCats();
-    const prods = STATE?.products || [];
+    const cats = getCats(), subMap = getSubMap(), prods = STATE?.products || [];
     openBox(`
-      <h3 class="font-black text-base text-slate-900 mb-1">\ud83d\udcc1 \u0625\u062f\u0627\u0631\u0629 \u0648\u0625\u0636\u0627\u0641\u0629 \u0623\u0642\u0633\u0627\u0645 \u0627\u0644\u0628\u0636\u0627\u0639\u0629</h3>
-      <p class="text-xs text-slate-500 mb-3">\u0623\u0636\u0641 \u0623\u064a \u0642\u0633\u0645 \u062c\u062f\u064a\u062f (\u0645\u062b\u0627\u0644: \u0633\u0645\u0627\u0639\u0627\u062a\u060c \u0643\u0641\u0631\u0627\u062a\u060c \u0634\u0648\u0627\u062d\u0646\u060c \u0633\u0627\u0639\u0627\u062a \u0630\u0643\u064a\u0629) \u0644\u064a\u0638\u0647\u0631 \u0641\u0648\u0631\u0627\u064b \u0639\u0646\u062f \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a.</p>
+      <h3 class="font-black text-base text-slate-900 mb-1">📁 إدارة الأقسام والأقسام الفرعية (الماركات)</h3>
+      <p class="text-xs text-slate-500 mb-3">أضف قسماً رئيسياً (مثل: شواحن، سماعات) وداخله أضف ماركات/أقساماً فرعية (مثل: Anker، Apple، Baseus).</p>
       <form id="v30NewCatForm" class="flex gap-2 mb-3">
-        <input id="v30NewCatIn" type="text" required placeholder="\u0627\u0633\u0645 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u062c\u062f\u064a\u062f..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
-        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">+ \u0625\u0636\u0627\u0641\u0629</button>
+        <input id="v30NewCatIn" type="text" required placeholder="اسم قسم رئيسي جديد..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">+ قسم</button>
       </form>
-      <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1 text-xs">
+      <div class="space-y-2 max-h-72 overflow-y-auto pr-1 text-xs">
         ${cats.map(cat => {
           const cnt = prods.filter(p => p.category === cat).length;
-          return `<div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200">
-            <span class="font-bold text-slate-800">${esc(cat)} <span class="text-[10px] text-slate-400">(${cnt} \u0645\u0646\u062a\u062c)</span></span>
-            ${cats.length > 1 ? `<button type="button" data-delcat="${esc(cat)}" class="v30-del-cat px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">\u062d\u0630\u0641</button>` : ''}
+          const subs = Array.isArray(subMap[cat]) ? subMap[cat] : [];
+          return `<div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-black text-slate-900">${esc(cat)} <span class="text-[10px] font-bold text-slate-400">(${cnt} منتج)</span></span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-addsub="${esc(cat)}" class="v31-add-sub px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">+ فرعي/ماركة</button>
+                ${cats.length > 1 ? `<button type="button" data-delcat="${esc(cat)}" class="v30-del-cat px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">حذف</button>` : ''}
+              </div>
+            </div>
+            ${subs.length ? `<div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/70">${subs.map(sb => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">${esc(sb)}<button type="button" data-pcat="${esc(cat)}" data-delsub="${esc(sb)}" class="v31-del-sub text-rose-500 font-black">×</button></span>`).join('')}</div>` : '<p class="text-[10px] text-slate-400">اضغط + فرعي/ماركة لإضافة أقسام فرعية داخله.</p>'}
           </div>`;
         }).join('')}
       </div>
     `);
     document.getElementById('v30NewCatForm').onsubmit = async (ev) => {
       ev.preventDefault();
-      try {
-        await saveNewCategory(document.getElementById('v30NewCatIn').value);
-        openCatManagerModal();
-        const refBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('\u062a\u062d\u062f\u064a\u062b'));
-        if (refBtn) refBtn.click();
-      } catch (e) { toast(e.message, 'error'); }
+      try { await saveNewCategory(document.getElementById('v30NewCatIn').value); openCatManagerModal(); triggerRefresh(); } catch (e) { toast(e.message, 'error'); }
     };
+    document.querySelectorAll('.v31-add-sub').forEach(btn => {
+      btn.onclick = async () => {
+        const p = btn.dataset.addsub;
+        const val = prompt('اسم القسم الفرعي / الماركة داخل (' + p + ') — مثال: Anker أو Apple:');
+        if (!val || !val.trim()) return;
+        try { await saveNewSubCategory(p, val.trim()); openCatManagerModal(); triggerRefresh(); } catch (e) { toast(e.message, 'error'); }
+      };
+    });
+    document.querySelectorAll('.v31-del-sub').forEach(btn => {
+      btn.onclick = async () => {
+        const map = getSubMap();
+        map[btn.dataset.pcat] = (map[btn.dataset.pcat] || []).filter(x => x !== btn.dataset.delsub);
+        await api('/api/admin/settings', 'PUT', { subCategories: map });
+        if (STATE && STATE.settings) STATE.settings.subCategories = map;
+        toast('تم حذف القسم الفرعي ✓'); openCatManagerModal();
+      };
+    });
     document.querySelectorAll('.v30-del-cat').forEach(btn => {
       btn.onclick = async () => {
         const target = btn.dataset.delcat;
-        if (!confirm('\u062d\u0630\u0641 \u0627\u0644\u0642\u0633\u0645 "' + target + '"\u061f')) return;
+        if (!confirm('حذف القسم "' + target + '"؟')) return;
         const next = getCats().filter(x => x !== target);
         if (!next.length) return;
         await api('/api/admin/settings', 'PUT', { storeCategories: next });
-        toast('\u062a\u0645 \u062d\u0630\u0641 \u0627\u0644\u0642\u0633\u0645 \u2713');
-        openCatManagerModal();
+        toast('تم حذف القسم ✓'); openCatManagerModal(); triggerRefresh();
       };
     });
+  }
+
+  async function openQuickInvoiceModal() {
+    try { await ensureState(true); } catch (e) { return toast(e.message, 'error'); }
+    const custs = STATE?.customers || [];
+    openBox(`
+      <h3 class="font-black text-base text-slate-900 mb-1">🧾 تسجيل فاتورة سريعة + كاش باك</h3>
+      <p class="text-xs text-slate-500 mb-3">اختر الزبون وأدخل مبلغ الفاتورة لحساب الكاش باك وإشعاره فوراً.</p>
+      <form id="v31QInvF" class="space-y-2.5 text-xs">
+        <select id="qiCust" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 font-bold"><option value="">— اختر الزبون —</option>${custs.map(c => `<option value="${esc(c.phone)}">${esc(c.name)} (${esc(c.phone)}) — $${Number(c.balance || 0).toFixed(2)}</option>`).join('')}</select>
+        <input id="qiAmt" type="text" inputmode="decimal" required placeholder="مبلغ الفاتورة $" class="w-full bg-slate-50 border rounded-xl px-3 py-2.5 font-black text-sm" />
+        <input id="qiTtl" type="text" placeholder="الوصف (مثال: شاحن، كفر، صيانة...)" class="w-full bg-slate-50 border rounded-xl px-3 py-2.5" />
+        <label class="inline-flex items-center gap-2 font-bold text-slate-700"><input id="qiSt" type="checkbox" checked /> إضافة +1 ختم تلقائياً مع الفاتورة</label>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm">تسجيل الفاتورة ✓</button>
+      </form>
+    `);
+    document.getElementById('v31QInvF').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const phone = document.getElementById('qiCust').value, amount = parseDec(document.getElementById('qiAmt').value);
+      if (!phone || amount <= 0) return toast('أكمل الزبون والمبلغ', 'error');
+      try {
+        await api('/api/admin/invoices', 'POST', { phone, amount, title: document.getElementById('qiTtl').value.trim() });
+        if (document.getElementById('qiSt').checked) await api('/api/admin/customers/' + encodeURIComponent(phone) + '/stamp', 'POST', { delta: 1 }).catch(() => {});
+        toast('تم تسجيل الفاتورة بنجاح ✓'); closeBox(); triggerRefresh();
+      } catch (e) { toast(e.message, 'error'); }
+    };
   }
 
   function applyStaffMode() {
@@ -296,70 +370,122 @@
     };
   }
 
-  function tickUI() {
-    // Only run when logged in (sidebar/header visible)
-    const addProdBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('\u0625\u0636\u0627\u0641\u0629 \u0645\u0646\u062a\u062c \u062c\u062f\u064a\u062f'));
-    const header = document.querySelector('header');
-    if (!header && !addProdBtn) return;
+  function populateSubSelect(catSel, subSel) {
+    const subs = (getSubMap()[catSel.value]) || [];
+    subSel.innerHTML = `<option value="">— قسم فرعي / ماركة (اختياري) —</option>${subs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}<option value="__ADD_NEW_SUB__">➕ إضافة قسم فرعي / ماركة جديدة...</option>`;
+  }
 
-    // 1) Inject top toolbar once
-    if (!document.getElementById('v30Bar') && header && header.parentElement) {
+  function tickUI() {
+    const header = document.querySelector('header');
+    if (!header) return;
+
+    // 1) Top bar: ONLY مسح الكارت + تسجيل فاتورة
+    if (!document.getElementById('v31TopBar') && header.parentElement) {
       const bar = document.createElement('div');
-      bar.id = 'v30Bar';
+      bar.id = 'v31TopBar';
       bar.className = 'px-4 sm:px-6 pt-3 flex flex-wrap items-center gap-2';
       bar.innerHTML = `
-        <button type="button" id="v30CatTop" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm">+ \u0625\u0636\u0627\u0641\u0629 \u0642\u0633\u0645 \u062c\u062f\u064a\u062f</button>
-        <button type="button" id="v30Scan" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm">\ud83d\udcf7 \u0645\u0633\u062d \u0643\u0627\u0631\u062a (QR)</button>
-        <button type="button" id="v30Seg" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-black">\ud83d\udc65 \u0634\u0631\u0627\u0626\u062d \u0648\u062d\u0645\u0644\u0627\u062a</button>
-        <button type="button" id="v30Stnd" class="px-3 py-1.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-xs font-black">\ud83d\udda8\ufe0f \u0633\u062a\u0627\u0646\u062f QR</button>
-        <button type="button" id="v30Cnt" class="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-black">\u2b50 \u0627\u0644\u062a\u0642\u064a\u064a\u0645\u0627\u062a \u0648\u0627\u0644\u0628\u0627\u0642\u0627\u062a</button>
-        <button type="button" id="v30Cfg" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-black">\ud83d\udccd \u0627\u0644\u0645\u0648\u0642\u0639 \u0648\u0627\u0644\u0623\u062e\u062a\u0627\u0645</button>
+        <button type="button" id="v31ScanTop" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm">📷 مسح الكارت (QR)</button>
+        <button type="button" id="v31InvTop" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm">🧾 تسجيل فاتورة</button>
       `;
       header.insertAdjacentElement('afterend', bar);
-      document.getElementById('v30CatTop').onclick = openCatManagerModal;
-      document.getElementById('v30Scan').onclick = openScanner;
-      document.getElementById('v30Seg').onclick = openSegments;
-      document.getElementById('v30Stnd').onclick = openStand;
-      document.getElementById('v30Cnt').onclick = openContent;
-      document.getElementById('v30Cfg').onclick = openSettings;
+      document.getElementById('v31ScanTop').onclick = openScanner;
+      document.getElementById('v31InvTop').onclick = openQuickInvoiceModal;
     }
 
-    // 2) Inject "+ Ø¥Ø¶Ø§ÙØ© Ù‚Ø³Ù… Ø¬Ø¯ÙŠØ¯" right beside "+ Ø¥Ø¶Ø§ÙØ© Ù…Ù†ØªØ¬ Ø¬Ø¯ÙŠØ¯"
-    if (addProdBtn && !document.getElementById('v30AddCatBtn')) {
+    // 2) Settings tab ONLY: الموقع والأختام والكاشير + شرائح وحملات + ستاند QR + التقييمات والمعرض والباقات + الأقسام
+    const main = document.querySelector('main');
+    if (header.textContent.includes('الإعدادات') && main && !document.getElementById('v31SettingsTools')) {
+      const card = document.createElement('div');
+      card.id = 'v31SettingsTools';
+      card.className = 'bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm mb-5';
+      card.innerHTML = `
+        <h3 class="font-black text-slate-900 text-sm mb-1">🛠️ أدوات الولاء والموقع والتسويق</h3>
+        <p class="text-xs text-slate-500 mb-3">الموقع والأختام والكاشير، شرائح الزبائن، ستاند الـ QR، التقييمات والباقات، وإدارة الأقسام.</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="v31SetLoc" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black">📍 الموقع والأختام والكاشير</button>
+          <button type="button" id="v31SetSeg" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-black">👥 شرائح الزبائن وحملات</button>
+          <button type="button" id="v31SetStnd" class="px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-black">🖨️ ستاند الكاونتر (QR + NFC)</button>
+          <button type="button" id="v31SetCnt" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-black">⭐ التقييمات والمعرض والباقات</button>
+          <button type="button" id="v31SetCats" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black">📁 الأقسام والأقسام الفرعية</button>
+        </div>
+      `;
+      main.insertBefore(card, main.firstChild);
+      document.getElementById('v31SetLoc').onclick = openSettings;
+      document.getElementById('v31SetSeg').onclick = openSegments;
+      document.getElementById('v31SetStnd').onclick = openStand;
+      document.getElementById('v31SetCnt').onclick = openContent;
+      document.getElementById('v31SetCats').onclick = openCatManagerModal;
+    }
+
+    // 3) Products tab: "+ إضافة قسم / فرعي" beside "+ إضافة منتج جديد" + category strip + inline subCategory dropdown
+    const addProdBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('إضافة منتج جديد'));
+    if (addProdBtn && !document.getElementById('v31AddCatBtn')) {
       const b = document.createElement('button');
-      b.id = 'v30AddCatBtn';
+      b.id = 'v31AddCatBtn';
       b.type = 'button';
       b.className = 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm ml-2';
-      b.textContent = '+ \u0625\u0636\u0627\u0641\u0629 \u0642\u0633\u0645 \u062c\u062f\u064a\u062f';
+      b.textContent = '+ إضافة قسم / فرعي';
       b.onclick = openCatManagerModal;
       addProdBtn.parentElement.insertBefore(b, addProdBtn);
     }
 
-    // 3) Inject "âž• Ø¥Ø¶Ø§ÙØ© Ù‚Ø³Ù… Ø¬Ø¯ÙŠØ¯..." inside the product category dropdown
-    const catSel = document.getElementById('pCat') || Array.from(document.querySelectorAll('select')).find(s => Array.from(s.options).some(o => o.value === '\u0645\u0648\u0628\u0627\u064a\u0644\u0627\u062a \u062c\u062f\u064a\u062f\u0629'));
-    if (catSel && !catSel.dataset.v30Wired) {
-      catSel.dataset.v30Wired = '1';
+    if (addProdBtn && STATE && !document.getElementById('v31CatStrip')) {
+      const cardBox = addProdBtn.closest('.saas-card') || addProdBtn.parentElement?.parentElement;
+      if (cardBox) {
+        const cats = getCats(), subMap = getSubMap(), prods = STATE.products || [];
+        const strip = document.createElement('div');
+        strip.id = 'v31CatStrip';
+        strip.className = 'mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-1.5 text-xs';
+        strip.innerHTML = `<span class="text-[11px] font-bold text-slate-500 ml-1">أقسام متجرك:</span>` + cats.map(c => `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">${esc(c)} (${prods.filter(p => p.category === c).length})${(subMap[c] || []).length ? ' • ' + subMap[c].length + ' فرعي' : ''}</span>`).join('');
+        cardBox.appendChild(strip);
+      }
+    }
+
+    const catSel = document.getElementById('pCat');
+    if (catSel && !catSel.dataset.v31Wired) {
+      catSel.dataset.v31Wired = '1';
       if (!Array.from(catSel.options).some(o => o.value === '__ADD_NEW_CAT__')) {
         const opt = document.createElement('option');
         opt.value = '__ADD_NEW_CAT__';
-        opt.textContent = '\u2795 \u0625\u0636\u0627\u0641\u0629 \u0642\u0633\u0645 \u062c\u062f\u064a\u062f...';
+        opt.textContent = '➕ إضافة قسم رئيسي جديد...';
         catSel.insertBefore(opt, catSel.firstChild);
         if (catSel.options.length > 1) catSel.selectedIndex = 1;
       }
+      let subSel = document.getElementById('pSubCat');
+      if (!subSel && catSel.parentElement) {
+        subSel = document.createElement('select');
+        subSel.id = 'pSubCat';
+        subSel.className = 'w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold mt-2';
+        catSel.parentElement.insertAdjacentElement('afterend', subSel);
+      }
+      if (subSel) populateSubSelect(catSel, subSel);
       catSel.addEventListener('change', async () => {
-        if (catSel.value !== '__ADD_NEW_CAT__') return;
-        const name = prompt('\u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u062c\u062f\u064a\u062f:');
-        if (!name || !name.trim()) { catSel.selectedIndex = 1; return; }
-        try {
-          const saved = await saveNewCategory(name.trim());
-          if (saved) {
-            if (!Array.from(catSel.options).some(o => o.value === saved)) {
-              const o = document.createElement('option'); o.value = saved; o.textContent = saved; catSel.appendChild(o);
+        if (catSel.value === '__ADD_NEW_CAT__') {
+          const name = prompt('اكتب اسم القسم الرئيسي الجديد (مثال: شواحن، سماعات):');
+          if (!name || !name.trim()) { catSel.selectedIndex = 1; return; }
+          try {
+            const saved = await saveNewCategory(name.trim());
+            if (saved) {
+              if (!Array.from(catSel.options).some(o => o.value === saved)) {
+                const o = document.createElement('option'); o.value = saved; o.textContent = saved; catSel.appendChild(o);
+              }
+              catSel.value = saved;
             }
-            catSel.value = saved;
-          }
-        } catch (e) { toast(e.message, 'error'); catSel.selectedIndex = 1; }
+          } catch (e) { toast(e.message, 'error'); catSel.selectedIndex = 1; }
+        }
+        if (subSel) populateSubSelect(catSel, subSel);
       });
+      if (subSel) {
+        subSel.addEventListener('change', async () => {
+          if (subSel.value !== '__ADD_NEW_SUB__') return;
+          const parent = catSel.value;
+          if (!parent || parent === '__ADD_NEW_CAT__') { subSel.value = ''; return; }
+          const sb = prompt('اكتب اسم القسم الفرعي / الماركة داخل (' + parent + ') — مثال: Anker، Apple:');
+          if (!sb || !sb.trim()) { subSel.value = ''; return; }
+          try { const saved = await saveNewSubCategory(parent, sb.trim()); populateSubSelect(catSel, subSel); if (saved) subSel.value = saved; } catch (e) { toast(e.message, 'error'); subSel.value = ''; }
+        });
+      }
     }
   }
 
