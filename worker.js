@@ -176,6 +176,16 @@ function ensureSettingsDefaults(db) {
   if (!Array.isArray(db.subscriptions)) db.subscriptions = [];
   if (!Array.isArray(db.expenses)) db.expenses = [];
   if (!Array.isArray(db.debts)) db.debts = [];
+  if (!Array.isArray(db.reviews)) db.reviews = [];
+  if (!Array.isArray(db.gallery)) db.gallery = [];
+  if (!Array.isArray(db.bundles)) db.bundles = [];
+  if (!db.settings.stamps || typeof db.settings.stamps !== 'object') {
+    db.settings.stamps = { enabled: true, target: 5, rewardText: 'Ø³ÙƒØ±ÙŠÙ† Ø­Ù…Ø§ÙŠØ© Ù…Ø¬Ø§Ù†ÙŠ Ø£Ùˆ Ø®ØµÙ… $3' };
+  }
+  if (!db.settings.location || typeof db.settings.location !== 'object') {
+    db.settings.location = { enabled: false, lat: '', lng: '', radiusMeters: 500, mapsUrl: '', welcomeMsg: 'ðŸ“ Ø£Ù†Øª Ù‚Ø±ÙŠØ¨ Ù…Ù† Rinawi Tech! ØªÙØ¶Ù‘Ù„ Ø¨Ø²ÙŠØ§Ø±ØªÙ†Ø§ ÙˆØ§Ø³ØªÙØ¯ Ù…Ù† Ø±ØµÙŠØ¯Ùƒ ÙˆØ¹Ø±ÙˆØ¶ Ø§Ù„ÙŠÙˆÙ….' };
+  }
+  if (!Array.isArray(db.settings.staffPins)) db.settings.staffPins = [];
   return db;
 }
 
@@ -197,10 +207,16 @@ async function saveDB(env, db) {
   await env.RINAWI_KV.put(DB_KEY, JSON.stringify(db));
 }
 
-function isAdmin(request, env) {
+function getAdminAuth(request, env, db = null) {
   const expected = String(env.ADMIN_PIN || '1234').trim();
   const provided = String(request.headers.get('X-Admin-Pin') || '').trim();
-  return provided.length > 0 && provided === expected;
+  if (!provided) return null;
+  if (provided === expected) return { role: 'owner', name: 'Ø§Ù„Ù…Ø¯ÙŠØ±' };
+  if (db && Array.isArray(db.settings?.staffPins)) {
+    const st = db.settings.staffPins.find(s => s.active !== false && String(s.pin || '').trim() === provided);
+    if (st) return { role: 'staff', name: st.name || 'ÙƒØ§Ø´ÙŠØ±', id: st.id };
+  }
+  return null;
 }
 
 function sanitizeProductsForClient(products) {
@@ -282,6 +298,8 @@ function sanitizeCustomerForClient(c, db = null, includePrivate = false) {
     referralCode: c.referralCode,
     joinedAt: c.joinedAt,
     hasPin: Boolean(c.pin),
+    stamps: Math.max(0, Number(c.stamps) || 0),
+    birthday: String(c.birthday || ''),
     tier: db ? computeCustomerTier(db, c.phone) : null,
   };
   if (includePrivate) {
@@ -331,6 +349,9 @@ export default {
           settings: db.settings,
           products: sanitizeProductsForClient(db.products),
           notifications: db.notifications.filter(n => n.target === 'ALL').slice(0, 15),
+          reviews: db.reviews.filter(r => r.approved).slice(0, 20),
+          gallery: db.gallery.slice(0, 15),
+          bundles: db.bundles.filter(b => b.active !== false).slice(0, 12),
         });
       }
 
@@ -558,12 +579,17 @@ export default {
             warranties: db.warranties,
             transactions: db.transactions,
             redeemRequests: db.redeemRequests.slice(0, 30),
-            sales: db.sales,
+            sales: auth.role === 'staff' ? [] : db.sales,
             notifications: db.notifications.slice(0, 40),
             orders: db.orders.slice(0, 60),
             subscriptions: db.subscriptions,
-            expenses: db.expenses.slice(0, 200),
+            expenses: auth.role === 'staff' ? [] : db.expenses.slice(0, 200),
             debts: db.debts.slice(0, 200),
+            reviews: db.reviews.slice(0, 60),
+            gallery: db.gallery.slice(0, 30),
+            bundles: db.bundles.slice(0, 30),
+            role: auth.role,
+            staffName: auth.name,
           });
         }
 
@@ -644,6 +670,31 @@ export default {
           }
           if (Array.isArray(body.repairCategories) && body.repairCategories.length) {
             db.settings.repairCategories = body.repairCategories.map(s => String(s || '').trim()).filter(Boolean);
+          }
+          if (body.stamps && typeof body.stamps === 'object') {
+            db.settings.stamps = {
+              enabled: body.stamps.enabled !== false,
+              target: Math.max(2, Math.min(20, Number(body.stamps.target) || 5)),
+              rewardText: String(body.stamps.rewardText || 'Ø³ÙƒØ±ÙŠÙ† Ø­Ù…Ø§ÙŠØ© Ù…Ø¬Ø§Ù†ÙŠ Ø£Ùˆ Ø®ØµÙ… $3').trim(),
+            };
+          }
+          if (body.location && typeof body.location === 'object') {
+            db.settings.location = {
+              enabled: Boolean(body.location.enabled),
+              lat: String(body.location.lat || '').trim(),
+              lng: String(body.location.lng || '').trim(),
+              radiusMeters: Math.max(50, Math.min(5000, Number(body.location.radiusMeters) || 500)),
+              mapsUrl: String(body.location.mapsUrl || '').trim(),
+              welcomeMsg: String(body.location.welcomeMsg || 'ðŸ“ Ø£Ù†Øª Ù‚Ø±ÙŠØ¨ Ù…Ù† Rinawi Tech! ØªÙØ¶Ù‘Ù„ Ø¨Ø²ÙŠØ§Ø±ØªÙ†Ø§ ÙˆØ§Ø³ØªÙØ¯ Ù…Ù† Ø±ØµÙŠØ¯Ùƒ ÙˆØ¹Ø±ÙˆØ¶ Ø§Ù„ÙŠÙˆÙ….').trim(),
+            };
+          }
+          if (Array.isArray(body.staffPins)) {
+            db.settings.staffPins = body.staffPins.slice(0, 15).map((s, idx) => ({
+              id: String(s.id || ('STF-' + Date.now() + '-' + idx)),
+              name: String(s.name || '').trim(),
+              pin: String(s.pin || '').trim(),
+              active: s.active !== false,
+            })).filter(s => s.name && s.pin.length >= 4);
           }
           await saveDB(env, db);
           return json({ ok: true, settings: db.settings });
@@ -1583,6 +1634,113 @@ export default {
         if (request.method === 'DELETE' && path.startsWith('/api/admin/debts/')) {
           const id = decodeURIComponent(path.replace('/api/admin/debts/', ''));
           db.debts = db.debts.filter(d => d.id !== id);
+          await saveDB(env, db);
+          return json({ ok: true });
+        }
+
+        // Stamp Card: +1 Stamp or Redeem Reward
+        if (request.method === 'POST' && path.startsWith('/api/admin/customers/') && path.endsWith('/stamp')) {
+          const phone = normalizePhone(decodeURIComponent(path.replace('/api/admin/customers/', '').replace('/stamp', '')));
+          const body = await request.json().catch(() => ({}));
+          const cust = db.customers.find(c => c.phone === phone);
+          if (!cust) return json({ error: 'Ø§Ù„Ø²Ø¨ÙˆÙ† ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯' }, 404);
+          const stCfg = db.settings.stamps || { target: 5, rewardText: 'Ù‡Ø¯ÙŠØ© Ø®Ø§ØµØ©' };
+          const target = Math.max(2, Number(stCfg.target) || 5);
+          if (body.redeem) {
+            if ((Number(cust.stamps) || 0) < target) return json({ error: 'Ø§Ù„Ø£Ø®ØªØ§Ù… Ù„Ù… ØªÙƒØªÙ…Ù„ Ø¨Ø¹Ø¯' }, 400);
+            cust.stamps = Math.max(0, (Number(cust.stamps) || 0) - target);
+            pushNotification(db, phone, 'ðŸŽ ØªÙ… ØµØ±Ù Ù‡Ø¯ÙŠØ© ÙƒØ§Ø±Øª Ø§Ù„Ø£Ø®ØªØ§Ù…!', `Ø£Ù„Ù Ù…Ø¨Ø±ÙˆÙƒ! ØªÙ… ØªØ³Ù„ÙŠÙ…Ùƒ: ${stCfg.rewardText} â€” Ø£Ø®ØªØ§Ù…Ùƒ Ø§Ù„Ù…ØªØ¨Ù‚ÙŠØ©: ${cust.stamps}/${target}`, 'promo');
+          } else {
+            const delta = Math.max(1, Number(body.delta) || 1);
+            cust.stamps = (Number(cust.stamps) || 0) + delta;
+            const rem = Math.max(0, target - cust.stamps);
+            if (rem === 0) {
+              pushNotification(db, phone, 'ðŸŽ‰ Ù…Ø¨Ø±ÙˆÙƒ! ÙƒØ§Ø±Øª Ø§Ù„Ø£Ø®ØªØ§Ù… Ø§ÙƒØªÙ…Ù„!', `ÙˆØµÙ„Øª ${cust.stamps}/${target} Ø£Ø®ØªØ§Ù… â€” Ù‡Ø¯ÙŠØªÙƒ (${stCfg.rewardText}) Ø¬Ø§Ù‡Ø²Ø© ÙÙŠ Ø§Ù„Ù…Ø­Ù„!`, 'promo');
+            } else {
+              pushNotification(db, phone, `â­ Ø®ØªÙ… Ø¬Ø¯ÙŠØ¯ (+${delta}) Ø¹Ù„Ù‰ Ø¨Ø·Ø§Ù‚ØªÙƒ!`, `Ø£Ø®ØªØ§Ù…Ùƒ Ø§Ù„Ø¢Ù† ${cust.stamps}/${target} â€” ÙØ§Ø¶Ù„ ${rem} ÙÙ‚Ø· Ø¹Ù„Ù‰ (${stCfg.rewardText})!`, 'cashback');
+            }
+          }
+          await saveDB(env, db);
+          return json({ ok: true, stamps: cust.stamps });
+        }
+
+        // Segment Campaign Notification
+        if (request.method === 'POST' && path === '/api/admin/notifications/segment') {
+          const body = await request.json().catch(() => ({}));
+          const phones = Array.isArray(body.phones) ? body.phones.map(normalizePhone).filter(Boolean) : [];
+          const title = String(body.title || '').trim();
+          const tpl = String(body.body || '').trim();
+          if (!phones.length || !title || !tpl) return json({ error: 'Ø£ÙƒÙ…Ù„ Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ø­Ù…Ù„Ø©' }, 400);
+          let sent = 0;
+          phones.forEach(ph => {
+            const c = db.customers.find(x => x.phone === ph);
+            const txt = tpl.replace(/\{name\}/g, c ? c.name : 'Ø¹Ù…ÙŠÙ„Ù†Ø§ Ø§Ù„Ø¹Ø²ÙŠØ²');
+            pushNotification(db, ph, title, txt, 'promo');
+            sent += 1;
+          });
+          await saveDB(env, db);
+          return json({ ok: true, sent });
+        }
+
+        // Reviews Moderation
+        if (path.startsWith('/api/admin/reviews/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/reviews/', ''));
+          if (request.method === 'PATCH') {
+            const body = await request.json().catch(() => ({}));
+            const rev = db.reviews.find(r => r.id === id);
+            if (!rev) return json({ error: 'Ø§Ù„ØªÙ‚ÙŠÙŠÙ… ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯' }, 404);
+            rev.approved = Boolean(body.approved);
+            await saveDB(env, db);
+            return json({ ok: true, review: rev });
+          }
+          if (request.method === 'DELETE') {
+            db.reviews = db.reviews.filter(r => r.id !== id);
+            await saveDB(env, db);
+            return json({ ok: true });
+          }
+        }
+
+        // Repair Portfolio Gallery
+        if (request.method === 'POST' && path === '/api/admin/gallery') {
+          const body = await request.json().catch(() => ({}));
+          const title = String(body.title || '').trim();
+          const image = String(body.image || '').trim();
+          if (!title || !image) return json({ error: 'Ø£Ø¯Ø®Ù„ Ø¹Ù†ÙˆØ§Ù†Ø§Ù‹ ÙˆØµÙˆØ±Ø© Ù„Ù„Ø¹Ù…Ù„' }, 400);
+          const item = { id: 'GAL-' + Date.now(), title, caption: String(body.caption || '').trim(), image, date: todayISO() };
+          db.gallery.unshift(item);
+          db.gallery = db.gallery.slice(0, 30);
+          await saveDB(env, db);
+          return json({ ok: true, item });
+        }
+        if (request.method === 'DELETE' && path.startsWith('/api/admin/gallery/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/gallery/', ''));
+          db.gallery = db.gallery.filter(g => g.id !== id);
+          await saveDB(env, db);
+          return json({ ok: true });
+        }
+
+        // Ready-Made Bundles
+        if (request.method === 'POST' && path === '/api/admin/bundles') {
+          const body = await request.json().catch(() => ({}));
+          const name = String(body.name || '').trim();
+          const price = Math.max(0, Number(body.price) || 0);
+          if (!name || price <= 0) return json({ error: 'Ø£Ø¯Ø®Ù„ Ø§Ø³Ù… ÙˆØ³Ø¹Ø± Ø§Ù„Ø¨Ø§Ù‚Ø©' }, 400);
+          const b = {
+            id: 'BND-' + Date.now(),
+            name,
+            itemsText: String(body.itemsText || '').trim(),
+            price,
+            oldPrice: Math.max(0, Number(body.oldPrice) || 0),
+            cashback: Math.max(0, Number(body.cashback) || 0),
+            active: true,
+          };
+          db.bundles.unshift(b);
+          await saveDB(env, db);
+          return json({ ok: true, bundle: b });
+        }
+        if (request.method === 'DELETE' && path.startsWith('/api/admin/bundles/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/bundles/', ''));
+          db.bundles = db.bundles.filter(b => b.id !== id);
           await saveDB(env, db);
           return json({ ok: true });
         }
