@@ -110,7 +110,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '31';
+    const APP_VERSION = '32';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -2002,6 +2002,6 @@
       }
     });
   </script>
-  <script src="v30_customer.js?v=31"></script>
+  <script src="v30_customer.js?v=32"></script>
 </body>
 </html>
