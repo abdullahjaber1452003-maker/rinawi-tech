@@ -547,12 +547,46 @@ export default {
         return json({ ok: true, order, ...buildCustomerBundle(db, customer) });
       }
 
+      // 6) Customer submits a review
+      if (request.method === 'POST' && path === '/api/customer/reviews') {
+        const body = await request.json().catch(() => ({}));
+        const name = String(body.customerName || '').trim();
+        const phone = normalizePhone(body.phone);
+        const rating = Math.max(1, Math.min(5, Math.round(Number(body.rating) || 5)));
+        const comment = String(body.comment || '').trim();
+        if (!name || !comment) return json({ error: '\u064a\u0631\u062c\u0649 \u0643\u062a\u0627\u0628\u0629 \u0627\u0633\u0645\u0643 \u0648\u062a\u0639\u0644\u064a\u0642\u0643' }, 400);
+        const db = await loadDB(env);
+        const rev = { id: 'REV-' + Date.now(), customerName: name, customerPhone: phone, rating, comment, approved: false, createdAt: todayISO() };
+        db.reviews.unshift(rev);
+        db.reviews = db.reviews.slice(0, 120);
+        await saveDB(env, db);
+        return json({ ok: true, review: rev });
+      }
+
+      // 7) Customer updates birthday
+      if (request.method === 'PATCH' && path === '/api/customer/profile') {
+        const token = String(request.headers.get('X-Session-Token') || '').trim();
+        const body = await request.json().catch(() => ({}));
+        const phone = normalizePhone(body.phone);
+        if (!token || !phone) return json({ error: '\u062c\u0644\u0633\u0629 \u0627\u0644\u062f\u062e\u0648\u0644 \u0645\u0641\u0642\u0648\u062f\u0629' }, 401);
+        const db = await loadDB(env);
+        const customer = db.customers.find(c => c.phone === phone && c.sessionToken === token);
+        if (!customer) return json({ error: '\u0627\u0646\u062a\u0647\u062a \u0635\u0644\u0627\u062d\u064a\u0629 \u0627\u0644\u062c\u0644\u0633\u0629' }, 401);
+        if (body.birthday !== undefined) customer.birthday = String(body.birthday || '').slice(0, 10);
+        await saveDB(env, db);
+        return json({ ok: true, ...buildCustomerBundle(db, customer) });
+      }
+
       // ================= ADMIN ENDPOINTS =================
       if (path.startsWith('/api/admin')) {
-        if (!isAdmin(request, env)) return json({ error: 'رمز الإدارة غير صحيح' }, 401);
-
+        const dbAuth = await loadDB(env);
+        const auth = getAdminAuth(request, env, dbAuth);
+        if (!auth) return json({ error: '\u0631\u0645\u0632 \u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u063a\u064a\u0631 \u0635\u062d\u064a\u062d' }, 401);
         if (request.method === 'POST' && path === '/api/admin/verify') {
-          return json({ ok: true });
+          return json({ ok: true, role: auth.role, staffName: auth.name });
+        }
+        if (auth.role === 'staff' && (request.method === 'DELETE' || path === '/api/admin/settings' || path.startsWith('/api/admin/expenses'))) {
+          return json({ error: '\u0635\u0644\u0627\u062d\u064a\u0629 \u0627\u0644\u0643\u0627\u0634\u064a\u0631 \u0644\u0627 \u062a\u0633\u0645\u062d \u0628\u0647\u0630\u0627 \u0627\u0644\u0625\u062c\u0631\u0627\u0621' }, 403);
         }
 
         if (request.method === 'GET' && path === '/api/admin/ping') {
