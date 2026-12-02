@@ -329,3 +329,122 @@
     }
   }, 600);
 })();
+
+// v29c: Store Categories Manager (+ Add New Category button & inline dropdown option)
+(function () {
+  const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const getSt = () => (typeof ADMIN_STATE === 'undefined' ? null : ADMIN_STATE);
+
+  function getCats() {
+    const st = getSt();
+    const list = st?.settings?.storeCategories;
+    return (Array.isArray(list) && list.length) ? list.slice() : ['\u0645\u0648\u0628\u0627\u064a\u0644\u0627\u062a \u062c\u062f\u064a\u062f\u0629', '\u0645\u0633\u062a\u0639\u0645\u0644\u0629 \u0646\u0638\u064a\u0641\u0629', '\u0625\u0643\u0633\u0633\u0648\u0627\u0631\u0627\u062a', '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a', '\u0635\u064a\u0627\u0646\u0629 \u0648\u0634\u0627\u0634\u0627\u062a'];
+  }
+
+  async function saveNewCategory(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return false;
+    const cats = getCats();
+    if (cats.includes(clean)) { showToast('\u0647\u0630\u0627 \u0627\u0644\u0642\u0633\u0645 \u0645\u0648\u062c\u0648\u062f \u0645\u0633\u0628\u0642\u0627\u064b', 'error'); return clean; }
+    cats.push(clean);
+    await adminApi('/api/admin/settings', 'PUT', { storeCategories: cats });
+    const st = getSt();
+    if (st && st.settings) st.settings.storeCategories = cats;
+    showToast('\u062a\u0645\u062a \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0642\u0633\u0645: ' + clean + ' \u2713');
+    return clean;
+  }
+
+  function openCatManagerModal() {
+    const st = getSt();
+    const cats = getCats();
+    const prods = st?.products || [];
+    openModal(`
+      <h3 class="font-black text-base text-slate-900 mb-1">\ud83d\udcc1 \u0625\u062f\u0627\u0631\u0629 \u0648\u0625\u0636\u0627\u0641\u0629 \u0623\u0642\u0633\u0627\u0645 \u0627\u0644\u0628\u0636\u0627\u0639\u0629</h3>
+      <p class="text-xs text-slate-500 mb-3">\u0623\u0636\u0641 \u0623\u064a \u0642\u0633\u0645 \u062c\u062f\u064a\u062f (\u0645\u062b\u0627\u0644: \u0633\u0645\u0627\u0639\u0627\u062a\u060c \u0643\u0641\u0631\u0627\u062a\u060c \u0634\u0648\u0627\u062d\u0646\u060c \u0633\u0627\u0639\u0627\u062a \u0630\u0643\u064a\u0629) \u0644\u064a\u0638\u0647\u0631 \u0641\u0648\u0631\u0627\u064b \u0639\u0646\u062f \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0645\u0646\u062a\u062c\u0627\u062a \u0648\u0641\u064a \u0627\u0644\u0645\u062a\u062c\u0631.</p>
+      <form id="v29NewCatForm" class="flex gap-2 mb-3">
+        <input id="v29NewCatIn" type="text" required placeholder="\u0627\u0633\u0645 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u062c\u062f\u064a\u062f..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">+ \u0625\u0636\u0627\u0641\u0629</button>
+      </form>
+      <div class="space-y-1.5 max-h-60 overflow-y-auto pr-1 text-xs">
+        ${cats.map(cat => {
+          const cnt = prods.filter(p => p.category === cat).length;
+          return `<div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200">
+            <span class="font-bold text-slate-800">${esc(cat)} <span class="text-[10px] text-slate-400">(${cnt} \u0645\u0646\u062a\u062c)</span></span>
+            ${cats.length > 1 ? `<button type="button" data-delcat="${esc(cat)}" class="v29-del-cat px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">\u062d\u0630\u0641</button>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
+    `);
+    document.getElementById('v29NewCatForm').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const val = document.getElementById('v29NewCatIn').value.trim();
+      if (!val) return;
+      try {
+        await saveNewCategory(val);
+        await loadAdminState(true);
+        openCatManagerModal();
+      } catch (e) { showToast(e.message, 'error'); }
+    };
+    document.querySelectorAll('.v29-del-cat').forEach(btn => {
+      btn.onclick = async () => {
+        const target = btn.dataset.delcat;
+        if (!confirm('\u062d\u0630\u0641 \u0627\u0644\u0642\u0633\u0645 "' + target + '" \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629\u061f')) return;
+        const next = getCats().filter(x => x !== target);
+        if (!next.length) return;
+        await adminApi('/api/admin/settings', 'PUT', { storeCategories: next });
+        showToast('\u062a\u0645 \u062d\u0630\u0641 \u0627\u0644\u0642\u0633\u0645 \u2713');
+        await loadAdminState(true);
+        openCatManagerModal();
+      };
+    });
+  }
+
+  function enhanceProductsUI() {
+    if (!getSt()) return;
+    // 1) Add "+ Ø¥Ø¶Ø§ÙØ© Ù‚Ø³Ù… Ø¬Ø¯ÙŠØ¯" button next to "+ Ø¥Ø¶Ø§ÙØ© Ù…Ù†ØªØ¬ Ø¬Ø¯ÙŠØ¯"
+    if (!document.getElementById('v29AddCatBtn')) {
+      const addProdBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('\u0625\u0636\u0627\u0641\u0629 \u0645\u0646\u062a\u062c \u062c\u062f\u064a\u062f'));
+      if (addProdBtn && addProdBtn.parentElement) {
+        const btn = document.createElement('button');
+        btn.id = 'v29AddCatBtn';
+        btn.type = 'button';
+        btn.className = 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition mr-2';
+        btn.textContent = '+ \u0625\u0636\u0627\u0641\u0629 \u0642\u0633\u0645 \u062c\u062f\u064a\u062f';
+        btn.onclick = openCatManagerModal;
+        addProdBtn.parentElement.insertBefore(btn, addProdBtn);
+      }
+    }
+
+    // 2) Add "âž• Ø¥Ø¶Ø§ÙØ© Ù‚Ø³Ù… Ø¬Ø¯ÙŠØ¯..." inside product category select dropdown
+    const catSel = document.getElementById('pCat') || Array.from(document.querySelectorAll('select')).find(s => Array.from(s.options).some(o => o.value === '\u0645\u0648\u0628\u0627\u064a\u0644\u0627\u062a \u062c\u062f\u064a\u062f\u0629'));
+    if (catSel && !catSel.dataset.v29CatWired) {
+      catSel.dataset.v29CatWired = '1';
+      if (!Array.from(catSel.options).some(o => o.value === '__ADD_NEW_CAT__')) {
+        const opt = document.createElement('option');
+        opt.value = '__ADD_NEW_CAT__';
+        opt.textContent = '\u2795 \u0625\u0636\u0627\u0641\u0629 \u0642\u0633\u0645 \u062c\u062f\u064a\u062f...';
+        catSel.insertBefore(opt, catSel.firstChild);
+        if (catSel.options.length > 1) catSel.selectedIndex = 1;
+      }
+      catSel.addEventListener('change', async () => {
+        if (catSel.value !== '__ADD_NEW_CAT__') return;
+        const name = prompt('\u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u062c\u062f\u064a\u062f (\u0645\u062b\u0627\u0644: \u0633\u0645\u0627\u0639\u0627\u062a\u060c \u0643\u0641\u0631\u0627\u062a\u060c \u0634\u0648\u0627\u062d\u0646):');
+        if (!name || !name.trim()) { catSel.selectedIndex = 1; return; }
+        try {
+          const saved = await saveNewCategory(name.trim());
+          if (saved) {
+            if (!Array.from(catSel.options).some(o => o.value === saved)) {
+              const newOpt = document.createElement('option');
+              newOpt.value = saved;
+              newOpt.textContent = saved;
+              catSel.appendChild(newOpt);
+            }
+            catSel.value = saved;
+          }
+        } catch (e) { showToast(e.message, 'error'); catSel.selectedIndex = 1; }
+      });
+    }
+  }
+
+  setInterval(enhanceProductsUI, 600);
+})();
