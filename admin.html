@@ -54,7 +54,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '32';
+    const APP_VERSION = '33';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -513,6 +513,10 @@
       const loyalty = getLoyalty();
       const activeReps = db.repairs.filter(r => !r.delivered).length;
       const newOrdersCount = (db.orders || []).filter(o => o.status === 'new').length;
+      const openDebtsCount = (db.debts || []).filter(d => d.status !== 'settled' && Number(d.remainingAmount) > 0).length;
+      const lowStockCount = (db.products || []).filter(p => p.status === 'نفد' || p.status === 'آخر قطعة' || (p.stockQty !== null && p.stockQty !== undefined && Number(p.stockQty) <= 2)).length;
+      const dueSubsCount = (db.subscriptions || []).filter(s => { const l = Math.ceil((new Date(s.expiresAt + 'T23:59:59').getTime() - Date.now()) / 86400000); return l <= 5; }).length;
+      const pendingRevCount = (db.reviews || []).filter(r => !r.approved).length;
 
       const navGroups = [
         {
@@ -520,21 +524,24 @@
           items: [
             { id: 'overview', label: 'لوحة الأداء', icon: 'layout-dashboard' },
             { id: 'loyalty', label: 'برنامج الولاء', icon: 'sparkles' },
-            { id: 'customers', label: 'الزبائن والفواتير', icon: 'users', badge: db.customers.length }
+            { id: 'customers', label: 'الزبائن والفواتير', icon: 'users', badge: db.customers.length },
+            { id: 'debts', label: 'دفتر الديون والعرابين', icon: 'book-open', badge: openDebtsCount }
           ]
         },
         {
           title: 'المتجر والعمليات',
           items: [
-
             { id: 'analytics', label: 'المبيعات والأرباح', icon: 'trending-up' },
             { id: 'products', label: 'إدارة البضاعة', icon: 'package', badge: db.products.length },
+            { id: 'lowstock', label: 'نواقص المخزون', icon: 'alert-triangle', badge: lowStockCount },
+            { id: 'subs', label: 'الاشتراكات (1323)', icon: 'radio', badge: dueSubsCount },
             { id: 'repairs', label: 'الصيانة والكفالات', icon: 'wrench', badge: activeReps }
           ]
         },
         {
           title: 'التسويق والإعدادات',
           items: [
+            { id: 'marketing', label: 'التسويق والتقييمات', icon: 'megaphone', badge: pendingRevCount },
             { id: 'banner', label: 'الإعدادات وتصميم الموقع', icon: 'settings' }
           ]
         }
@@ -586,10 +593,14 @@
       if (state.tab === 'overview') { pageTitle = 'لوحة الأداء'; contentHtml = renderOverview(db, loyalty); }
       else if (state.tab === 'loyalty') { pageTitle = 'برنامج الولاء والكاش باك'; contentHtml = renderLoyaltyTab(db, loyalty) + renderGranularCashbackCard(db, loyalty); }
       else if (state.tab === 'customers') { pageTitle = 'الزبائن والفواتير'; contentHtml = renderCustomersTab(db, loyalty); }
+      else if (state.tab === 'debts') { pageTitle = 'دفتر الديون والعرابين'; contentHtml = renderDebtsOnlyTab(db); }
       else if (state.tab === 'orders') { pageTitle = 'طلبات الزبائن الواردة'; contentHtml = renderOrdersTab(db); }
       else if (state.tab === 'analytics') { pageTitle = 'المبيعات والأرباح والتوقعات'; contentHtml = renderAnalyticsTab(db, loyalty); }
       else if (state.tab === 'products') { pageTitle = 'إدارة البضاعة'; contentHtml = renderProductsTab(db, loyalty); }
+      else if (state.tab === 'lowstock') { pageTitle = 'نواقص المخزون والتنبيهات'; contentHtml = renderLowStockTab(db); }
+      else if (state.tab === 'subs') { pageTitle = 'الاشتراكات الشهرية (1323)'; contentHtml = renderTouchImportBar(db); }
       else if (state.tab === 'repairs') { pageTitle = 'الصيانة والكفالات'; contentHtml = renderRepairsTab(db); }
+      else if (state.tab === 'marketing') { pageTitle = 'التسويق والتقييمات'; contentHtml = renderMarketingTab(db); }
       else { pageTitle = 'الإعلان والواتساب'; contentHtml = renderBannerTab(db); }
 
       shell.innerHTML = `
@@ -717,13 +728,216 @@
       if (state.tab === 'overview') bindOverview();
       else if (state.tab === 'loyalty') bindLoyaltyTab();
       else if (state.tab === 'customers') bindCustomers(loyalty);
+      else if (state.tab === 'debts') { /* delegated debt handlers handle form & buttons automatically */ }
       else if (state.tab === 'orders') bindOrders(db);
       else if (state.tab === 'analytics') bindAnalytics(db, loyalty);
-      else if (state.tab === 'products') bindProducts(loyalty);
+      else if (state.tab === 'products' || state.tab === 'subs') bindProducts(loyalty);
+      else if (state.tab === 'lowstock') bindLowStockTab();
       else if (state.tab === 'repairs') bindRepairs();
+      else if (state.tab === 'marketing') bindMarketingTab();
       else bindBannerTab();
 
       if (window.lucide) lucide.createIcons();
+    }
+
+    function renderDebtsOnlyTab(db) {
+      const custs = db.customers || [];
+      const debts = db.debts || [];
+      const openDebts = debts.filter(d => d.status !== 'settled' && Number(d.remainingAmount) > 0);
+      const settledDebts = debts.filter(d => d.status === 'settled' || Number(d.remainingAmount) <= 0).slice(0, 12);
+      const totalOpenRem = openDebts.reduce((s, d) => s + (Number(d.remainingAmount) || 0), 0);
+      const grouped = {};
+      openDebts.forEach(d => {
+        const key = (d.customerPhone || '').trim() || (d.customerName || 'غير مسمى').trim().toLowerCase();
+        if (!grouped[key]) grouped[key] = { name: d.customerName || 'زبون', phone: d.customerPhone || '', totalRem: 0, items: [] };
+        grouped[key].totalRem += Number(d.remainingAmount) || 0;
+        grouped[key].items.push(d);
+      });
+      const groups = Object.values(grouped).sort((a, b) => b.totalRem - a.totalRem);
+      return `
+        <div class="space-y-4">
+          <div class="saas-card rounded-3xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-black text-slate-900 text-base">📒 دفتر الديون والعرابين المفتوحة</h3>
+                <p class="text-xs text-slate-500">يتم تجميع ديون كل زبون تلقائياً في بطاقة واحدة مع تفصيل البنود وتذكير واتساب مباشر</p>
+              </div>
+              <span class="text-xs font-black px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">الإجمالي المتبقي: ${formatUSDFixed(totalOpenRem)}</span>
+            </div>
+            <form id="addDebtForm" class="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+              <select id="dbtCustSel" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold"><option value="">— اختر زبون مسجل (أو اكتب اسمه) —</option>${custs.map(c => `<option value="${escapeHtml(c.phone)}" data-name="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('')}</select>
+              <input id="dbtNameIn" type="text" placeholder="اسم الزبون" class="col-span-1 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+              <select id="dbtTypeSel" class="col-span-1 bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold"><option value="debt">دين</option><option value="deposit">عربون</option></select>
+              <input id="dbtTitleIn" type="text" required placeholder="البيان (مثال: iPhone 13، صيانة شاشة...)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              <input id="dbtTotalIn" type="text" inputmode="decimal" required placeholder="المبلغ الإجمالي $" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-num font-bold" />
+              <input id="dbtPaidIn" type="text" inputmode="decimal" placeholder="المدفوع الآن $ (0)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-num" />
+              <button type="submit" class="col-span-2 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black">+ تسجيل في الدفتر</button>
+            </form>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${groups.length ? groups.map(g => {
+                const summaryLines = g.items.map(it => '• ' + it.title + ': متبقي $' + Number(it.remainingAmount).toFixed(2)).join('\n');
+                const waUrl = g.phone ? `https://wa.me/${g.phone.startsWith('961') ? g.phone : '961' + g.phone.replace(/^0+/, '')}?text=${encodeURIComponent('مرحباً ' + g.name + '، تذكير لطيف من Rinawi Tech بحسابك المفتوح:\n' + summaryLines + '\nالإجمالي المتبقي: $' + g.totalRem.toFixed(2))}` : '';
+                return `
+                  <div class="p-4 rounded-2xl bg-rose-50/40 border border-rose-200 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <div><b class="text-sm text-slate-900">${escapeHtml(g.name)}</b>${g.phone ? `<span class="block font-num text-[11px] text-slate-500">${escapeHtml(g.phone)}</span>` : ''}</div>
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-num text-sm font-black px-2.5 py-1 rounded-xl bg-rose-600 text-white">${formatUSDFixed(g.totalRem)}</span>
+                        ${waUrl ? `<a href="${waUrl}" target="_blank" class="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">💬 تذكير</a>` : ''}
+                      </div>
+                    </div>
+                    <div class="space-y-1.5 pt-2 border-t border-rose-200/70">
+                      ${g.items.map(d => `
+                        <div class="flex items-center justify-between gap-2 bg-white rounded-xl p-2 border border-slate-200 text-xs">
+                          <div class="min-w-0"><b class="text-slate-800 block truncate">${d.type === 'deposit' ? '📝 ' : '📒 '}${escapeHtml(d.title)}</b><span class="text-[11px] text-slate-500 font-num">إجمالي ${formatUSD(d.totalAmount)} • مدفوع ${formatUSD(d.paidAmount)} • <b class="text-rose-700">متبقي ${formatUSD(d.remainingAmount)}</b></span></div>
+                          <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" data-debt-pay="${escapeHtml(d.id)}" data-rem="${Number(d.remainingAmount) || 0}" class="debt-pay-btn px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">+ دفعة</button>
+                            <button type="button" data-debt-del="${escapeHtml(d.id)}" class="debt-del-btn px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">حذف</button>
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('') : '<div class="col-span-full text-center py-8 text-xs text-slate-400 font-bold">لا توجد ديون أو عرابين مفتوحة حالياً ✓</div>'}
+            </div>
+          </div>
+          ${settledDebts.length ? `<div class="saas-card rounded-3xl p-4"><h4 class="font-black text-slate-700 text-xs mb-2">✓ حسابات مسدّدة مؤخراً (${settledDebts.length})</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${settledDebts.map(d => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs"><span><b>${escapeHtml(d.customerName)}</b> — ${escapeHtml(d.title)}</span><span class="font-num font-bold text-emerald-700">${formatUSD(d.totalAmount)} ✓</span></div>`).join('')}</div></div>` : ''}
+        </div>
+      `;
+    }
+
+    function renderLowStockTab(db) {
+      const list = (db.products || []).filter(p => p.status === 'نفد' || p.status === 'آخر قطعة' || (p.stockQty !== null && p.stockQty !== undefined && Number(p.stockQty) <= 2));
+      return `
+        <div class="saas-card rounded-3xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-black text-slate-900 text-base">⚠️ نواقص المخزون والأصناف التي قاربت على النفاد</h3>
+              <p class="text-xs text-slate-500">كل منتج حالته «نفد» أو «آخر قطعة» أو كميته 2 أو أقل يظهر هنا تلقائياً</p>
+            </div>
+            <span class="text-xs font-black px-3 py-1 rounded-full ${list.length ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">${list.length} صنف</span>
+          </div>
+          ${list.length ? `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${list.map(p => `
+                <div class="p-3.5 rounded-2xl bg-slate-50 border ${p.status === 'نفد' ? 'border-rose-300 bg-rose-50/40' : 'border-amber-300 bg-amber-50/40'} flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <img src="${escapeHtml(p.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" class="w-12 h-12 rounded-xl object-cover border shrink-0" />
+                    <div class="min-w-0">
+                      <div class="font-extrabold text-sm text-slate-900 truncate">${escapeHtml(p.name)}</div>
+                      <div class="text-xs text-slate-500 flex flex-wrap gap-1.5 mt-0.5">
+                        <span class="text-blue-700 font-bold">${escapeHtml(p.category)}</span>
+                        <span>•</span>
+                        <span class="font-bold ${p.status === 'نفد' ? 'text-rose-700' : 'text-amber-700'}">${escapeHtml(p.status)}</span>
+                        ${p.stockQty !== null && p.stockQty !== undefined ? `<span>• المخزون: <b class="font-num">${p.stockQty}</b></span>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex flex-col sm:flex-row gap-1 shrink-0">
+                    <button type="button" data-restock-id="${escapeHtml(p.id)}" data-add="5" class="ls-restock-btn px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black">+5 متوفر</button>
+                    <button type="button" data-restock-id="${escapeHtml(p.id)}" data-add="0" class="ls-restock-btn px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold">تعيين متوفر</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="text-center py-10 text-sm font-bold text-emerald-700 bg-emerald-50/60 rounded-2xl border border-emerald-200">ممتاز! لا توجد نواقص في المخزون حالياً ✓</div>'}
+        </div>
+      `;
+    }
+
+    function bindLowStockTab() {
+      document.querySelectorAll('.ls-restock-btn').forEach(btn => btn.addEventListener('click', async () => {
+        const id = btn.dataset.restockId;
+        const add = Number(btn.dataset.add) || 0;
+        const prod = (state.db.products || []).find(p => p.id === id);
+        if (!prod) return;
+        const payload = { status: 'متوفر' };
+        if (add > 0) payload.stockQty = (Number(prod.stockQty) || 0) + add;
+        try {
+          await adminApi('/api/admin/products/' + encodeURIComponent(id), 'PATCH', payload);
+          showToast('تم تحديث المخزون والحالة بنجاح ✓', 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      }));
+    }
+
+    function renderMarketingTab(db) {
+      const revs = db.reviews || [];
+      const pending = revs.filter(r => !r.approved);
+      const approved = revs.filter(r => r.approved);
+      const bundles = db.bundles || [];
+      const gallery = db.gallery || [];
+      return `
+        <div class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <button type="button" id="mktSegBtn" class="saas-card rounded-2xl p-4 text-right hover:border-indigo-400 transition space-y-1">
+              <div class="text-xl">👥</div>
+              <div class="font-black text-sm text-slate-900">شرائح الزبائن وحملات</div>
+              <div class="text-xs text-slate-500">أرسل إشعاراً مخصصاً للغائبين أو الجدد أو أعياد الميلاد</div>
+            </button>
+            <button type="button" id="mktContentBtn" class="saas-card rounded-2xl p-4 text-right hover:border-amber-400 transition space-y-1">
+              <div class="text-xl">🎁</div>
+              <div class="font-black text-sm text-slate-900">الباقات ومعرض الصيانة</div>
+              <div class="text-xs text-slate-500">${bundles.length} باقة توفير • ${gallery.length} صورة صيانة</div>
+            </button>
+            <button type="button" id="mktStandBtn" class="saas-card rounded-2xl p-4 text-right hover:border-teal-400 transition space-y-1">
+              <div class="text-xl">🖨️</div>
+              <div class="font-black text-sm text-slate-900">ستاند الكاونتر (QR + NFC)</div>
+              <div class="text-xs text-slate-500">اطبع كود المحل أو انسخ رابط بطاقة NFC</div>
+            </button>
+            <button type="button" id="mktCatsBtn" class="saas-card rounded-2xl p-4 text-right hover:border-emerald-400 transition space-y-1">
+              <div class="text-xl">📁</div>
+              <div class="font-black text-sm text-slate-900">الأقسام والماركات</div>
+              <div class="text-xs text-slate-500">تحكم بالأقسام الرئيسية والفرعية بالمتجر</div>
+            </button>
+          </div>
+          <div class="saas-card rounded-3xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-black text-slate-900 text-base">⭐ تقييمات الزبائن (${revs.length})</h3>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full ${pending.length ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">${pending.length} بانتظار الموافقة • ${approved.length} منشور</span>
+            </div>
+            ${revs.length ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                ${revs.map(r => `
+                  <div class="p-3.5 rounded-2xl border ${r.approved ? 'bg-slate-50 border-slate-200' : 'bg-amber-50/60 border-amber-300'} flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 text-xs"><b>${escapeHtml(r.customerName)}</b><span class="text-amber-500">${'★'.repeat(r.rating || 5)}</span></div>
+                      ${r.comment ? `<p class="text-xs text-slate-600 mt-1">${escapeHtml(r.comment)}</p>` : '<p class="text-[11px] text-slate-400 mt-1">تقييم بالنجوم فقط</p>'}
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" data-mrev-id="${escapeHtml(r.id)}" data-mrev-ok="${r.approved ? '0' : '1'}" class="mkt-rev-toggle px-2.5 py-1 rounded-lg text-[11px] font-bold ${r.approved ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white'}">${r.approved ? 'إخفاء' : '✓ نشر'}</button>
+                      <button type="button" data-mrev-del="${escapeHtml(r.id)}" class="mkt-rev-del px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold">حذف</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : '<p class="text-xs text-slate-400 text-center py-6">لا توجد تقييمات من الزبائن بعد</p>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function bindMarketingTab() {
+      document.getElementById('mktSegBtn')?.addEventListener('click', () => window.RINAWI_V33_ADMIN?.openSegments());
+      document.getElementById('mktContentBtn')?.addEventListener('click', () => window.RINAWI_V33_ADMIN?.openContent());
+      document.getElementById('mktStandBtn')?.addEventListener('click', () => window.RINAWI_V33_ADMIN?.openStand());
+      document.getElementById('mktCatsBtn')?.addEventListener('click', () => window.RINAWI_V33_ADMIN?.openCatManagerModal());
+      document.querySelectorAll('.mkt-rev-toggle').forEach(b => b.addEventListener('click', async () => {
+        try {
+          await adminApi('/api/admin/reviews/' + encodeURIComponent(b.dataset.mrevId), 'PATCH', { approved: b.dataset.mrevOk === '1' });
+          showToast('تم تحديث حالة التقييم ✓', 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      }));
+      document.querySelectorAll('.mkt-rev-del').forEach(b => b.addEventListener('click', async () => {
+        if (!confirm('حذف هذا التقييم؟')) return;
+        try {
+          await adminApi('/api/admin/reviews/' + encodeURIComponent(b.dataset.mrevDel), 'DELETE');
+          showToast('تم حذف التقييم', 'success');
+          await loadAdminState();
+        } catch (err) { showToast(err.message, 'error'); }
+      }));
     }
 
     function exportBackup() {
@@ -3902,7 +4116,7 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=32"></script>
+  <script src="v30_admin.js?v=33"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=30').catch(()=>{});}</script>
 </body>
 </html>

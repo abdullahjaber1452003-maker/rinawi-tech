@@ -68,11 +68,7 @@
       const target = Math.max(2, Number(stCfg.target) || 5);
       const qrData = cust ? encodeURIComponent('RINAWI:' + cust.phone) : '';
       let html = '';
-      const subMap = settings.subCategories || {};
-      const catsWithSubs = Object.keys(subMap).filter(k => Array.isArray(subMap[k]) && subMap[k].length);
-      if (catsWithSubs.length) {
-        html += `<div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-3"><h3 class="font-black text-slate-900 text-sm sm:text-base">🏷️ تصفّح حسب القسم والماركة</h3><div class="space-y-2">${catsWithSubs.map(cat => `<div class="bg-slate-50 rounded-2xl p-3 border border-slate-100"><div class="font-black text-xs text-slate-800 mb-2">${esc(cat)}</div><div class="flex flex-wrap gap-1.5">${subMap[cat].map(sb => `<button type="button" data-fcat="${esc(cat)}" data-fsub="${esc(sb)}" class="v31-sub-pill px-3 py-1 rounded-full bg-white hover:bg-blue-600 hover:text-white border border-slate-200 text-xs font-bold text-slate-700 transition">${esc(sb)} (${products.filter(p => p.category === cat && p.subCategory === sb).length})</button>`).join('')}</div></div>`).join('')}</div><div id="v31SubResults" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 hidden"></div></div>`;
-      }
+      // Subcategories are now integrated directly into the main store filter bar in index.html
 
       if (cust) {
         const dots = Array.from({ length: target }, (_, i) => i < curStamps
@@ -126,27 +122,24 @@
         </div>`;
 
       html += `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
-            <h3 class="font-black text-slate-900 text-sm mb-3">\ud83d\ude80 \u0643\u064a\u0641 \u062a\u0633\u062a\u0641\u064a\u062f \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 Rinawi Tech\u061f</h3>
-            <div class="grid grid-cols-2 gap-2.5 text-xs">
-              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-blue-700 block mb-0.5">1. \u062a\u0635\u0641\u0651\u062d \u0648\u0627\u0637\u0644\u0628</b>\u062a\u0635\u0641\u0651\u062d \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644\u0627\u062a \u0648\u0627\u0644\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0648\u0627\u0637\u0644\u0628 \u0628\u0636\u063a\u0637\u0629 \u0632\u0631.</div>
-              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-emerald-700 block mb-0.5">2. \u0627\u062c\u0645\u0639 \u0643\u0627\u0634 \u0628\u0627\u0643 \u0648\u0623\u062e\u062a\u0627\u0645</b>\u0641\u0639\u0651\u0644 \u0628\u0637\u0627\u0642\u062a\u0643 \u0628\u0631\u0642\u0645\u0643 \u0648\u0627\u062c\u0645\u0639 \u0631\u0635\u064a\u062f\u0627\u064b \u0648\u0623\u062e\u062a\u0627\u0645\u0627\u064b \u0628\u0643\u0644 \u0632\u064a\u0627\u0631\u0629.</div>
-              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-violet-700 block mb-0.5">3. \u062a\u0627\u0628\u0639 \u0635\u064a\u0627\u0646\u062a\u0643</b>\u0627\u0639\u0631\u0641 \u062d\u0627\u0644\u0629 \u062c\u0647\u0627\u0632\u0643 \u0648\u0643\u0641\u0627\u0644\u062a\u0643 \u0627\u0644\u0631\u0642\u0645\u064a\u0629 \u0644\u062d\u0638\u0629 \u0628\u0644\u062d\u0638\u0629.</div>
-              <div class="bg-slate-50 p-3 rounded-2xl"><b class="text-amber-700 block mb-0.5">4. \u0627\u0635\u0631\u0641 \u0631\u0635\u064a\u062f\u0643</b>\u0627\u0633\u062a\u062e\u062f\u0645 \u0631\u0635\u064a\u062f\u0643 \u0643\u062e\u0635\u0645 \u0645\u0628\u0627\u0634\u0631 \u0639\u0644\u0649 \u0627\u0644\u0625\u0643\u0633\u0633\u0648\u0627\u0631\u0627\u062a \u0648\u0627\u0644\u062e\u062f\u0645\u0627\u062a.</div>
-            </div>
-            ${settings.location?.mapsUrl ? `<a href="${esc(settings.location.mapsUrl)}" target="_blank" class="mt-3 w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black">\ud83d\udccd \u0645\u0648\u0642\u0639 \u0645\u062d\u0644 Rinawi Tech \u0639\u0644\u0649 \u062e\u0631\u0627\u0626\u0637 Google</a>` : ''}
-          </div>
-          <div class="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-2">
-            <h3 class="font-black text-slate-900 text-sm mb-2">\u2753 \u0627\u0644\u0623\u0633\u0626\u0644\u0629 \u0627\u0644\u0634\u0627\u0626\u0639\u0629</h3>
-            <details class="bg-slate-50 rounded-xl p-2.5 text-xs"><summary class="font-bold cursor-pointer">\u0643\u064a\u0641 \u0623\u062c\u0645\u0639 \u0648\u0623\u0635\u0631\u0641 \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643\u061f</summary><p class="text-slate-600 mt-1.5">\u0643\u0644 \u0641\u0627\u062a\u0648\u0631\u0629 \u0645\u0633\u062c\u0644\u0629 \u0628\u0631\u0642\u0645\u0643 \u062a\u0636\u064a\u0641 \u0646\u0633\u0628\u0629 \u0643\u0627\u0634 \u0628\u0627\u0643 \u0644\u0628\u0637\u0627\u0642\u062a\u0643 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b\u060c \u0648\u0639\u0646\u062f \u0627\u0644\u0648\u0635\u0648\u0644 \u0644\u0644\u062d\u062f \u0627\u0644\u0623\u062f\u0646\u0649 \u064a\u0645\u0643\u0646\u0643 \u062e\u0635\u0645 \u0627\u0644\u0631\u0635\u064a\u062f \u0645\u0628\u0627\u0634\u0631\u0629 \u0641\u064a \u0627\u0644\u0645\u062d\u0644 \u0623\u0648 \u0645\u0646 \u0627\u0644\u0633\u0644\u0629.</p></details>
-            <details class="bg-slate-50 rounded-xl p-2.5 text-xs"><summary class="font-bold cursor-pointer">\u0643\u064a\u0641 \u0623\u062f\u0641\u0639 \u0639\u0628\u0631 Whish Money\u061f</summary><p class="text-slate-600 mt-1.5">\u062d\u0648\u0651\u0644 \u0639\u0644\u0649 \u0631\u0642\u0645 Whish \u0627\u0644\u062e\u0627\u0635 \u0628\u0627\u0644\u0645\u062d\u0644 (${esc(settings.whishNumber || '76426252')}) \u0648\u0623\u0631\u0633\u0644 \u0644\u0642\u0637\u0629 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u0639\u0628\u0631 \u0648\u0627\u062a\u0633\u0627\u0628 \u0644\u0644\u062a\u0623\u0643\u064a\u062f \u0627\u0644\u0641\u0648\u0631\u064a.</p></details>
-            <details class="bg-slate-50 rounded-xl p-2.5 text-xs"><summary class="font-bold cursor-pointer">\u0643\u064a\u0641 \u064a\u0639\u0645\u0644 \u0643\u0627\u0631\u062a \u0627\u0644\u0623\u062e\u062a\u0627\u0645\u061f</summary><p class="text-slate-600 mt-1.5">\u0623\u0638\u0647\u0631 \u0627\u0644\u0640 QR \u0627\u0644\u062e\u0627\u0635 \u0628\u0628\u0637\u0627\u0642\u062a\u0643 \u0644\u0644\u0643\u0627\u0634\u064a\u0631 \u0641\u064a \u0643\u0644 \u0632\u064a\u0627\u0631\u0629 \u0644\u062a\u062d\u0635\u0644 \u0639\u0644\u0649 \u062e\u062a\u0645\u060c \u0648\u0639\u0646\u062f \u0625\u0643\u0645\u0627\u0644 ${target} \u0623\u062e\u062a\u0627\u0645 \u062a\u062d\u0635\u0644 \u0639\u0644\u0649: ${esc(stCfg.rewardText)}.</p></details>
-          </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <button type="button" id="v33HelpBtn" class="px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 shadow-sm text-xs font-black text-slate-800">❓ المساعدة والأسئلة الشائعة</button>
+          ${settings.location?.mapsUrl ? `<a href="${esc(settings.location.mapsUrl)}" target="_blank" class="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white shadow-sm text-xs font-black">📍 موقع المحل على الخريطة</a>` : ''}
         </div>`;
 
       host.innerHTML = html;
       document.body.appendChild(host);
+
+      document.getElementById('v33HelpBtn')?.addEventListener('click', () => {
+        document.getElementById('v33HelpModal')?.remove();
+        const m = document.createElement('div');
+        m.id = 'v33HelpModal';
+        m.className = 'fixed inset-0 z-[9990] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3';
+        m.innerHTML = `<div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl relative space-y-3 max-h-[85vh] overflow-y-auto" dir="rtl"><button type="button" id="v33HelpC" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-slate-100 font-black">✕</button><h3 class="font-black text-base text-slate-900">❓ المساعدة وكيف تستفيد من التطبيق</h3><div class="grid grid-cols-2 gap-2 text-xs"><div class="bg-slate-50 p-2.5 rounded-xl"><b class="text-blue-700 block">1. تصفّح واطلب</b>تصفّح الموبايلات والتشريجات واطلب بضغطة زر.</div><div class="bg-slate-50 p-2.5 rounded-xl"><b class="text-emerald-700 block">2. كاش باك وأختام</b>فعّل بطاقتك واجمع رصيداً وأختاماً بكل زيارة.</div><div class="bg-slate-50 p-2.5 rounded-xl"><b class="text-violet-700 block">3. تابع صيانتك</b>اعرف حالة جهازك وكفالتك الرقمية لحظة بلحظة.</div><div class="bg-slate-50 p-2.5 rounded-xl"><b class="text-amber-700 block">4. اصرف رصيدك</b>استخدم رصيدك كخصم مباشر على الإكسسوارات.</div></div><div class="space-y-1.5 text-xs"><details class="bg-slate-50 rounded-xl p-2.5"><summary class="font-bold cursor-pointer">كيف أجمع وأصرف الكاش باك؟</summary><p class="text-slate-600 mt-1">كل فاتورة مسجلة برقمك تضيف كاش باك لبطاقتك تلقائياً، وعند الوصول للحد الأدنى يمكنك خصم الرصيد مباشرة في المحل أو من السلة.</p></details><details class="bg-slate-50 rounded-xl p-2.5"><summary class="font-bold cursor-pointer">كيف أدفع عبر Whish Money؟</summary><p class="text-slate-600 mt-1">حوّل على رقم Whish الخاص بالمحل (${esc(settings.whishNumber || '76426252')}) وأرسل لقطة التحويل عبر واتساب للتأكيد الفوري.</p></details><details class="bg-slate-50 rounded-xl p-2.5"><summary class="font-bold cursor-pointer">كيف يعمل كارت الأختام؟</summary><p class="text-slate-600 mt-1">أظهر الـ QR الخاص ببطاقتك للكاشير في كل زيارة لتحصل على ختم، وعند إكمال ${target} أختام تحصل على: ${esc(stCfg.rewardText)}.</p></details></div>${settings.location?.mapsUrl ? `<a href="${esc(settings.location.mapsUrl)}" target="_blank" class="w-full inline-flex items-center justify-center py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black">📍 فتح موقع Rinawi Tech على خرائط Google</a>` : ''}</div>`;
+        m.onclick = e => { if (e.target === m) m.remove(); };
+        document.body.appendChild(m);
+        document.getElementById('v33HelpC').onclick = () => m.remove();
+      });
 
       document.getElementById('v30ProxBtn')?.addEventListener('click', async () => {
         if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch {} }

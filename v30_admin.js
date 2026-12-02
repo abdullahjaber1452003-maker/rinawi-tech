@@ -16,12 +16,12 @@
         if (p) PIN = String(p).trim();
       }
       if (init && init.method === 'POST' && url.endsWith('/api/admin/products') && typeof init.body === 'string') {
+        const parsed = JSON.parse(init.body);
         const subVal = document.getElementById('pSubCat')?.value || '';
-        if (subVal && subVal !== '__ADD_NEW_SUB__') {
-          const parsed = JSON.parse(init.body);
-          parsed.subCategory = subVal;
-          init = { ...init, body: JSON.stringify(parsed) };
-        }
+        if (subVal && subVal !== '__ADD_NEW_SUB__') parsed.subCategory = subVal;
+        const checkedUses = Array.from(document.querySelectorAll('.v33-use-cb:checked')).map(cb => cb.value);
+        if (checkedUses.length) parsed.useCases = checkedUses;
+        init = { ...init, body: JSON.stringify(parsed) };
       }
     } catch {}
     const res = await origFetch(input, init);
@@ -357,16 +357,21 @@
           <input id="cMap" value="${esc(loc.mapsUrl || '')}" placeholder="\u0631\u0627\u0628\u0637 Google Maps" class="w-full bg-white border rounded-xl px-2.5 py-1.5" />
           <input id="cMsg" value="${esc(loc.welcomeMsg || '')}" placeholder="\u0631\u0633\u0627\u0644\u0629 \u0627\u0644\u062a\u0631\u062d\u064a\u0628" class="w-full bg-white border rounded-xl px-2.5 py-1.5" />
         </div>
-        <textarea id="cStf" rows="2" placeholder="\u0623\u062d\u0645\u062f:4455" class="w-full border rounded-xl px-2.5 py-1.5">${esc(staff.map(x => x.name + ':' + x.pin).join('\n'))}</textarea>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-black">\u062d\u0641\u0638 \u2713</button>
+        <div class="bg-emerald-50/70 border border-emerald-200 p-3 rounded-2xl space-y-1.5">
+          <label class="block font-black text-emerald-900">💵 سعر صرف الدولار بالليرة اللبنانية (لواجهة الزبون):</label>
+          <input id="cLbp" type="number" min="1000" step="500" value="${Number(s.lbpRate) || 89500}" class="w-full bg-white border border-emerald-300 rounded-xl px-3 py-2 font-black text-sm" />
+        </div>
+        <textarea id="cStf" rows="2" placeholder="أحمد:4455" class="w-full border rounded-xl px-2.5 py-1.5">${esc(staff.map(x => x.name + ':' + x.pin).join('\n'))}</textarea>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-black">حفظ ✓</button>
       </form>
     `);
-    document.getElementById('cGps').onclick = () => navigator.geolocation.getCurrentPosition(p => { const la = p.coords.latitude.toFixed(6), ln = p.coords.longitude.toFixed(6); document.getElementById('cLat').value = la; document.getElementById('cLng').value = ln; if (!document.getElementById('cMap').value) document.getElementById('cMap').value = 'https://maps.google.com/?q=' + la + ',' + ln; toast('\u062a\u0645 \u0627\u0644\u062a\u0642\u0627\u0637 \u0627\u0644\u0645\u0648\u0642\u0639 \ud83d\udccd'); }, () => toast('\u0627\u0633\u0645\u062d \u0628\u0627\u0644\u0645\u0648\u0642\u0639 \u0641\u064a \u0627\u0644\u0645\u062a\u0635\u0641\u062d', 'error'));
+    document.getElementById('cGps').onclick = () => navigator.geolocation.getCurrentPosition(p => { const la = p.coords.latitude.toFixed(6), ln = p.coords.longitude.toFixed(6); document.getElementById('cLat').value = la; document.getElementById('cLng').value = ln; if (!document.getElementById('cMap').value) document.getElementById('cMap').value = 'https://maps.google.com/?q=' + la + ',' + ln; toast('تم التقاط الموقع 📍'); }, () => toast('اسمح بالموقع في المتصفح', 'error'));
     document.getElementById('v30CfgF').onsubmit = async (ev) => {
       ev.preventDefault();
       const staffPins = document.getElementById('cStf').value.split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => { const [name, pin] = l.split(/[:\-=]/).map(x => x.trim()); return (name && pin && pin.length >= 4) ? { name, pin, active: true } : null; }).filter(Boolean);
-      await api('/api/admin/settings', 'PUT', { stamps: { enabled: true, target: Number(document.getElementById('cStT').value) || 5, rewardText: document.getElementById('cStR').value.trim() }, location: { enabled: document.getElementById('cLEn').checked, lat: document.getElementById('cLat').value.trim(), lng: document.getElementById('cLng').value.trim(), radiusMeters: Number(document.getElementById('cRad').value) || 500, mapsUrl: document.getElementById('cMap').value.trim(), welcomeMsg: document.getElementById('cMsg').value.trim() }, staffPins });
-      toast('\u062a\u0645 \u0627\u0644\u062d\u0641\u0638 \u2713'); closeBox();
+      const lbpRate = Math.max(1000, Math.round(Number(document.getElementById('cLbp')?.value) || 89500));
+      await api('/api/admin/settings', 'PUT', { lbpRate, stamps: { enabled: true, target: Number(document.getElementById('cStT').value) || 5, rewardText: document.getElementById('cStR').value.trim() }, location: { enabled: document.getElementById('cLEn').checked, lat: document.getElementById('cLat').value.trim(), lng: document.getElementById('cLng').value.trim(), radiusMeters: Number(document.getElementById('cRad').value) || 500, mapsUrl: document.getElementById('cMap').value.trim(), welcomeMsg: document.getElementById('cMsg').value.trim() }, staffPins });
+      toast('تم الحفظ ✓'); closeBox(); triggerRefresh();
     };
   }
 
@@ -487,7 +492,53 @@
         });
       }
     }
+
+    // 4) Smart Use-Case Tags inside Add Product Form (for Laptop/Phone Advisor)
+    const addForm = document.getElementById('addProdForm');
+    if (addForm && !document.getElementById('v33UseCasesBox')) {
+      const USES = [
+        { id: 'study', label: '📚 دراسة وأوفيس' },
+        { id: 'programming', label: '💻 برمجة وتطوير' },
+        { id: 'engineering', label: '📐 هندسة وتصميم 3D' },
+        { id: 'design', label: '🎨 تصميم ومونتاج' },
+        { id: 'gaming', label: '🎮 ألعاب وأداء عالي' },
+        { id: 'camera', label: '📸 تصوير وكاميرا احترافية' },
+        { id: 'battery', label: '🔋 بطارية ويومي' },
+        { id: 'budget', label: '💰 اقتصادي وعملي' }
+      ];
+      const box = document.createElement('div');
+      box.id = 'v33UseCasesBox';
+      box.className = 'p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2';
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-black text-indigo-950">🎯 يناسب استخدامات (للمستشار الذكي للزبائن):</span>
+          <button type="button" id="v33AutoTagBtn" class="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold">✨ اقتراح تلقائي من المواصفات</button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">${USES.map(u => `<label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-indigo-200 text-[11px] font-bold text-slate-700 cursor-pointer hover:border-indigo-400"><input type="checkbox" value="${u.id}" class="v33-use-cb rounded text-indigo-600" />${u.label}</label>`).join('')}</div>
+      `;
+      const submitBtn = addForm.querySelector('button[type="submit"]');
+      if (submitBtn) addForm.insertBefore(box, submitBtn);
+      else addForm.appendChild(box);
+
+      const autoDetect = () => {
+        const txt = ((document.getElementById('pName')?.value || '') + ' ' + (document.getElementById('pSpecs')?.value || '') + ' ' + (document.getElementById('pCat')?.value || '')).toLowerCase();
+        const price = Number(document.getElementById('pPrice')?.value) || 0;
+        const picks = new Set();
+        if (/rtx|gtx|radeon|rx\s*[567]|gaming|legion|rog|tuf|omen|victus|nitro|predator|144hz|165hz/i.test(txt)) { picks.add('gaming'); picks.add('engineering'); picks.add('design'); picks.add('programming'); }
+        if (/i7|i9|ryzen\s*[79]|m1|m2|m3|m4|16gb|32gb|64gb|quadro|autocad|solidworks|macbook\s*pro/i.test(txt)) { picks.add('programming'); picks.add('engineering'); picks.add('design'); }
+        if (/i5|ryzen\s*5|8gb|ssd|macbook\s*air|thinkpad|ideapad|pavilion|inspiron|vivobook/i.test(txt)) { picks.add('study'); picks.add('programming'); }
+        if (/i3|celeron|pentium|chromebook|office|دراسة/i.test(txt)) { picks.add('study'); picks.add('budget'); }
+        if (/pro\s*max|ultra|15\s*pro|16\s*pro|14\s*pro|s23|s24|s25|pixel|كاميرا|camera|mp/i.test(txt)) { picks.add('camera'); picks.add('gaming'); }
+        if (/5000|6000|بطارية|battery|a15|a25|a35|a55|redmi|poco|tecno|infinix/i.test(txt)) { picks.add('battery'); }
+        if (price > 0 && price <= 350) picks.add('budget');
+        if (!picks.size && txt.trim().length > 2) picks.add('study');
+        box.querySelectorAll('.v33-use-cb').forEach(cb => { cb.checked = picks.has(cb.value); });
+        toast('تم ترشيح الاستخدامات تلقائياً حسب المواصفات ✨');
+      };
+      document.getElementById('v33AutoTagBtn').onclick = autoDetect;
+    }
   }
 
+  window.RINAWI_V33_ADMIN = { openSettings, openSegments, openStand, openContent, openCatManagerModal, openScanner, openQuickInvoiceModal };
   setInterval(tickUI, 500);
 })();

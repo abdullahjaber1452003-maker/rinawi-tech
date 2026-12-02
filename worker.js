@@ -193,6 +193,7 @@ function ensureSettingsDefaults(db) {
   }
   if (!db.settings.subCategories || typeof db.settings.subCategories !== 'object') db.settings.subCategories = {};
   if (!Array.isArray(db.settings.staffPins)) db.settings.staffPins = [];
+  if (!db.settings.lbpRate || Number(db.settings.lbpRate) <= 0) db.settings.lbpRate = 89500;
   return db;
 }
 
@@ -232,6 +233,7 @@ function sanitizeProductsForClient(products) {
     name: p.name,
     category: p.category,
     subCategory: String(p.subCategory || '').trim(),
+    useCases: Array.isArray(p.useCases) ? p.useCases.map(u => String(u || '').trim()).filter(Boolean) : [],
     price: Number(p.price) || 0,
     oldPrice: Number(p.oldPrice) || 0,
     specs: p.specs || '',
@@ -747,6 +749,9 @@ export default {
               active: s.active !== false,
             })).filter(s => s.name && s.pin.length >= 4);
           }
+          if (body.lbpRate !== undefined && Number(body.lbpRate) > 0) {
+            db.settings.lbpRate = Math.round(Number(body.lbpRate));
+          }
           await saveDB(env, db);
           return json({ ok: true, settings: db.settings });
         }
@@ -1084,6 +1089,7 @@ export default {
             name: String(body.name || '').trim(),
             category: String(body.category || 'موبايلات جديدة'),
             subCategory: String(body.subCategory || '').trim(),
+            useCases: Array.isArray(body.useCases) ? body.useCases.map(u => String(u || '').trim()).filter(Boolean) : [],
             price: Number(body.price) || 0,
             costPrice: Math.max(0, Number(body.costPrice) || 0),
             stockQty: body.stockQty !== undefined && body.stockQty !== '' ? Math.max(0, Number(body.stockQty) || 0) : null,
@@ -1124,6 +1130,7 @@ export default {
             if (body.name !== undefined && String(body.name).trim()) prod.name = String(body.name).trim();
             if (body.category !== undefined) prod.category = String(body.category);
             if (body.subCategory !== undefined) prod.subCategory = String(body.subCategory || '').trim();
+            if (Array.isArray(body.useCases)) prod.useCases = body.useCases.map(u => String(u || '').trim()).filter(Boolean);
             if (body.price !== undefined && Number(body.price) > 0) prod.price = Number(body.price);
             if (body.costPrice !== undefined) prod.costPrice = Math.max(0, Number(body.costPrice) || 0);
             if (body.stockQty !== undefined) prod.stockQty = body.stockQty === '' || body.stockQty === null ? null : Math.max(0, Number(body.stockQty) || 0);

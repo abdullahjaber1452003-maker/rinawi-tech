@@ -49,12 +49,13 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-10 h-10 rounded-full border border-sky-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v30</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v33</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="currencyToggleBtn" type="button" title="تبديل العملة بين الدولار والليرة" class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-800 border border-sky-200 font-num text-[11px] font-black transition">$ USD</button>
         <button id="installHeaderBtn" type="button" title="تثبيت التطبيق" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-sm transition">
           <i data-lucide="download" class="w-3.5 h-3.5"></i><span>تثبيت</span>
         </button>
@@ -110,7 +111,7 @@
   <script>
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '32';
+    const APP_VERSION = '33';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -301,7 +302,7 @@
               ${period ? `<div class="text-[10px] text-slate-500 font-semibold mt-0.5">${escapeHtml(period)}</div>` : ''}
             </div>
             <div class="flex items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
-              <span class="font-num text-sm sm:text-base font-black ${priceColor}">${formatUSD(np.price)}</span>
+              <span class="font-num text-sm sm:text-base font-black ${priceColor}">${formatPrice(np.price)}</span>
               <span class="text-[11px] font-black px-3 py-1 rounded-full shadow-sm ${btnStyle}">اطلب</span>
             </div>
           </div>
@@ -336,6 +337,8 @@
       installPrompt: null,
       isStandalone: Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone),
       storeCategory: 'الكل',
+      storeSubCategory: 'الكل',
+      currency: localStorage.getItem('rinawi_currency') === 'LBP' ? 'LBP' : 'USD',
       storeSearch: '',
       storeSort: 'featured',
       activeRechargeProvider: null,
@@ -367,6 +370,9 @@
     function normalizePhone(p) { return String(p || '').replace(/[^\d]/g, '').trim(); }
     function formatUSD(n) { const v = Number(n) || 0; return '$' + v.toFixed(2).replace(/\.00$/, ''); }
     function formatUSDFixed(n) { const v = Number(n) || 0; return '$' + v.toFixed(2); }
+    function getLbpRate() { return Number(state.data.settings?.lbpRate) || 89500; }
+    function formatLBP(usd) { const v = Math.round(((Number(usd) || 0) * getLbpRate()) / 1000) * 1000; return v.toLocaleString('en-US') + ' ل.ل'; }
+    function formatPrice(usd) { return state.currency === 'LBP' ? formatLBP(usd) : formatUSD(usd); }
     function getLoyalty() { return state.data.settings?.loyalty || { cashbackPercent: 3, minRedeemUsd: 10, welcomeGiftUsd: 1, referralBonusUsd: 2 }; }
     function buildWhatsAppUrl(msg) {
       const num = normalizePhone(state.data.settings?.whatsappNumber) || CONFIG.DEFAULT_WHATSAPP || '96171906604';
@@ -919,9 +925,12 @@
             <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between text-xs">
               <div>
                 <div class="text-slate-600 font-bold">المجموع الكلي:</div>
-                ${totalCb > 0 ? `<div class="text-blue-700 font-bold">تكسب ${formatUSD(totalCb)} كاش باك</div>` : ''}
+                ${totalCb > 0 ? `<div class="text-emerald-700 font-black mt-0.5">🎁 ستربح ${formatUSD(totalCb)} كاش باك على هذا الطلب!</div>` : ''}
               </div>
-              <div class="font-num text-xl font-black text-slate-900">${formatUSD(total)}</div>
+              <div class="text-left">
+                <div class="font-num text-xl font-black text-slate-900">${formatPrice(total)}</div>
+                ${state.currency === 'LBP' ? `<div class="font-num text-[11px] text-slate-500 font-bold">(${formatUSD(total)})</div>` : ''}
+              </div>
             </div>
             <div class="flex gap-2">
               <button type="button" id="submitCartOrderBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
@@ -1232,7 +1241,9 @@
       const curPrice = () => selectedVariant ? Number(selectedVariant.price) : (Number(p.price) || 0);
       const curName = () => selectedVariant ? `${p.name} (${selectedVariant.label})` : p.name;
       const badge = p.status === 'متوفر' ? 'bg-emerald-600 text-white' : p.status === 'آخر قطعة' ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white';
+      const USE_LABELS = { study: '📚 دراسة وأوفيس', programming: '💻 برمجة وتطوير', engineering: '📐 هندسة 3D', design: '🎨 تصميم ومونتاج', gaming: '🎮 ألعاب', camera: '📸 تصوير', battery: '🔋 بطارية قوية', budget: '💰 اقتصادي' };
       const wa = buildWhatsAppUrl(`مرحباً Rinawi Tech، أرغب بطلب المنتج:\n• ${curName()}\n• السعر: ${formatUSD(curPrice())}`);
+      const waShareFriend = `https://wa.me/?text=${encodeURIComponent('شوف هذا المنتج في Rinawi Tech 🔥\n• ' + p.name + '\n• السعر: ' + formatUSD(curPrice()) + '\n' + window.location.origin + window.location.pathname)}`;
       openModal(`
         <div class="space-y-4">
           <div class="relative rounded-2xl overflow-hidden bg-slate-100 aspect-[4/3]">
@@ -1241,8 +1252,12 @@
             <span class="absolute top-3 right-3 text-xs font-bold px-3 py-1 rounded-full shadow ${badge}">${escapeHtml(p.status)}</span>
           </div>
           <div>
-            <span class="text-xs font-bold text-blue-600">${escapeHtml(p.category)}</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-bold text-blue-600">${escapeHtml(p.category)}</span>
+              ${p.subCategory ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-black">${escapeHtml(p.subCategory)}</span>` : ''}
+            </div>
             <h3 class="text-lg font-black text-slate-900 mt-0.5 leading-snug">${escapeHtml(p.name)}</h3>
+            ${Array.isArray(p.useCases) && p.useCases.length ? `<div class="flex flex-wrap gap-1 mt-1.5">${p.useCases.map(u => `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">${USE_LABELS[u] || escapeHtml(u)}</span>`).join('')}</div>` : ''}
             ${(p.specs && !extractActSms(p.specs)) ? `<p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed bg-slate-50 border border-slate-100 rounded-xl p-3">${escapeHtml(p.specs)}</p>` : ''}
           </div>
           ${variants.length ? `
@@ -1251,16 +1266,19 @@
               <div class="flex flex-wrap gap-1.5" id="prodVariantsWrap">
                 ${variants.map((v, i) => `
                   <button type="button" data-var-idx="${i}" class="prod-var-btn px-3 py-1.5 rounded-xl border text-xs font-extrabold transition ${i === 0 ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-400'}">
-                    ${escapeHtml(v.label)} • <span class="font-num">${formatUSD(v.price)}</span>
+                    ${escapeHtml(v.label)} • <span class="font-num">${formatPrice(v.price)}</span>
                   </button>
                 `).join('')}
               </div>
             </div>
           ` : ''}
           <div class="flex items-center justify-between gap-2 bg-sky-50/70 border border-sky-200 rounded-xl p-3.5">
-            <div class="flex items-baseline gap-2">
-              <span id="modalProdPriceVal" class="font-num text-2xl font-black text-slate-900">${formatUSD(curPrice())}</span>
-              ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-sm line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
+            <div>
+              <div class="flex items-baseline gap-2">
+                <span id="modalProdPriceVal" class="font-num text-2xl font-black text-slate-900">${formatPrice(curPrice())}</span>
+                ${Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-sm line-through text-slate-400">${formatPrice(p.oldPrice)}</span>` : ''}
+              </div>
+              <div class="font-num text-[11px] text-slate-500 font-bold">${state.currency === 'LBP' ? formatUSD(curPrice()) : formatLBP(curPrice())}</div>
             </div>
             ${Number(p.cashback) > 0 ? `<span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-700 text-white">تكسب ${formatUSD(p.cashback)} كاش باك</span>` : ''}
           </div>
@@ -1313,8 +1331,8 @@
                 </div>`
             }
             <div class="flex gap-2">
-              ${!out ? `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> استفسار عبر واتساب</a>` : ''}
-              <button type="button" id="shareProdBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">مشاركة</button>
+              ${!out ? `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> استفسار واتساب</a>` : ''}
+              <a href="${waShareFriend}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">📤 مشاركة لصديق</a>
             </div>
           </div>
         </div>
@@ -1361,16 +1379,159 @@
       });
     }
 
+    function openDeviceAdvisorModal() {
+      let devType = 'laptop';
+      let chosenUses = new Set();
+      let budget = 'all';
+      const LAPTOP_USES = [
+        { id: 'study', label: '📚 دراسة وأوفيس (Word / Excel / PDF)' },
+        { id: 'programming', label: '💻 برمجة وتطوير (VS Code / Android Studio)' },
+        { id: 'engineering', label: '📐 هندسة وتصميم 3D (AutoCAD / SolidWorks)' },
+        { id: 'design', label: '🎨 تصميم ومونتاج (Photoshop / Premiere)' },
+        { id: 'gaming', label: '🎮 ألعاب وأداء عالي' },
+        { id: 'budget', label: '💰 عملي واقتصادي' }
+      ];
+      const PHONE_USES = [
+        { id: 'camera', label: '📸 تصوير وكاميرا احترافية' },
+        { id: 'gaming', label: '🎮 ألعاب قوية (PUBG / COD)' },
+        { id: 'battery', label: '🔋 بطارية قوية واستخدام يومي' },
+        { id: 'design', label: '💼 شغل وسعة كبيرة' },
+        { id: 'budget', label: '💰 عملي واقتصادي' }
+      ];
+      const BUDGETS = [
+        { id: 'all', label: 'أي ميزانية' },
+        { id: 'u300', label: 'تحت $300' },
+        { id: '300_600', label: '$300 – $600' },
+        { id: '600_1000', label: '$600 – $1000' },
+        { id: 'o1000', label: 'فوق $1000' }
+      ];
+
+      function isLaptopProd(p) {
+        const t = ((p.category || '') + ' ' + (p.name || '') + ' ' + (p.specs || '')).toLowerCase();
+        return /لابتوب|laptop|macbook|thinkpad|ideapad|pavilion|inspiron|vivobook|zenbook|elitebook|probook|latitude|legion|rog|tuf|omen|victus|nitro|predator|hp\s|dell\s|lenovo|asus|acer|msi/i.test(t);
+      }
+      function isPhoneProd(p) {
+        const t = ((p.category || '') + ' ' + (p.name || '') + ' ' + (p.specs || '')).toLowerCase();
+        if (isLaptopProd(p)) return false;
+        if (/إكسسوار|اكسسوار|شاحن|سماعة|كفر|كابل|تشريج|إنترنت|alfa|touch|ushare|صيانة/i.test(p.category || '')) return false;
+        return /موبايل|مستعمل|iphone|samsung|galaxy|xiaomi|redmi|poco|pixel|huawei|tecno|infinix|oppo|realme|oneplus|honor|phone/i.test(t);
+      }
+      function inferUsesFromSpecs(p) {
+        const t = ((p.name || '') + ' ' + (p.specs || '')).toLowerCase();
+        const set = new Set(Array.isArray(p.useCases) ? p.useCases : []);
+        if (/rtx|gtx|radeon|rx\s*[567]|gaming|legion|rog|tuf|omen|victus|nitro|predator|144hz|165hz/i.test(t)) { set.add('gaming'); set.add('engineering'); set.add('design'); set.add('programming'); }
+        if (/i7|i9|ryzen\s*[79]|m1|m2|m3|m4|16gb|32gb|64gb|quadro|autocad|solidworks|macbook\s*pro/i.test(t)) { set.add('programming'); set.add('engineering'); set.add('design'); }
+        if (/i5|ryzen\s*5|8gb|ssd|macbook\s*air|thinkpad|ideapad|pavilion|inspiron|vivobook/i.test(t)) { set.add('study'); set.add('programming'); }
+        if (/i3|celeron|pentium|chromebook|دراسة|أوفيس/i.test(t)) { set.add('study'); set.add('budget'); }
+        if (/pro\s*max|ultra|15\s*pro|16\s*pro|14\s*pro|s23|s24|s25|pixel|كاميرا|camera|mp/i.test(t)) { set.add('camera'); set.add('gaming'); set.add('design'); }
+        if (/5000|6000|بطارية|battery|a15|a25|a35|a55|redmi|poco|tecno|infinix/i.test(t)) { set.add('battery'); }
+        if ((Number(p.price) || 0) > 0 && (Number(p.price) || 0) <= 350) set.add('budget');
+        return set;
+      }
+      function matchBudget(price) {
+        const pr = Number(price) || 0;
+        if (budget === 'u300') return pr <= 300;
+        if (budget === '300_600') return pr >= 280 && pr <= 620;
+        if (budget === '600_1000') return pr >= 580 && pr <= 1050;
+        if (budget === 'o1000') return pr >= 950;
+        return true;
+      }
+
+      function drawAdvisor() {
+        const useList = devType === 'laptop' ? LAPTOP_USES : PHONE_USES;
+        const useLabelMap = Object.fromEntries(useList.map(u => [u.id, u.label]));
+        const pool = (state.data.products || []).filter(p => p.status !== 'نفد' && (devType === 'laptop' ? isLaptopProd(p) : isPhoneProd(p)));
+        const scored = pool.filter(p => matchBudget(p.price)).map(p => {
+          const explicit = new Set(Array.isArray(p.useCases) ? p.useCases : []);
+          const inferred = inferUsesFromSpecs(p);
+          let score = 1;
+          const reasons = [];
+          chosenUses.forEach(u => {
+            if (explicit.has(u)) { score += 6; reasons.push(useLabelMap[u] || u); }
+            else if (inferred.has(u)) { score += 3; reasons.push(useLabelMap[u] || u); }
+          });
+          if (!chosenUses.size && p.featured) score += 2;
+          return { p, score, reasons };
+        }).filter(x => !chosenUses.size || x.score > 1).sort((a, b) => b.score - a.score || (Number(a.p.price) - Number(b.p.price))).slice(0, 4);
+
+        const chosenTxt = Array.from(chosenUses).map(u => useLabelMap[u] || u).join('، ') || 'استخدام عام';
+        const budTxt = (BUDGETS.find(b => b.id === budget) || BUDGETS[0]).label;
+        const waAsk = buildWhatsAppUrl(`مرحباً Rinawi Tech، استخدمت المستشار الذكي وأبحث عن ${devType === 'laptop' ? 'لابتوب' : 'موبايل'}:\n• الاستخدام: ${chosenTxt}\n• الميزانية: ${budTxt}\nما هو أفضل خيار متوفر لديكم؟`);
+
+        openModal(`
+          <div class="space-y-4 text-right">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-black text-slate-900">🎯 مستشار اختيار الجهاز الذكي</h3>
+                <p class="text-[11px] text-slate-500">اختر استخدامك وبرامجك وسنرشّح لك الأنسب من متجرنا فوراً</p>
+              </div>
+              <button type="button" id="closeAdvBtn" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-black">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-adv-dev="laptop" class="adv-dev-btn py-2.5 rounded-xl font-black text-xs border transition ${devType === 'laptop' ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}">💻 بدي لابتوب</button>
+              <button type="button" data-adv-dev="phone" class="adv-dev-btn py-2.5 rounded-xl font-black text-xs border transition ${devType === 'phone' ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}">📱 بدي موبايل</button>
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-xs font-black text-slate-800">1) شو استخدامك أو البرامج؟ (تقدر تختار أكثر من واحد)</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${useList.map(u => `<button type="button" data-adv-use="${u.id}" class="adv-use-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${chosenUses.has(u.id) ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'}">${u.label}</button>`).join('')}
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="text-xs font-black text-slate-800">2) ميزانيتك التقريبية:</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${BUDGETS.map(b => `<button type="button" data-adv-bud="${b.id}" class="adv-bud-btn px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${budget === b.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200'}">${b.label}</button>`).join('')}
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-100 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-emerald-800">✨ ترشيحاتنا لك من المتجر (${scored.length})</span>
+              </div>
+              ${scored.length ? scored.map(({ p, reasons }) => `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+                  <img src="${escapeHtml(p.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" class="w-14 h-14 rounded-xl object-cover border bg-white shrink-0" />
+                  <div class="flex-1 min-w-0">
+                    <div class="font-black text-xs text-slate-900 truncate">${escapeHtml(p.name)}</div>
+                    ${p.specs ? `<div class="text-[10px] text-slate-500 truncate">${escapeHtml(p.specs)}</div>` : ''}
+                    ${reasons.length ? `<div class="text-[10px] text-emerald-700 font-bold mt-0.5 truncate">✓ مناسب لـ: ${reasons.slice(0, 2).join(' • ')}</div>` : ''}
+                    <div class="flex items-center justify-between mt-1.5">
+                      <span class="font-num font-black text-sm text-blue-700">${formatPrice(p.price)}</span>
+                      <button type="button" data-adv-open="${escapeHtml(p.id)}" class="adv-open-btn px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black">عرض وطلب</button>
+                    </div>
+                  </div>
+                </div>
+              `).join('') : `
+                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-2">
+                  <p class="text-xs font-bold text-amber-900">لم نجد جهازاً مطابقاً بدقة في العرض الحالي — راسلنا الآن وسنوفّر لك الخيار الأنسب فوراً!</p>
+                </div>
+              `}
+              <a href="${waAsk}" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-1.5">💬 اسأل عبدالله مباشرة على واتساب بهذه المواصفات</a>
+            </div>
+          </div>
+        `);
+        document.getElementById('closeAdvBtn')?.addEventListener('click', closeModal);
+        document.querySelectorAll('.adv-dev-btn').forEach(b => b.addEventListener('click', () => { devType = b.dataset.advDev; chosenUses = new Set(); drawAdvisor(); }));
+        document.querySelectorAll('.adv-use-btn').forEach(b => b.addEventListener('click', () => { const u = b.dataset.advUse; if (chosenUses.has(u)) chosenUses.delete(u); else chosenUses.add(u); drawAdvisor(); }));
+        document.querySelectorAll('.adv-bud-btn').forEach(b => b.addEventListener('click', () => { budget = b.dataset.advBud; drawAdvisor(); }));
+        document.querySelectorAll('.adv-open-btn').forEach(b => b.addEventListener('click', () => openProductModal(b.dataset.advOpen)));
+      }
+      drawAdvisor();
+    }
+
     function renderStoreTab() {
       const allProducts = state.data.products || [];
       const isNetItem = (p) => p.category === 'تشريجات إنترنت' || /alfa|ألفا|الفا|touch|تاتش|ushare|يوشير|mtc/i.test((p.name || '') + ' ' + (p.specs || ''));
       const storeOnlyProducts = allProducts.filter(p => !isNetItem(p));
       if (state.storeCategory === 'تشريجات إنترنت') state.storeCategory = 'الكل';
       const cats = ['الكل', ...getStoreCats().filter(c => c !== 'تشريجات إنترنت')];
+      const subMap = state.data.settings?.subCategories || {};
+      const activeSubs = (state.storeCategory !== 'الكل' && Array.isArray(subMap[state.storeCategory])) ? subMap[state.storeCategory] : [];
+      if (state.storeSubCategory !== 'الكل' && !activeSubs.includes(state.storeSubCategory)) state.storeSubCategory = 'الكل';
       const q = state.storeSearch.trim().toLowerCase();
       let items = allProducts.filter(p =>
         !isNetItem(p) && (state.storeCategory === 'الكل' || p.category === state.storeCategory) &&
-        (!q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.specs || '').toLowerCase().includes(q))
+        (state.storeSubCategory === 'الكل' || p.subCategory === state.storeSubCategory) &&
+        (!q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.subCategory || '').toLowerCase().includes(q) || (p.specs || '').toLowerCase().includes(q))
       );
 
       if (state.storeSort === 'price_asc') items.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
@@ -1496,6 +1657,13 @@
       return `
         <section class="space-y-3 fade-in">
           ${(state.data.settings?.ui?.showFlashDeals !== false) ? flashHtml : ''}
+          <div class="rounded-2xl p-3.5 bg-gradient-to-l from-indigo-700 via-blue-700 to-sky-600 text-white shadow-md flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-black">🎯 محتار بأي لابتوب أو موبايل تختار؟</div>
+              <div class="text-[11px] text-sky-100">أخبرنا شو استخدامك أو برامجك (هندسة، برمجة، دراسة، تصوير...) ونرشّحلك الأنسب من متجرنا</div>
+            </div>
+            <button type="button" id="openDeviceAdvisorBtn" class="shrink-0 px-3.5 py-2 rounded-xl bg-white text-blue-900 hover:bg-sky-50 text-xs font-black shadow-sm transition">✨ ساعدني أختار</button>
+          </div>
           ${(state.data.settings?.ui?.showRechargeStrip !== false) ? quickNetHtml : ''}
           ${(() => {
             const links = state.data.settings?.ui?.customLinks || [];
@@ -1510,7 +1678,7 @@
             <div class="flex gap-2">
               <div class="relative flex-1">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input id="storeSearchIn" type="search" value="${escapeHtml(state.storeSearch)}" placeholder="ابحث عن جهاز أو إكسسوار..." class="w-full pr-9 pl-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-blue-600 focus:outline-none text-xs text-slate-900" />
+                <input id="storeSearchIn" type="search" value="${escapeHtml(state.storeSearch)}" placeholder="ابحث عن جهاز أو إكسسوار أو ماركة..." class="w-full pr-9 pl-3 py-2 rounded-xl bg-white border border-slate-200 focus:border-blue-600 focus:outline-none text-xs text-slate-900" />
               </div>
               <select id="storeSortSel" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:border-blue-600 focus:outline-none">
                 <option value="featured" ${state.storeSort === 'featured' ? 'selected' : ''}>المميزة</option>
@@ -1525,6 +1693,16 @@
               return `<button type="button" data-cat="${escapeHtml(c)}" class="cat-btn px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${state.storeCategory === c ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-blue-300'}">${escapeHtml(c)} <span class="font-num opacity-75">(${cnt})</span></button>`;
             }).join('')}
           </div>
+          ${activeSubs.length ? `
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              <span class="text-[11px] font-bold text-slate-400 shrink-0">الماركة:</span>
+              <button type="button" data-subcat="الكل" class="subcat-btn px-3 py-1 rounded-full text-[11px] font-bold border transition ${state.storeSubCategory === 'الكل' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">الكل</button>
+              ${activeSubs.map(sb => {
+                const cnt = storeOnlyProducts.filter(p => p.category === state.storeCategory && p.subCategory === sb).length;
+                return `<button type="button" data-subcat="${escapeHtml(sb)}" class="subcat-btn px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition ${state.storeSubCategory === sb ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-300'}">${escapeHtml(sb)} <span class="font-num opacity-75">(${cnt})</span></button>`;
+              }).join('')}
+            </div>
+          ` : ''}
 
           ${(() => {
             const ui = state.data.settings?.ui || {};
@@ -1565,7 +1743,7 @@
                       ${showCb && Number(p.cashback) > 0 ? `<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-blue-700 border border-sky-200">كاش باك +${formatUSD(p.cashback)}</span>` : ''}
                     </button>
                     <div class="shrink-0 flex flex-col items-end gap-1.5">
-                      <span class="font-num text-base font-black text-slate-950">${formatUSD(p.price)}</span>
+                      <span class="font-num text-base font-black text-slate-950">${formatPrice(p.price)}</span>
                       ${out ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400 text-[10px] font-bold">نفد</span>` : `
                         <button type="button" data-quick-order="${p.id}" class="quick-order-btn px-3.5 py-1.5 rounded-lg bg-gradient-to-l ${btnGrad} text-white text-[11px] font-bold shadow-sm">${orderTxt}</button>
                         ${showCart ? `<button type="button" data-add-cart="${p.id}" class="add-cart-btn px-3 py-1 rounded-lg bg-sky-50 text-blue-700 border border-sky-200 text-[10px] font-bold">+ سلة</button>` : ''}
@@ -1590,8 +1768,8 @@
                     <button type="button" data-open-prod="${p.id}" class="open-prod-btn text-right px-0.5">
                       <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 line-clamp-2 leading-snug">${escapeHtml(p.name)}</h3>
                       <div class="flex items-baseline gap-1.5 mt-1">
-                        <span class="font-num text-base font-black text-slate-950">${formatUSD(p.price)}</span>
-                        ${showOld && Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-[11px] line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
+                        <span class="font-num text-base font-black text-slate-950">${formatPrice(p.price)}</span>
+                        ${showOld && Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-[11px] line-through text-slate-400">${formatPrice(p.oldPrice)}</span>` : ''}
                       </div>
                     </button>
                     <div class="flex items-center gap-1.5 pt-1">
@@ -1627,8 +1805,8 @@
                     </button>
                     <div class="space-y-2 pt-1">
                       <div class="flex items-baseline gap-1.5">
-                        <span class="font-num text-lg sm:text-xl font-black text-slate-950 leading-none">${formatUSD(p.price)}</span>
-                        ${showOld && Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-[11px] line-through text-slate-400">${formatUSD(p.oldPrice)}</span>` : ''}
+                        <span class="font-num text-lg sm:text-xl font-black text-slate-950 leading-none">${formatPrice(p.price)}</span>
+                        ${showOld && Number(p.oldPrice) > Number(p.price) ? `<span class="font-num text-[11px] line-through text-slate-400">${formatPrice(p.oldPrice)}</span>` : ''}
                       </div>
                       ${out
                         ? `<span class="block w-full py-2 rounded-full bg-slate-100 text-slate-400 text-xs font-bold text-center">غير متوفر</span>`
@@ -1818,6 +1996,8 @@
       const ht = document.getElementById('hdrShopTag');
       if (hn && state.data.settings?.shopName) hn.textContent = state.data.settings.shopName;
       if (ht && state.data.settings?.shopTagline) ht.textContent = state.data.settings.shopTagline;
+      const curBtn = document.getElementById('currencyToggleBtn');
+      if (curBtn) curBtn.textContent = state.currency === 'LBP' ? 'ل.ل LBP' : '$ USD';
 
       const loggedIn = Boolean(state.session && state.data.customer);
       document.getElementById('bottomNav').classList.remove('hidden');
@@ -1900,7 +2080,9 @@
           const el = document.getElementById('storeSearchIn');
           if (el) { el.focus(); el.setSelectionRange(pos, pos); }
         });
-        document.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => { state.storeCategory = b.dataset.cat; renderApp(); }));
+        document.getElementById('openDeviceAdvisorBtn')?.addEventListener('click', openDeviceAdvisorModal);
+        document.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => { state.storeCategory = b.dataset.cat; state.storeSubCategory = 'الكل'; renderApp(); }));
+        document.querySelectorAll('.subcat-btn').forEach(b => b.addEventListener('click', () => { state.storeSubCategory = b.dataset.subcat; renderApp(); }));
         document.querySelectorAll('.recharge-sub-btn').forEach(b => b.addEventListener('click', () => { const s = b.dataset.rechargeSub; state.activeRechargeSub = (state.activeRechargeSub === s ? null : s); renderApp(); }));
         document.getElementById('storeSortSel')?.addEventListener('change', (e) => { state.storeSort = e.target.value; renderApp(); });
         document.querySelectorAll('.quick-order-btn').forEach(b => b.addEventListener('click', () => openProductModal(b.dataset.quickOrder)));
@@ -1958,6 +2140,12 @@
       document.getElementById('logoutConfirmBtn').addEventListener('click', logoutCustomer);
     });
 
+    document.getElementById('currencyToggleBtn')?.addEventListener('click', () => {
+      state.currency = state.currency === 'USD' ? 'LBP' : 'USD';
+      localStorage.setItem('rinawi_currency', state.currency);
+      showToast(state.currency === 'LBP' ? `تم التحويل للّيرة اللبنانية (سعر الصرف ${getLbpRate().toLocaleString('en-US')})` : 'تم التحويل إلى الدولار ($)', 'info');
+      renderApp();
+    });
     document.getElementById('installHeaderBtn')?.addEventListener('click', triggerPwaInstall);
     document.getElementById('guestLoginHeaderBtn')?.addEventListener('click', () => openAuthModal());
 
@@ -2002,6 +2190,6 @@
       }
     });
   </script>
-  <script src="v30_customer.js?v=32"></script>
+  <script src="v30_customer.js?v=33"></script>
 </body>
 </html>
