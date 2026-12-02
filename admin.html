@@ -52,9 +52,10 @@
   <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
 
   <script>
-    const CONFIG = window.RINAWI_CONFIG || { API_BASE: '' };
-    const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '34';
+    const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
+    const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
+    const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+    const APP_VERSION = '35';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4000,7 +4001,7 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=34"></script>
+  <script src="v30_admin.js?v=35"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=30').catch(()=>{});}</script>
 </body>
 </html>

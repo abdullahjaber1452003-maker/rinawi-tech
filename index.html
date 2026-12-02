@@ -49,7 +49,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-10 h-10 rounded-full border border-sky-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v34</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v35</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -109,9 +109,10 @@
   <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 w-[92%] max-w-sm pointer-events-none"></div>
 
   <script>
-    const CONFIG = window.RINAWI_CONFIG || { API_BASE: '', DEFAULT_WHATSAPP: '96171906604' };
-    const API_BASE = String(CONFIG.API_BASE || '').replace(/\/+$/, '');
-    const APP_VERSION = '34';
+    const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
+    const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
+    const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+    const APP_VERSION = '35';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1383,6 +1384,17 @@
       let devType = 'laptop';
       let chosenUses = new Set();
       let budget = 'all';
+      let freeQuery = '';
+      const SPEC_TIPS = {
+        engineering: '📐 للهندسة وبرامج الـ 3D (AutoCAD / SolidWorks / Revit): ننصحك بمعالج Core i7 أو Ryzen 7، رام 16GB على الأقل، وكرت شاشة منفصل (RTX / GTX) مع SSD.',
+        design: '🎨 للفوتوشوب والمونتاج (Photoshop / Premiere / Illustrator): ننصحك بمعالج Core i5/i7 أو Ryzen 5/7، رام 16GB، وشاشة ألوان دقيقة مع SSD (تجنّب Celeron و i3).',
+        programming: '💻 للبرمجة وتطوير التطبيقات (VS Code / Android Studio): ننصحك بمعالج Core i5/i7 أو Apple M1+ مع رام 16GB وقرص SSD سريع.',
+        gaming: '🎮 للألعاب والأداء العالي: ننصحك بكرت شاشة منفصل (RTX / GTX)، رام 16GB، وشاشة بتردد عالٍ 120Hz/144Hz.',
+        study: '📚 للدراسة والأوفيس (تمريض، إدارة، Word/Excel/PDF): يكفيك Core i5 أو i3 حديث مع رام 8GB وSSD لسرعة ممتازة وبطارية تدوم طويلاً.',
+        camera: '📸 للتصوير الاحترافي: ننصحك بفئة Pro / Pro Max / Ultra أو Pixel بكاميرا عالية الدقة وتثبيت بصري.',
+        battery: '🔋 للبطارية القوية والاستخدام اليومي: ننصحك بهاتف ببطارية 5000mAh+ وشحن سريع.',
+        budget: '💰 للفئة الاقتصادية والعملية: نختار لك أفضل أداء وموثوقية مقابل السعر ضمن ميزانيتك.'
+      };
       const LAPTOP_USES = [
         { id: 'study', label: '📚 دراسة وأوفيس (Word / Excel / PDF)' },
         { id: 'programming', label: '💻 برمجة وتطوير (VS Code / Android Studio)' },
@@ -1437,33 +1449,50 @@
         return true;
       }
 
+      function detectFromFreeText(txt) {
+        const q = String(txt || '').toLowerCase();
+        const auto = new Set();
+        if (/أوتوكاد|اوتوكاد|autocad|solidworks|revit|هندس|معمار|3d|ثري دي|blender|matlab/i.test(q)) auto.add('engineering');
+        if (/فوتوشوب|photoshop|premiere|بريمير|مونتاج|تصميم|illustrator|after\s*effects|canva|غرافيك|جرافيك/i.test(q)) auto.add('design');
+        if (/برمج|كود|code|python|java|android|ويب|تطوير|تطبيق|كمبيوتر|معلوماتية/i.test(q)) auto.add('programming');
+        if (/ألعاب|العاب|ببجي|pubg|cod|gta|valorant|fifa|gaming|قيمنق|جيمنج/i.test(q)) auto.add('gaming');
+        if (/دراس|جامع|تمريض|طب|إدارة|محاسب|أوفيس|اوفيس|word|excel|pdf|زوم|zoom|مدرس/i.test(q)) auto.add('study');
+        if (/تصوير|كاميرا|فيديو|سيلفي|تيك\s*توك|انستا/i.test(q)) auto.add('camera');
+        if (/بطاري|شحن|يومي|واتساب|اتصال/i.test(q)) auto.add('battery');
+        if (/رخيص|اقتصادي|عملي|توفير/i.test(q)) auto.add('budget');
+        return auto;
+      }
+
       function drawAdvisor() {
         const useList = devType === 'laptop' ? LAPTOP_USES : PHONE_USES;
         const useLabelMap = Object.fromEntries(useList.map(u => [u.id, u.label]));
+        const activeUses = new Set([...chosenUses, ...detectFromFreeText(freeQuery)]);
+        const primaryTipKey = ['engineering', 'design', 'gaming', 'programming', 'camera', 'study', 'battery', 'budget'].find(k => activeUses.has(k));
+        const tipText = primaryTipKey ? SPEC_TIPS[primaryTipKey] : '';
         const pool = (state.data.products || []).filter(p => p.status !== 'نفد' && (devType === 'laptop' ? isLaptopProd(p) : isPhoneProd(p)));
         const scored = pool.filter(p => matchBudget(p.price)).map(p => {
           const explicit = new Set(Array.isArray(p.useCases) ? p.useCases : []);
           const inferred = inferUsesFromSpecs(p);
           let score = 1;
           const reasons = [];
-          chosenUses.forEach(u => {
+          activeUses.forEach(u => {
             if (explicit.has(u)) { score += 6; reasons.push(useLabelMap[u] || u); }
             else if (inferred.has(u)) { score += 3; reasons.push(useLabelMap[u] || u); }
           });
-          if (!chosenUses.size && p.featured) score += 2;
+          if (!activeUses.size && p.featured) score += 2;
           return { p, score, reasons };
-        }).filter(x => !chosenUses.size || x.score > 1).sort((a, b) => b.score - a.score || (Number(a.p.price) - Number(b.p.price))).slice(0, 4);
+        }).filter(x => !activeUses.size || x.score > 1).sort((a, b) => b.score - a.score || (Number(a.p.price) - Number(b.p.price))).slice(0, 4);
 
-        const chosenTxt = Array.from(chosenUses).map(u => useLabelMap[u] || u).join('، ') || 'استخدام عام';
+        const chosenTxt = (freeQuery.trim() ? freeQuery.trim() + ' — ' : '') + (Array.from(activeUses).map(u => useLabelMap[u] || u).join('، ') || 'استخدام عام');
         const budTxt = (BUDGETS.find(b => b.id === budget) || BUDGETS[0]).label;
         const waAsk = buildWhatsAppUrl(`مرحباً Rinawi Tech، استخدمت المستشار الذكي وأبحث عن ${devType === 'laptop' ? 'لابتوب' : 'موبايل'}:\n• الاستخدام: ${chosenTxt}\n• الميزانية: ${budTxt}\nما هو أفضل خيار متوفر لديكم؟`);
 
         openModal(`
-          <div class="space-y-4 text-right">
+          <div class="space-y-3.5 text-right">
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-base font-black text-slate-900">🎯 مستشار اختيار الجهاز الذكي</h3>
-                <p class="text-[11px] text-slate-500">اختر استخدامك وبرامجك وسنرشّح لك الأنسب من متجرنا فوراً</p>
+                <p class="text-[11px] text-slate-500">اكتب تخصصك أو برامجك وسنرشّح لك المواصفات والأجهزة الأنسب من متجرنا</p>
               </div>
               <button type="button" id="closeAdvBtn" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-black">✕</button>
             </div>
@@ -1471,6 +1500,8 @@
               <button type="button" data-adv-dev="laptop" class="adv-dev-btn py-2.5 rounded-xl font-black text-xs border transition ${devType === 'laptop' ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}">💻 بدي لابتوب</button>
               <button type="button" data-adv-dev="phone" class="adv-dev-btn py-2.5 rounded-xl font-black text-xs border transition ${devType === 'phone' ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}">📱 بدي موبايل</button>
             </div>
+            <input id="advFreeIn" type="text" value="${escapeHtml(freeQuery)}" placeholder="✍️ اكتب تخصصك أو البرنامج (مثال: فوتوشوب، أوتوكاد، برمجة، تمريض، ببجي...)" class="w-full px-3 py-2.5 rounded-xl bg-indigo-50/60 border border-indigo-200 focus:border-indigo-500 focus:bg-white focus:outline-none text-xs font-bold text-slate-900" />
+            ${tipText ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-950 leading-relaxed">💡 ${tipText}</div>` : ''}
             <div class="space-y-1.5">
               <div class="text-xs font-black text-slate-800">1) شو استخدامك أو البرامج؟ (تقدر تختار أكثر من واحد)</div>
               <div class="flex flex-wrap gap-1.5">
@@ -1510,6 +1541,16 @@
           </div>
         `);
         document.getElementById('closeAdvBtn')?.addEventListener('click', closeModal);
+        const advFree = document.getElementById('advFreeIn');
+        if (advFree) {
+          advFree.addEventListener('input', (e) => {
+            freeQuery = e.target.value;
+            const pos = e.target.selectionStart;
+            drawAdvisor();
+            const el = document.getElementById('advFreeIn');
+            if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+          });
+        }
         document.querySelectorAll('.adv-dev-btn').forEach(b => b.addEventListener('click', () => { devType = b.dataset.advDev; chosenUses = new Set(); drawAdvisor(); }));
         document.querySelectorAll('.adv-use-btn').forEach(b => b.addEventListener('click', () => { const u = b.dataset.advUse; if (chosenUses.has(u)) chosenUses.delete(u); else chosenUses.add(u); drawAdvisor(); }));
         document.querySelectorAll('.adv-bud-btn').forEach(b => b.addEventListener('click', () => { budget = b.dataset.advBud; drawAdvisor(); }));
@@ -2190,6 +2231,6 @@
       }
     });
   </script>
-  <script src="v30_customer.js?v=34"></script>
+  <script src="v30_customer.js?v=35"></script>
 </body>
 </html>
