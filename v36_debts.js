@@ -1,549 +1,840 @@
-(function () {
-  const API = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
-  const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  let PIN = '';
-  let STATE = null;
-  let searchQ = '';
-  let sortBy = 'asc';
-  let formCur = 'USD';
+(function(){
+  if (window.__v41DebtsLoaded) return;
+  window.__v41DebtsLoaded = true;
 
-  const origFetch = window.fetch.bind(window);
-  window.fetch = async function (input, init) {
+  var STATE = null;
+  var ADMIN_PIN = '';
+  var formCurrency = 'USD';
+  var sortBy = localStorage.getItem('rinawi_debts_sort') || 'newest';
+  var searchQuery = '';
+
+  var origFetch = window.fetch;
+  window.fetch = function(input, init) {
     try {
-      const hdrs = init && init.headers;
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      var hdrs = init && init.headers;
       if (hdrs) {
-        const p = hdrs['X-Admin-Pin'] || hdrs['x-admin-pin'] || (typeof hdrs.get === 'function' ? hdrs.get('X-Admin-Pin') : '');
-        if (p) PIN = String(p).trim();
+        var pin = typeof hdrs.get === 'function' ? hdrs.get('X-Admin-Pin') : (hdrs['X-Admin-Pin'] || hdrs['x-admin-pin']);
+        if (pin) ADMIN_PIN = pin;
       }
-    } catch {}
-    const res = await origFetch(input, init);
-    try {
-      const url = typeof input === 'string' ? input : (input && input.url) || '';
-      if (url.includes('/api/admin/state') && res.ok) {
-        res.clone().json().then(d => { STATE = d; mountDebtsV36(true); }).catch(() => {});
+      var p = origFetch.apply(this, arguments);
+      if (url.indexOf('/api/admin/state') !== -1) {
+        p.then(function(res){
+          return res.clone().json().then(function(data){
+            if (data && data.debts) {
+              STATE = data;
+              setTimeout(mountIfActive, 50);
+            }
+          }).catch(function(){});
+        }).catch(function(){});
       }
-    } catch {}
-    return res;
+      return p;
+    } catch (e) {
+      return origFetch.apply(this, arguments);
+    }
   };
 
-  function getPin() {
-    if (PIN) return PIN;
-    for (const st of [sessionStorage, localStorage]) {
-      for (let i = 0; i < st.length; i++) {
-        const k = st.key(i) || '';
-        if (/pin/i.test(k)) {
-          const v = String(st.getItem(k) || '').trim();
-          if (v && v.length >= 4 && v.length <= 20) { PIN = v; return PIN; }
-        }
+  function getApiBase() {
+    if (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) return window.RINAWI_CONFIG.API_BASE.replace(/\/+$/, '');
+    return 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
+  }
+
+  function getRate() {
+    return Number((STATE && STATE.settings && STATE.settings.lbpRate) || 89500) || 89500;
+  }
+
+  function normAr(s) {
+    return String(s || '').trim().toLowerCase()
+      .replace(/[\u0622\u0623\u0625]/g, '\u0627')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/\u0649/g, '\u064a')
+      .replace(/[\u064b-\u065f\u0670]/g, '')
+      .replace(/\s+/g, ' ');
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function isLbpDebt(d) {
+    return String(d && d.currency || 'USD').toUpperCase() === 'LBP';
+  }
+
+  function debtTotal(d) {
+    if (isLbpDebt(d)) {
+      if (d.totalLbp != null && d.totalLbp !== '') return Math.round(Number(d.totalLbp) || 0);
+      return Math.round((Number(d.totalUsd) || 0) * (Number(d.lbpRate) || getRate()));
+    }
+    return Number(d.totalUsd) || 0;
+  }
+
+  function debtPaid(d) {
+    if (isLbpDebt(d)) {
+      if (d.paidLbp != null && d.paidLbp !== '') return Math.round(Number(d.paidLbp) || 0);
+      return Math.round((Number(d.paidUsd) || 0) * (Number(d.lbpRate) || getRate()));
+    }
+    return Number(d.paidUsd) || 0;
+  }
+
+  function debtRem(d) {
+    return Math.max(0, debtTotal(d) - debtPaid(d));
+  }
+
+  function debtTs(d, idx) {
+    if (d && d.createdAt) {
+      var t = Date.parse(d.createdAt);
+      if (!isNaN(t)) return t;
+      var n = Number(d.createdAt);
+      if (!isNaN(n) && n > 0) return n;
+    }
+    var m = String(d && d.id || '').match(/(\d{10,13})/);
+    if (m) return Number(m[1]);
+    return idx || 0;
+  }
+
+  function fmtUsd(v) {
+    return '$' + (Number(v) || 0).toFixed(2);
+  }
+
+  function fmtLbp(v) {
+    return Math.round(Number(v) || 0).toLocaleString('en-US') + ' \u0644.\u0644';
+  }
+
+  function fmtAmt(v, cur) {
+    return String(cur || 'USD').toUpperCase() === 'LBP' ? fmtLbp(v) : fmtUsd(v);
+  }
+
+  function apiReq(path, method, body) {
+    var pin = ADMIN_PIN || sessionStorage.getItem('rinawi_admin_pin') || localStorage.getItem('rinawi_admin_pin') || '';
+    var opts = {
+      method: method || 'GET',
+      headers: { 'Content-Type': 'application/json' }
+    };
+    if (pin) opts.headers['X-Admin-Pin'] = pin;
+    if (body !== undefined) opts.body = JSON.stringify(body);
+    return origFetch(getApiBase() + path, opts).then(function(r){
+      return r.json().then(function(j){
+        if (!r.ok) throw new Error(j && j.error ? j.error : 'Request failed');
+        return j;
+      });
+    });
+  }
+
+  function reloadState() {
+    return apiReq('/api/admin/state', 'GET').then(function(data){
+      STATE = data;
+      renderBodyOnly();
+      var badge = document.querySelector('[data-tab="debts"] .badge, [data-view="debts"] .badge');
+      if (badge && STATE.debts) {
+        badge.textContent = STATE.debts.filter(function(d){ return d.status !== 'paid' && debtRem(d) > 0; }).length;
+      }
+      return data;
+    });
+  }
+
+  function getSavedContacts() {
+    var map = {};
+    var list = [];
+    function add(name, phone) {
+      var n = String(name || '').trim();
+      if (!n) return;
+      var k = normAr(n);
+      var p = String(phone || '').trim();
+      if (p.indexOf('00') === 0 && p.length === 8) p = '';
+      if (!map[k]) {
+        map[k] = { name: n, phone: p };
+        list.push(map[k]);
+      } else if (!map[k].phone && p) {
+        map[k].phone = p;
       }
     }
-    return '';
+    ((STATE && STATE.debts) || []).forEach(function(d){ add(d.customerName, d.customerPhone); });
+    ((STATE && STATE.customers) || []).forEach(function(c){ add(c.name, c.phone); });
+    list.sort(function(a, b){ return a.name.localeCompare(b.name, 'ar'); });
+    return list;
   }
 
-  async function api(path, method, body) {
-    const opts = { method: method || 'GET', headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': getPin() } };
-    if (body !== undefined && body !== null) opts.body = JSON.stringify(body);
-    const r = await origFetch(API + path, opts);
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || 'Error ' + r.status);
-    return d;
+  function injectStyles() {
+    if (document.getElementById('v41DebtsStyle')) return;
+    var st = document.createElement('style');
+    st.id = 'v41DebtsStyle';
+    st.textContent = ''
+      + '#v36DebtsRoot{direction:rtl;font-family:inherit;max-width:1180px;margin:0 auto;}'
+      + '.v41-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px;box-shadow:0 2px 10px rgba(15,23,42,.04);}'
+      + '.v41-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}'
+      + '.v41-totals{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}'
+      + '.v41-pill-usd{background:#ffe4e6;color:#be123c;font-weight:800;padding:6px 14px;border-radius:999px;font-size:14px;}'
+      + '.v41-pill-lbp{background:#fef3c7;color:#b45309;font-weight:800;padding:6px 14px;border-radius:999px;font-size:14px;}'
+      + '.v41-form{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px;margin-bottom:14px;}'
+      + '.v41-cur-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;}'
+      + '.v41-cur-tog{display:inline-flex;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:3px;gap:4px;}'
+      + '.v41-cur-btn{border:none;background:transparent;padding:6px 14px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;color:#475569;}'
+      + '.v41-cur-btn.active-usd{background:#2563eb;color:#fff;}'
+      + '.v41-cur-btn.active-lbp{background:#f59e0b;color:#fff;}'
+      + '.v41-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}'
+      + '@media(max-width:760px){.v41-grid{grid-template-columns:1fr;}}'
+      + '.v41-in{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;font-size:14px;font-family:inherit;}'
+      + '.v41-btn-add{background:#e11d48;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer;font-size:14px;}'
+      + '.v41-btn-add:hover{background:#be123c;}'
+      + '.v41-sug-wrap{position:relative;}'
+      + '.v41-sug{position:absolute;top:100%;right:0;left:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.12);z-index:50;max-height:210px;overflow-y:auto;display:none;margin-top:4px;}'
+      + '.v41-sug-item{padding:8px 12px;cursor:pointer;display:flex;justify-content:space-between;font-size:13px;border-bottom:1px solid #f1f5f9;}'
+      + '.v41-sug-item:hover{background:#eff6ff;}'
+      + '.v41-toolbar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;}'
+      + '.v41-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}'
+      + '@media(max-width:860px){.v41-cards{grid-template-columns:1fr;}}'
+      + '.v41-cust{border:1px solid #fecdd3;background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;}'
+      + '.v41-cust-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;}'
+      + '.v41-cust-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}'
+      + '.v41-b-usd{background:#e11d48;color:#fff;font-weight:800;padding:4px 12px;border-radius:999px;font-size:13px;}'
+      + '.v41-b-lbp{background:#d97706;color:#fff;font-weight:800;padding:4px 12px;border-radius:999px;font-size:13px;}'
+      + '.v41-btn{border:none;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit;}'
+      + '.v41-btn-pay{background:#15803d;color:#fff;}'
+      + '.v41-btn-hist{background:#1e293b;color:#fff;}'
+      + '.v41-btn-wa{background:#16a34a;color:#fff;text-decoration:none;display:inline-flex;align-items:center;padding:5px 9px;border-radius:8px;font-size:13px;}'
+      + '.v41-btn-edit{background:#dbeafe;color:#1d4ed8;}'
+      + '.v41-btn-del{background:#fee2e2;color:#b91c1c;}'
+      + '.v41-item{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fafafa;}'
+      + '.v41-item-lbp{border-right:4px solid #f59e0b;}'
+      + '.v41-item-usd{border-right:4px solid #e11d48;}'
+      + '.v41-modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;z-index:9999;padding:14px;direction:rtl;}'
+      + '.v41-modal{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:460px;max-height:88vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.25);}';
+    document.head.appendChild(st);
   }
 
-  function toast(msg, err) {
-    const el = document.createElement('div');
-    el.className = 'fixed top-4 left-1/2 -translate-x-1/2 z-[9999] px-4 py-2.5 rounded-2xl text-xs font-black text-white shadow-xl ' + (err ? 'bg-rose-600' : 'bg-emerald-600');
-    el.textContent = msg;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+  function updateFormCurrencyUI() {
+    var bUsd = document.getElementById('v36CurUsd');
+    var bLbp = document.getElementById('v36CurLbp');
+    var tot = document.getElementById('v36Total');
+    var paid = document.getElementById('v36Paid');
+    var hint = document.getElementById('v36CurHint');
+    if (bUsd) bUsd.className = 'v41-cur-btn' + (formCurrency === 'USD' ? ' active-usd' : '');
+    if (bLbp) bLbp.className = 'v41-cur-btn' + (formCurrency === 'LBP' ? ' active-lbp' : '');
+    if (tot) {
+      tot.placeholder = formCurrency === 'LBP' ? '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a (\u0644.\u0644)' : '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a $';
+      tot.step = formCurrency === 'LBP' ? '1000' : '0.01';
+    }
+    if (paid) {
+      paid.placeholder = formCurrency === 'LBP' ? '\u0627\u0644\u0645\u062f\u0641\u0648\u0639 \u0644.\u0644 (0)' : '\u0627\u0644\u0645\u062f\u0641\u0648\u0639 $ (0)';
+      paid.step = formCurrency === 'LBP' ? '1000' : '0.01';
+    }
+    if (hint) {
+      hint.textContent = formCurrency === 'LBP'
+        ? '\u0633\u064a\u064f\u062d\u0641\u0638 \u0647\u0630\u0627 \u0627\u0644\u062f\u064a\u0646 \u0628\u0627\u0644\u0644\u064a\u0631\u0629 \u0627\u0644\u0644\u0628\u0646\u0627\u0646\u064a\u0629 (\u0644.\u0644) \u0645\u0646\u0641\u0635\u0644\u0627\u064b \u0639\u0646 \u0627\u0644\u062f\u0648\u0644\u0627\u0631'
+        : '\u0633\u064a\u064f\u062d\u0641\u0638 \u0647\u0630\u0627 \u0627\u0644\u062f\u064a\u0646 \u0628\u0627\u0644\u062f\u0648\u0644\u0627\u0631 ($)';
+      hint.style.color = formCurrency === 'LBP' ? '#b45309' : '#1d4ed8';
+    }
   }
 
-  function parseDec(v) { return Number(String(v || '').replace(/[^\d.\-]/g, '')) || 0; }
-  function getRate() { return Number(STATE?.settings?.lbpRate) || 89500; }
-  function fmtUsd(n) { return '$' + (Number(n) || 0).toFixed(2); }
-  function fmtLbp(n) { return Math.round(Number(n) || 0).toLocaleString('en-US') + ' \u0644.\u0644'; }
-  function refreshAdmin() {
-    const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.includes('\u062a\u062d\u062f\u064a\u062b'));
-    if (b) b.click();
+  function buildShell(root) {
+    var contacts = getSavedContacts();
+    var opts = '<option value="">\u2014 \u0627\u062e\u062a\u0631 \u0627\u0633\u0645\u0627\u064b \u0645\u062d\u0641\u0648\u0638\u0627\u064b (' + contacts.length + ') \u2014</option>'
+      + contacts.map(function(c){
+          return '<option value="' + esc(c.name) + '" data-phone="' + esc(c.phone) + '">' + esc(c.name) + (c.phone ? ' (' + esc(c.phone) + ')' : '') + '</option>';
+        }).join('');
+
+    root.innerHTML = ''
+      + '<div class="v41-card">'
+      + '  <div class="v41-head">'
+      + '    <div>'
+      + '      <div style="font-size:20px;font-weight:900;color:#0f172a;">\ud83d\udcd2 \u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646 \u0648\u0627\u0644\u0639\u0631\u0627\u0628\u064a\u0646</div>'
+      + '      <div style="font-size:12px;color:#64748b;">\u0627\u0644\u062f\u0648\u0644\u0627\u0631 \u0644\u062d\u0627\u0644 \u0648\u0627\u0644\u0644\u0628\u0646\u0627\u0646\u064a \u0644\u062d\u0627\u0644 \u2022 \u062d\u0641\u0638 \u062a\u0644\u0642\u0627\u0626\u064a \u0644\u0644\u0623\u0633\u0645\u0627\u0621 \u2022 \u0633\u062c\u0644 \u0643\u0627\u0645\u0644 \u0644\u0644\u062f\u0641\u0639\u0627\u062a</div>'
+      + '    </div>'
+      + '    <div class="v41-totals" id="v41TotalsBar"></div>'
+      + '  </div>'
+      + '  <form class="v41-form" id="v36AddForm" novalidate>'
+      + '    <div class="v41-cur-bar">'
+      + '      <div style="font-weight:800;color:#0f172a;font-size:14px;">+ \u0625\u0636\u0627\u0641\u0629 \u062f\u064a\u0646 \u0623\u0648 \u0639\u0631\u0628\u0648\u0646 \u062c\u062f\u064a\u062f</div>'
+      + '      <div class="v41-cur-tog">'
+      + '        <button type="button" id="v36CurUsd" class="v41-cur-btn">$ \u062f\u0648\u0644\u0627\u0631</button>'
+      + '        <button type="button" id="v36CurLbp" class="v41-cur-btn">\u0644.\u0644 \u0644\u0628\u0646\u0627\u0646\u064a</button>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div class="v41-grid">'
+      + '      <select id="v36Sel" class="v41-in">' + opts + '</select>'
+      + '      <div class="v41-sug-wrap">'
+      + '        <input id="v36Name" class="v41-in" autocomplete="off" placeholder="\u0623\u0648 \u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0632\u0628\u0648\u0646 (\u064a\u0642\u062a\u0631\u062d \u0644\u0643 \u0627\u0644\u0623\u0642\u0631\u0628 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b)...">'
+      + '        <div id="v36NameSug" class="v41-sug"></div>'
+      + '      </div>'
+      + '      <input id="v36Phone" class="v41-in" placeholder="\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a - \u0644\u0644\u0648\u0627\u062a\u0633\u0627\u0628)">'
+      + '      <select id="v36Type" class="v41-in">'
+      + '        <option value="debt">\u062f\u064a\u0646 / \u062d\u0633\u0627\u0628 \u0645\u0641\u062a\u0648\u062d</option>'
+      + '        <option value="deposit">\u0639\u0631\u0628\u0648\u0646 / \u062f\u0641\u0639\u0629 \u0645\u0633\u0628\u0642\u0629</option>'
+      + '      </select>'
+      + '      <input id="v36Title" class="v41-in" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a: \u0644\u0627\u0628\u062a\u0648\u0628\u060c \u0634\u0627\u0634\u0629...)">'
+      + '      <input id="v36Note" class="v41-in" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)...">'
+      + '      <input id="v36Total" type="number" min="0" step="0.01" class="v41-in" placeholder="\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a $">'
+      + '      <input id="v36Paid" type="number" min="0" step="0.01" class="v41-in" value="" placeholder="\u0627\u0644\u0645\u062f\u0641\u0648\u0639 (0)">'
+      + '      <div style="display:flex;gap:8px;">'
+      + '        <input id="v36Due" type="date" class="v41-in" style="flex:1;">'
+      + '        <button type="submit" class="v41-btn-add">+ \u062a\u0633\u062c\u064a\u0644 \u0641\u064a \u0627\u0644\u062f\u0641\u062a\u0631</button>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div id="v36CurHint" style="font-size:12px;margin-top:8px;font-weight:700;"></div>'
+      + '  </form>'
+      + '  <div class="v41-toolbar">'
+      + '    <input id="v36Search" class="v41-in" style="flex:1;min-width:220px;" value="' + esc(searchQuery) + '" placeholder="\ud83d\udd0d \u0627\u0628\u062d\u062b \u0628\u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646 \u0623\u0648 \u0627\u0644\u0647\u0627\u062a\u0641 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646...">'
+      + '    <select id="v36Sort" class="v41-in" style="width:auto;min-width:190px;">'
+      + '      <option value="newest"' + (sortBy === 'newest' ? ' selected' : '') + '>\ud83d\udd52 \u0627\u0644\u0623\u062d\u062f\u062b \u0625\u0636\u0627\u0641\u0629\u064b</option>'
+      + '      <option value="oldest"' + (sortBy === 'oldest' ? ' selected' : '') + '>\ud83d\udcc5 \u0627\u0644\u0623\u0642\u062f\u0645 \u0625\u0636\u0627\u0641\u0629\u064b</option>'
+      + '      <option value="desc"' + (sortBy === 'desc' ? ' selected' : '') + '>\u2b07\ufe0f \u0645\u0646 \u0627\u0644\u0623\u0643\u062b\u0631 \u0644\u0644\u0623\u0642\u0644</option>'
+      + '      <option value="asc"' + (sortBy === 'asc' ? ' selected' : '') + '>\u2b06\ufe0f \u0645\u0646 \u0627\u0644\u0623\u0642\u0644 \u0644\u0644\u0623\u0643\u062b\u0631</option>'
+      + '      <option value="name"' + (sortBy === 'name' ? ' selected' : '') + '>\ud83d\udd24 \u062d\u0633\u0628 \u0627\u0644\u0627\u0633\u0645 (\u0623 - \u064a)</option>'
+      + '    </select>'
+      + '  </div>'
+      + '  <div class="v41-cards" id="v41Cards"></div>'
+      + '</div>';
+
+    updateFormCurrencyUI();
+    bindShellEvents();
+    renderBodyOnly();
   }
 
-  function openModal(html) {
-    closeModal();
-    const w = document.createElement('div');
-    w.id = 'v36Modal';
-    w.className = 'fixed inset-0 z-[9995] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3';
-    w.innerHTML = `<div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl relative max-h-[88vh] overflow-y-auto" dir="rtl"><button type="button" id="v36Close" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-black text-slate-600">\u2715</button>${html}</div>`;
-    w.onclick = e => { if (e.target === w) closeModal(); };
-    document.body.appendChild(w);
-    document.getElementById('v36Close').onclick = closeModal;
+  function refreshSavedDropdown() {
+    var sel = document.getElementById('v36Sel');
+    if (!sel) return;
+    var curVal = sel.value;
+    var contacts = getSavedContacts();
+    sel.innerHTML = '<option value="">\u2014 \u0627\u062e\u062a\u0631 \u0627\u0633\u0645\u0627\u064b \u0645\u062d\u0641\u0648\u0638\u0627\u064b (' + contacts.length + ') \u2014</option>'
+      + contacts.map(function(c){
+          return '<option value="' + esc(c.name) + '" data-phone="' + esc(c.phone) + '">' + esc(c.name) + (c.phone ? ' (' + esc(c.phone) + ')' : '') + '</option>';
+        }).join('');
+    if (curVal) sel.value = curVal;
   }
-  function closeModal() { document.getElementById('v36Modal')?.remove(); }
 
-  function openPayModal(group, singleDebt) {
-    const rate0 = getRate();
-    const maxRem = singleDebt ? Number(singleDebt.remainingAmount || 0) : Number(group.totalRem || 0);
-    let payCur = 'USD';
-    const titleTxt = singleDebt ? (group.name + ' \u2014 ' + singleDebt.title) : (group.name + ' (\u0645\u0646 \u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u062f\u064a\u0646)');
-    openModal(`
-      <h3 class="font-black text-base text-slate-900 mb-1">\ud83d\udcb5 \u062a\u0633\u062c\u064a\u0644 \u062f\u0641\u0639\u0629 \u2014 ${esc(titleTxt)}</h3>
-      <p class="text-xs text-slate-500 mb-3">\u0627\u0644\u0645\u062a\u0628\u0642\u064a: <b class="text-rose-700 font-num">${fmtUsd(maxRem)}</b> <span class="text-slate-400">(${fmtLbp(maxRem * rate0)})</span></p>
-      <div class="grid grid-cols-2 gap-1.5 mb-3 text-xs">
-        <button type="button" id="v36CurUsd" class="py-2 rounded-xl font-black bg-emerald-600 text-white shadow-sm">$ \u062f\u0648\u0644\u0627\u0631 (USD)</button>
-        <button type="button" id="v36CurLbp" class="py-2 rounded-xl font-black bg-slate-100 text-slate-700 hover:bg-slate-200">\u0644.\u0644 \u0644\u0628\u0646\u0627\u0646\u064a (LBP)</button>
-      </div>
-      <form id="v36PayF" class="space-y-3 text-xs">
-        <div class="flex gap-1.5">
-          <input id="v36PayAmt" type="text" inputmode="decimal" required placeholder="\u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u062f\u0641\u0648\u0639 $" class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 font-num font-black text-sm" />
-          <button type="button" id="v36PayFull" class="px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-black whitespace-nowrap">\u0643\u0627\u0645\u0644 \u0627\u0644\u0645\u0628\u0644\u063a</button>
-        </div>
-        <div id="v36RateBox" class="hidden grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200">
-          <div>
-            <label class="block text-[10px] font-bold text-amber-900 mb-0.5">\u0633\u0639\u0631 \u0627\u0644\u0635\u0631\u0641 (\u0644.\u0644)</label>
-            <input id="v36PayRate" type="number" value="${rate0}" class="w-full bg-white border border-amber-300 rounded-lg px-2 py-1 font-num font-bold text-xs" />
-          </div>
-          <div class="flex flex-col justify-center">
-            <span class="text-[10px] text-amber-800 font-bold">\u064a\u0639\u0627\u062f\u0644 \u0628\u0627\u0644\u062f\u0648\u0644\u0627\u0631:</span>
-            <strong id="v36EqUsd" class="font-num text-sm text-emerald-700">$0.00</strong>
-          </div>
-        </div>
-        <input id="v36PayNote" type="text" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a - \u0645\u062b\u0627\u0644: \u0643\u0627\u0634 / Whish)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2" />
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm">\u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062f\u0641\u0639\u0629 \u2713</button>
-      </form>
-    `);
+  function bindShellEvents() {
+    var bUsd = document.getElementById('v36CurUsd');
+    var bLbp = document.getElementById('v36CurLbp');
+    if (bUsd) bUsd.onclick = function(){ formCurrency = 'USD'; updateFormCurrencyUI(); };
+    if (bLbp) bLbp.onclick = function(){ formCurrency = 'LBP'; updateFormCurrencyUI(); };
 
-    const amtIn = document.getElementById('v36PayAmt');
-    const rateIn = document.getElementById('v36PayRate');
-    const rateBox = document.getElementById('v36RateBox');
-    const eqUsd = document.getElementById('v36EqUsd');
+    var sel = document.getElementById('v36Sel');
+    var nameIn = document.getElementById('v36Name');
+    var phoneIn = document.getElementById('v36Phone');
+    var sugBox = document.getElementById('v36NameSug');
 
-    const updEq = () => {
-      const r = Math.max(1000, parseDec(rateIn.value) || rate0);
-      const raw = parseDec(amtIn.value);
-      const usd = payCur === 'LBP' ? (raw / r) : raw;
-      eqUsd.textContent = fmtUsd(usd);
+    if (sel) sel.onchange = function(){
+      var opt = sel.options[sel.selectedIndex];
+      if (sel.value) {
+        nameIn.value = sel.value;
+        var p = opt && opt.getAttribute('data-phone');
+        if (p) phoneIn.value = p;
+      }
+      if (sugBox) sugBox.style.display = 'none';
     };
 
-    document.getElementById('v36CurUsd').onclick = () => {
-      payCur = 'USD';
-      document.getElementById('v36CurUsd').className = 'py-2 rounded-xl font-black bg-emerald-600 text-white shadow-sm';
-      document.getElementById('v36CurLbp').className = 'py-2 rounded-xl font-black bg-slate-100 text-slate-700 hover:bg-slate-200';
-      amtIn.placeholder = '\u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u062f\u0641\u0648\u0639 $';
-      rateBox.classList.add('hidden');
-      amtIn.value = '';
-      updEq();
-    };
-    document.getElementById('v36CurLbp').onclick = () => {
-      payCur = 'LBP';
-      document.getElementById('v36CurLbp').className = 'py-2 rounded-xl font-black bg-amber-500 text-white shadow-sm';
-      document.getElementById('v36CurUsd').className = 'py-2 rounded-xl font-black bg-slate-100 text-slate-700 hover:bg-slate-200';
-      amtIn.placeholder = '\u0627\u0644\u0645\u0628\u0644\u063a \u0628\u0627\u0644\u0644\u064a\u0631\u0629 (\u0645\u062b\u0627\u0644: 1000000)';
-      rateBox.classList.remove('hidden');
-      amtIn.value = '';
-      updEq();
-    };
-    document.getElementById('v36PayFull').onclick = () => {
-      const r = Math.max(1000, parseDec(rateIn.value) || rate0);
-      amtIn.value = payCur === 'LBP' ? String(Math.round(maxRem * r)) : maxRem.toFixed(2);
-      updEq();
-    };
-    amtIn.oninput = updEq;
-    rateIn.oninput = updEq;
-
-    document.getElementById('v36PayF').onsubmit = async (ev) => {
-      ev.preventDefault();
-      const r = Math.max(1000, parseDec(rateIn.value) || rate0);
-      const raw = parseDec(amtIn.value);
-      const usdTotal = payCur === 'LBP' ? Number((raw / r).toFixed(2)) : Number(raw.toFixed(2));
-      if (usdTotal <= 0) return toast('\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a\u0627\u064b \u0635\u062d\u064a\u062d\u0627\u064b', true);
-      const note = document.getElementById('v36PayNote').value.trim();
-      try {
-        if (singleDebt) {
-          await api('/api/admin/debts/' + encodeURIComponent(singleDebt.id) + '/pay', 'POST', {
-            amount: usdTotal, currency: payCur, originalAmount: raw, lbpRate: r, note
-          });
-        } else {
-          let left = usdTotal;
-          const ordered = group.items.slice().reverse();
-          for (const it of ordered) {
-            if (left <= 0.009) break;
-            const rem = Number(it.remainingAmount || 0);
-            if (rem <= 0) continue;
-            const chunk = Number(Math.min(left, rem).toFixed(2));
-            const chunkOrig = payCur === 'LBP' ? Math.round(chunk * r) : chunk;
-            await api('/api/admin/debts/' + encodeURIComponent(it.id) + '/pay', 'POST', {
-              amount: chunk, currency: payCur, originalAmount: chunkOrig, lbpRate: r, note
-            });
-            left = Number((left - chunk).toFixed(2));
-          }
-        }
-        toast('\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u0641\u0639\u0629 \u0628\u0646\u062c\u0627\u062d \u2713');
-        closeModal();
-        refreshAdmin();
-      } catch (e) { toast(e.message, true); }
-    };
-  }
-
-  function openEditDebtModal(d) {
-    openModal(`
-      <h3 class="font-black text-base text-slate-900 mb-3">\u270e \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u062f\u064a\u0646 / \u0627\u0644\u0639\u0631\u0628\u0648\u0646</h3>
-      <form id="v38EditF" class="space-y-2.5 text-xs">
-        <div>
-          <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646</label>
-          <input id="v38EName" type="text" required value="${esc(d.customerName || '')}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold" />
-        </div>
-        <div>
-          <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641 (\u0644\u0644\u0648\u0627\u062a\u0633\u0627\u0628)</label>
-          <input id="v38EPhone" type="tel" value="${esc(d.customerPhone || '')}" placeholder="\u0645\u062b\u0627\u0644: 70123456" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-num" />
-          <label class="inline-flex items-center gap-1.5 mt-1 text-[11px] font-bold text-blue-700 cursor-pointer">
-            <input id="v38EAllPh" type="checkbox" checked class="rounded" /> \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0631\u0642\u0645 \u0639\u0644\u0649 \u0643\u0644 \u062f\u064a\u0648\u0646 \u0647\u0630\u0627 \u0627\u0644\u0632\u0628\u0648\u0646 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b
-          </label>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0627\u0644\u0628\u064a\u0627\u0646</label>
-            <input id="v38ETitle" type="text" required value="${esc(d.title || '')}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0627\u0644\u0646\u0648\u0639</label>
-            <select id="v38EType" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
-              <option value="debt" ${d.type !== 'deposit' ? 'selected' : ''}>\u062f\u064a\u0646 / \u062d\u0633\u0627\u0628 \u0645\u0641\u062a\u0648\u062d</option>
-              <option value="deposit" ${d.type === 'deposit' ? 'selected' : ''}>\u0639\u0631\u0628\u0648\u0646</option>
-            </select>
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a ($)</label>
-            <input id="v38ETot" type="text" inputmode="decimal" required value="${Number(d.totalAmount || 0)}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-num font-bold" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1">\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0627\u0633\u062a\u062d\u0642\u0627\u0642</label>
-            <input id="v38EDue" type="date" value="${esc(d.dueDate || '')}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2" />
-          </div>
-        </div>
-        <div>
-          <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0645\u0644\u0627\u062d\u0638\u0629</label>
-          <input id="v38ENotes" type="text" value="${esc(d.notes || '')}" placeholder="\u0623\u0636\u0641 \u0645\u0644\u0627\u062d\u0638\u0629..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2" />
-        </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm">\u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644\u0627\u062a \u2713</button>
-      </form>
-    `);
-    document.getElementById('v38EditF').onsubmit = async (ev) => {
-      ev.preventDefault();
-      const totalAmount = parseDec(document.getElementById('v38ETot').value);
-      if (totalAmount <= 0) return toast('\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a\u0627\u064b \u0635\u062d\u064a\u062d\u0627\u064b', true);
-      try {
-        await api('/api/admin/debts/' + encodeURIComponent(d.id), 'PATCH', {
-          customerName: document.getElementById('v38EName').value.trim(),
-          customerPhone: document.getElementById('v38EPhone').value.trim(),
-          applyPhoneToAll: document.getElementById('v38EAllPh').checked,
-          title: document.getElementById('v38ETitle').value.trim(),
-          type: document.getElementById('v38EType').value,
-          totalAmount,
-          dueDate: document.getElementById('v38EDue').value,
-          notes: document.getElementById('v38ENotes').value.trim()
+    if (nameIn && sugBox) {
+      function showSugs() {
+        var q = normAr(nameIn.value);
+        if (!q) { sugBox.style.display = 'none'; return; }
+        var contacts = getSavedContacts();
+        var matches = contacts.filter(function(c){
+          return normAr(c.name).indexOf(q) !== -1 || (c.phone && c.phone.indexOf(q) !== -1);
+        }).sort(function(a, b){
+          var as = normAr(a.name).indexOf(q) === 0 ? 0 : 1;
+          var bs = normAr(b.name).indexOf(q) === 0 ? 0 : 1;
+          return as - bs || a.name.localeCompare(b.name, 'ar');
+        }).slice(0, 8);
+        if (!matches.length) { sugBox.style.display = 'none'; return; }
+        sugBox.innerHTML = matches.map(function(c, i){
+          return '<div class="v41-sug-item" data-idx="' + i + '"><strong>' + esc(c.name) + '</strong><span style="color:#64748b;">' + esc(c.phone || '') + '</span></div>';
+        }).join('');
+        sugBox.style.display = 'block';
+        Array.prototype.forEach.call(sugBox.querySelectorAll('.v41-sug-item'), function(el, idx){
+          el.onmousedown = function(ev){
+            ev.preventDefault();
+            nameIn.value = matches[idx].name;
+            if (matches[idx].phone) phoneIn.value = matches[idx].phone;
+            if (sel) sel.value = matches[idx].name;
+            sugBox.style.display = 'none';
+          };
         });
-        toast('\u062a\u0645 \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u062f\u064a\u0646 \u0628\u0646\u062c\u0627\u062d \u2713');
-        closeModal();
-        refreshAdmin();
-      } catch (e) { toast(e.message, true); }
+      }
+      nameIn.oninput = showSugs;
+      nameIn.onfocus = showSugs;
+      nameIn.onblur = function(){ setTimeout(function(){ sugBox.style.display = 'none'; }, 160); };
+    }
+
+    var searchIn = document.getElementById('v36Search');
+    if (searchIn) searchIn.oninput = function(){
+      searchQuery = searchIn.value;
+      renderBodyOnly();
     };
-  }
 
-  function openHistoryModal(group) {
-    const allForCust = (STATE?.debts || []).filter(d => {
-      const k1 = (d.customerPhone || '').trim() || (d.customerName || '').trim().toLowerCase();
-      return k1 === group.key;
-    });
-    openModal(`
-      <h3 class="font-black text-base text-slate-900 mb-1">\ud83d\udcdc \u0633\u062c\u0644 \u0627\u0644\u062f\u064a\u0648\u0646 \u0648\u0627\u0644\u062f\u0641\u0639\u0627\u062a \u2014 ${esc(group.name)}</h3>
-      <p class="text-xs text-slate-500 mb-3">\u0627\u0644\u0645\u062a\u0628\u0642\u064a \u0627\u0644\u062d\u0627\u0644\u064a: <b class="text-rose-700 font-num">${fmtUsd(group.totalRem)}</b></p>
-      <div class="space-y-3 text-xs">
-        ${allForCust.map(d => {
-          const pays = Array.isArray(d.payments) ? d.payments : [];
-          return `
-            <div class="p-3 rounded-2xl border ${d.status === 'settled' ? 'bg-emerald-50/40 border-emerald-200' : 'bg-slate-50 border-slate-200'} space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <b class="text-slate-900">${d.type === 'deposit' ? '\ud83d\udcdd ' : '\ud83d\udcd2 '}${esc(d.title)}</b>
-                  <span class="block text-[10px] text-slate-400 font-num">${String(d.createdAt || '').slice(0, 10)}${d.dueDate ? ' \u2022 \u0627\u0633\u062a\u062d\u0642\u0627\u0642: ' + esc(d.dueDate) : ''}</span>
-                  ${d.notes ? `<span class="block text-[11px] text-amber-800 font-bold mt-0.5">\ud83d\udcdd ${esc(d.notes)}</span>` : ''}
-                </div>
-                <span class="px-2 py-0.5 rounded-full font-num font-black text-[11px] ${d.status === 'settled' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}">
-                  ${d.status === 'settled' ? '\u0645\u0633\u062f\u0651\u062f \u2713' : ('\u0645\u062a\u0628\u0642\u064a ' + fmtUsd(d.remainingAmount))}
-                </span>
-              </div>
-              <div class="text-[11px] text-slate-600 font-num">\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: <b>${fmtUsd(d.totalAmount)}</b> \u2022 \u0627\u0644\u0645\u062f\u0641\u0648\u0639: <b class="text-emerald-700">${fmtUsd(d.paidAmount)}</b></div>
-              ${pays.length ? `
-                <div class="space-y-1 pt-1.5 border-t border-slate-200/80">
-                  <div class="text-[10px] font-black text-slate-500">\u0633\u062c\u0644 \u0627\u0644\u062f\u0641\u0639\u0627\u062a (${pays.length}):</div>
-                  ${pays.map(p => `
-                    <div class="flex items-center justify-between bg-white rounded-xl px-2.5 py-1.5 border border-slate-100 text-[11px]">
-                      <div>
-                        <b class="text-emerald-700 font-num">+${fmtUsd(p.amountUsd)}</b>
-                        ${p.currency === 'LBP' ? `<span class="text-amber-700 font-bold mr-1">(${fmtLbp(p.originalAmount)})</span>` : '<span class="text-slate-400 mr-1">(USD)</span>'}
-                        ${p.note ? `<span class="text-slate-500"> \u2022 ${esc(p.note)}</span>` : ''}
-                      </div>
-                      <span class="font-num text-[10px] text-slate-400">${esc(p.date || '')}</span>
-                    </div>
-                  `).join('')}
-                </div>
-              ` : '<div class="text-[10px] text-slate-400">\u0644\u0627 \u062a\u0648\u062c\u062f \u062f\u0641\u0639\u0627\u062a \u0645\u0633\u062c\u0644\u0629 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u0628\u0646\u062f \u0628\u0639\u062f.</div>'}
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `);
-  }
-
-  function mountDebtsV36(force) {
-    const header = document.querySelector('header');
-    if (!header || !header.textContent.includes('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646')) return;
-    const main = document.querySelector('main');
-    if (!main || !STATE) return;
-    if (!force && document.getElementById('v36DebtsRoot')) return;
-
-    const custs = STATE.customers || [];
-    const debts = STATE.debts || [];
-    const rate = getRate();
-    const openDebts = debts.filter(d => d.status !== 'settled' && Number(d.remainingAmount) > 0);
-    const settledDebts = debts.filter(d => d.status === 'settled' || Number(d.remainingAmount) <= 0).slice(0, 15);
-    const totalOpenRem = openDebts.reduce((s, d) => s + (Number(d.remainingAmount) || 0), 0);
-
-    const savedPeople = [];
-    const seenKeys = new Set();
-    custs.forEach(c => {
-      const k = (c.phone || '').trim() || (c.name || '').trim().toLowerCase();
-      if (!seenKeys.has(k)) { seenKeys.add(k); savedPeople.push({ name: c.name, phone: c.phone, tag: '\u0645\u0633\u062c\u0651\u0644' }); }
-    });
-    debts.forEach(d => {
-      const k = (d.customerPhone || '').trim() || (d.customerName || '').trim().toLowerCase();
-      if (k && !seenKeys.has(k)) { seenKeys.add(k); savedPeople.push({ name: d.customerName, phone: d.customerPhone || '', tag: '\u0645\u062d\u0641\u0648\u0638 \u0628\u0627\u0644\u062f\u064a\u0648\u0646' }); }
-    });
-
-    const grouped = {};
-    openDebts.forEach(d => {
-      const key = (d.customerPhone || '').trim() || (d.customerName || '\u063a\u064a\u0631 \u0645\u0633\u0645\u0649').trim().toLowerCase();
-      if (!grouped[key]) grouped[key] = { key, name: d.customerName || '\u0632\u0628\u0648\u0646', phone: d.customerPhone || '', totalRem: 0, items: [] };
-      if (!grouped[key].phone && d.customerPhone) grouped[key].phone = d.customerPhone;
-      grouped[key].totalRem += Number(d.remainingAmount) || 0;
-      grouped[key].items.push(d);
-    });
-
-    const q = searchQ.trim().toLowerCase();
-    let groups = Object.values(grouped).filter(g =>
-      !q || g.name.toLowerCase().includes(q) || g.phone.includes(q) || g.items.some(it => (it.title || '').toLowerCase().includes(q) || (it.notes || '').toLowerCase().includes(q))
-    );
-    if (sortBy === 'asc') groups.sort((a, b) => a.totalRem - b.totalRem);
-    else if (sortBy === 'desc') groups.sort((a, b) => b.totalRem - a.totalRem);
-    else groups.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-
-    main.innerHTML = `
-      <div id="v36DebtsRoot" class="space-y-4">
-        <div class="saas-card rounded-3xl p-4 sm:p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-black text-slate-900 text-base">\ud83d\udcd2 \u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646 \u0648\u0627\u0644\u0639\u0631\u0627\u0628\u064a\u0646</h3>
-              <p class="text-xs text-slate-500">\u062a\u0633\u062c\u064a\u0644 \u0628\u0627\u0644\u062f\u0648\u0644\u0627\u0631 \u0623\u0648 \u0627\u0644\u0644\u064a\u0631\u0629 \u2022 \u062d\u0641\u0638 \u062a\u0644\u0642\u0627\u0626\u064a \u0644\u0644\u0623\u0633\u0645\u0627\u0621 \u2022 \u0633\u062c\u0644 \u0643\u0627\u0645\u0644 \u0644\u0644\u062f\u0641\u0639\u0627\u062a</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-black px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-num">\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: ${fmtUsd(totalOpenRem)}</span>
-              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-num">${fmtLbp(totalOpenRem * rate)}</span>
-            </div>
-          </div>
-
-          <form id="v36AddDebtF" class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5 text-xs">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="font-black text-slate-700">+ \u0625\u0636\u0627\u0641\u0629 \u062f\u064a\u0646 \u0623\u0648 \u0639\u0631\u0628\u0648\u0646 \u062c\u062f\u064a\u062f</span>
-              <div class="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200">
-                <button type="button" id="v36FCurUsd" class="px-2.5 py-1 rounded-lg font-black ${formCur === 'USD' ? 'bg-blue-600 text-white' : 'text-slate-600'}">$ \u062f\u0648\u0644\u0627\u0631</button>
-                <button type="button" id="v36FCurLbp" class="px-2.5 py-1 rounded-lg font-black ${formCur === 'LBP' ? 'bg-amber-500 text-white' : 'text-slate-600'}">\u0644.\u0644 \u0644\u0628\u0646\u0627\u0646\u064a</button>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
-              <select id="v36SavedSel" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold">
-                <option value="">\u2014 \u0627\u062e\u062a\u0631 \u0627\u0633\u0645\u0627\u064b \u0645\u062d\u0641\u0648\u0638\u0627\u064b (${savedPeople.length}) \u2014</option>
-                ${savedPeople.map(p => `<option value="${esc(p.phone)}" data-name="${esc(p.name)}">${esc(p.name)}${p.phone && !/^00\d{6}$/.test(p.phone) ? ' (' + esc(p.phone) + ')' : ''} \u2014 ${p.tag}</option>`).join('')}
-              </select>
-              <div class="col-span-2 relative"><input id="v36NameIn" type="text" autocomplete="off" placeholder="\u0623\u0648 \u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0632\u0628\u0648\u0646 (\u064a\u0642\u062a\u0631\u062d \u0644\u0643 \u0627\u0644\u0623\u0642\u0631\u0628 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b)..." class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold" /><div id="v36NameSug" class="hidden absolute right-0 left-0 top-full mt-1 bg-white border border-blue-200 rounded-xl shadow-xl z-50 max-h-48 overflow-y-auto divide-y divide-slate-100"></div></div>
-              <input id="v36PhoneIn" type="tel" placeholder="\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a - \u0644\u0644\u0648\u0627\u062a\u0633\u0627\u0628)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-num" />
-              <select id="v36TypeIn" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold"><option value="debt">\u062f\u064a\u0646 / \u062d\u0633\u0627\u0628 \u0645\u0641\u062a\u0648\u062d</option><option value="deposit">\u0639\u0631\u0628\u0648\u0646 \u0637\u0644\u0628 / \u0635\u064a\u0627\u0646\u0629</option></select>
-              <input id="v36TitleIn" type="text" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646 (\u0645\u062b\u0627\u0644: \u0644\u0627\u0628\u062a\u0648\u0628\u060c \u0634\u0627\u0634\u0629...)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2" />
-              <input id="v36NotesIn" type="text" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)..." class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2" />
-              <input id="v36TotIn" type="text" inputmode="decimal" required placeholder="${formCur === 'LBP' ? '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a (\u0644.\u0644)' : '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a $'}" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-num font-bold" />
-              <input id="v36PaidIn" type="text" inputmode="decimal" value="0" placeholder="${formCur === 'LBP' ? '\u0627\u0644\u0645\u062f\u0641\u0648\u0639 (\u0644.\u0644)' : '\u0627\u0644\u0645\u062f\u0641\u0648\u0639 $'}" class="col-span-1 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-num" />
-              <input id="v36DueIn" type="date" class="col-span-1 bg-white border border-slate-200 rounded-xl px-2 py-2" />
-              <button type="submit" class="col-span-2 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black">+ \u062a\u0633\u062c\u064a\u0644 \u0641\u064a \u0627\u0644\u062f\u0641\u062a\u0631</button>
-            </div>
-            ${formCur === 'LBP' ? `<div class="text-[11px] text-amber-800 font-bold">\ud83d\udcb1 \u0633\u064a\u062a\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0639\u0644\u0649 \u0633\u0639\u0631 \u0635\u0631\u0641 <b class="font-num">${rate.toLocaleString('en-US')}</b> \u0644.\u0644 \u2014 <span id="v36FormEq" class="text-emerald-700 font-num">$0.00</span></div>` : ''}
-          </form>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <input id="v36SearchIn" type="search" value="${esc(searchQ)}" placeholder="\ud83d\udd0d \u0627\u0628\u062d\u062b \u0628\u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646 \u0623\u0648 \u0627\u0644\u0647\u0627\u062a\u0641 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646..." class="flex-1 min-w-[200px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
-            <select id="v36SortSel" class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
-              <option value="asc" ${sortBy === 'asc' ? 'selected' : ''}>\u2b06\ufe0f \u0645\u0646 \u0627\u0644\u0623\u0642\u0644 \u0644\u0644\u0623\u0643\u062b\u0631 ($)</option>
-              <option value="desc" ${sortBy === 'desc' ? 'selected' : ''}>\u2b07\ufe0f \u0645\u0646 \u0627\u0644\u0623\u0643\u062b\u0631 \u0644\u0644\u0623\u0642\u0644 ($)</option>
-              <option value="name" ${sortBy === 'name' ? 'selected' : ''}>\ud83d\udd24 \u062d\u0633\u0628 \u0627\u0644\u0627\u0633\u0645 (\u0623 - \u064a)</option>
-            </select>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            ${groups.length ? groups.map((g, gi) => {
-              const summaryLines = g.items.map(it => '\u2022 ' + it.title + ': ' + fmtUsd(it.remainingAmount)).join('\n');
-              const waUrl = g.phone && !/^00\d{6}$/.test(g.phone)
-                ? 'https://wa.me/' + (g.phone.startsWith('961') ? g.phone : '961' + g.phone.replace(/^0+/, '')) + '?text=' + encodeURIComponent('\u0645\u0631\u062d\u0628\u0627\u064b ' + g.name + '\u060c \u062a\u0630\u0643\u064a\u0631 \u0645\u0646 Rinawi Tech \u0628\u062d\u0633\u0627\u0628\u0643:\n' + summaryLines + '\n\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u0645\u062a\u0628\u0642\u064a: ' + fmtUsd(g.totalRem))
-                : '';
-              return `
-                <div class="p-4 rounded-2xl bg-rose-50/40 border border-rose-200 space-y-2.5">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <b class="text-sm text-slate-900">${esc(g.name)}</b>
-                      ${g.phone && !/^00\d{6}$/.test(g.phone) ? `<span class="block font-num text-[11px] text-slate-500">${esc(g.phone)}</span>` : ''}
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="font-num text-sm font-black px-2.5 py-1 rounded-xl bg-rose-600 text-white">${fmtUsd(g.totalRem)}</span>
-                      <button type="button" data-gpay="${gi}" class="v36-gpay px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">\ud83d\udcb5 \u062f\u0641\u0639\u0629</button>
-                      <button type="button" data-ghist="${gi}" class="v36-ghist px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">\ud83d\udcdc \u0627\u0644\u0633\u062c\u0644</button>
-                      ${waUrl ? `<a href="${waUrl}" target="_blank" class="px-2 py-1 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold">\ud83d\udcac</a>` : ''}
-                    </div>
-                  </div>
-                  <div class="space-y-1.5 pt-2 border-t border-rose-200/70">
-                    ${g.items.map(d => `
-                      <div class="flex items-center justify-between gap-2 bg-white rounded-xl p-2 border border-slate-200 text-xs">
-                        <div class="min-w-0">
-                          <b class="text-slate-800 block truncate">${d.type === 'deposit' ? '\ud83d\udcdd ' : '\ud83d\udcd2 '}${esc(d.title)}</b>
-                          <span class="text-[11px] text-slate-500 font-num">\u0625\u062c\u0645\u0627\u0644\u064a ${fmtUsd(d.totalAmount)} \u2022 \u0645\u062f\u0641\u0648\u0639 ${fmtUsd(d.paidAmount)} \u2022 <b class="text-rose-700">\u0645\u062a\u0628\u0642\u064a ${fmtUsd(d.remainingAmount)}</b></span>
-                          ${d.notes ? `<span class="block text-[10px] text-amber-800 font-bold mt-0.5 truncate">\ud83d\udcdd ${esc(d.notes)}</span>` : ''}
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                          <button type="button" data-gi="${gi}" data-did="${esc(d.id)}" class="v36-ipay px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">\ud83d\udcb5 \u062f\u0641\u0639\u0629</button><button type="button" data-gi="${gi}" data-did="${esc(d.id)}" class="v36-iedit px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold">\u270e \u062a\u0639\u062f\u064a\u0644</button>
-                          <button type="button" data-ddel="${esc(d.id)}" class="v36-ddel px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">\u062d\u0630\u0641</button>
-                        </div>
-                      </div>
-                    `).join('')}
-                  </div>
-                </div>
-              `;
-            }).join('') : '<div class="col-span-full text-center py-8 text-xs text-slate-400 font-bold">\u0644\u0627 \u062a\u0648\u062c\u062f \u062f\u064a\u0648\u0646 \u0645\u0637\u0627\u0628\u0642\u0629 \u2713</div>'}
-          </div>
-        </div>
-        ${settledDebts.length ? `<div class="saas-card rounded-3xl p-4"><h4 class="font-black text-slate-700 text-xs mb-2">\u2713 \u062d\u0633\u0627\u0628\u0627\u062a \u0645\u0633\u062f\u0651\u062f\u0629 \u0645\u0624\u062e\u0631\u0627\u064b (${settledDebts.length})</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${settledDebts.map(d => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs"><span><b>${esc(d.customerName)}</b> \u2014 ${esc(d.title)}</span><div class="flex items-center gap-2"><span class="font-num font-bold text-emerald-700">${fmtUsd(d.totalAmount)} \u2713</span><button type="button" data-ddel="${esc(d.id)}" class="v36-ddel text-rose-500 font-bold">\u2715</button></div></div>`).join('')}</div></div>` : ''}
-      </div>
-    `;
-
-    document.getElementById('v36FCurUsd').onclick = () => { formCur = 'USD'; mountDebtsV36(true); };
-    document.getElementById('v36FCurLbp').onclick = () => { formCur = 'LBP'; mountDebtsV36(true); };
-    const savedSel = document.getElementById('v36SavedSel');
-    const nameIn = document.getElementById('v36NameIn');
-    const phoneIn = document.getElementById('v36PhoneIn');
-    savedSel.onchange = () => {
-      const opt = savedSel.options[savedSel.selectedIndex];
-      if (opt && opt.dataset.name) nameIn.value = opt.dataset.name;
-      if (savedSel.value && !/^00\d{6}$/.test(savedSel.value)) phoneIn.value = savedSel.value;
-      else phoneIn.value = '';
+    var sortSel = document.getElementById('v36Sort');
+    if (sortSel) sortSel.onchange = function(){
+      sortBy = sortSel.value;
+      localStorage.setItem('rinawi_debts_sort', sortBy);
+      renderBodyOnly();
     };
-    const sugBox = document.getElementById('v36NameSug');
-    const normAr = s => String(s || '').toLowerCase().replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064a').trim();
-    const showNameSugs = () => {
-      if (!sugBox) return;
-      const val = normAr(nameIn.value);
-      if (!val) { sugBox.classList.add('hidden'); sugBox.innerHTML = ''; return; }
-      const matches = savedPeople
-        .map(p => {
-          const nn = normAr(p.name);
-          const ph = String(p.phone || '');
-          let rank = 0;
-          if (nn.startsWith(val)) rank = 3;
-          else if (nn.includes(val)) rank = 2;
-          else if (ph && ph.includes(val)) rank = 1;
-          return { p, rank };
-        })
-        .filter(x => x.rank > 0)
-        .sort((a, b) => b.rank - a.rank || a.p.name.localeCompare(b.p.name, 'ar'))
-        .slice(0, 8);
-      if (!matches.length) { sugBox.classList.add('hidden'); sugBox.innerHTML = ''; return; }
-      sugBox.innerHTML = matches.map((m, idx) => `
-        <button type="button" data-sug-idx="${idx}" class="v36-sug-item w-full text-right px-3 py-2 hover:bg-blue-50 flex items-center justify-between gap-2 text-xs">
-          <span class="font-black text-slate-900">${esc(m.p.name)}</span>
-          <span class="text-[10px] font-num text-slate-500">${m.p.phone && !/^00\d{6}$/.test(m.p.phone) ? esc(m.p.phone) : m.p.tag}</span>
-        </button>
-      `).join('');
-      sugBox.classList.remove('hidden');
-      sugBox.querySelectorAll('.v36-sug-item').forEach(btn => {
-        btn.onmousedown = (ev) => {
-          ev.preventDefault();
-          const chosen = matches[Number(btn.dataset.sugIdx)].p;
-          nameIn.value = chosen.name;
-          if (chosen.phone && !/^00\d{6}$/.test(chosen.phone)) phoneIn.value = chosen.phone;
-          else phoneIn.value = '';
-          const optIdx = Array.from(savedSel.options).findIndex(o => o.dataset.name === chosen.name);
-          if (optIdx >= 0) savedSel.selectedIndex = optIdx;
-          sugBox.classList.add('hidden');
-        };
+
+    var form = document.getElementById('v36AddForm');
+    if (form) form.onsubmit = function(ev){
+      ev.preventDefault();
+      var cname = (nameIn.value || sel.value || '').trim();
+      var totalVal = Number(document.getElementById('v36Total').value || 0);
+      var paidVal = Number(document.getElementById('v36Paid').value || 0);
+      if (!cname) { alert('\u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646 \u0623\u0648 \u0627\u062e\u062a\u0631\u0647 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629.'); return; }
+      if (!(totalVal > 0)) { alert('\u0623\u062f\u062e\u0644 \u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a.'); return; }
+      var type = document.getElementById('v36Type').value || 'debt';
+      var title = (document.getElementById('v36Title').value || '').trim()
+        || (type === 'deposit' ? '\u0639\u0631\u0628\u0648\u0646' : '\u062f\u064a\u0646 \u0639\u0627\u0645');
+      var payload = {
+        customerName: cname,
+        customerPhone: (phoneIn.value || '').trim(),
+        type: type,
+        title: title,
+        note: (document.getElementById('v36Note').value || '').trim(),
+        dueDate: (document.getElementById('v36Due').value || '').trim(),
+        currency: formCurrency,
+        lbpRate: getRate()
+      };
+      if (formCurrency === 'LBP') {
+        payload.totalLbp = Math.round(totalVal);
+        payload.paidLbp = Math.round(paidVal);
+        payload.totalUsd = Number((payload.totalLbp / getRate()).toFixed(2));
+        payload.paidUsd = Number((payload.paidLbp / getRate()).toFixed(2));
+      } else {
+        payload.totalUsd = totalVal;
+        payload.paidUsd = paidVal;
+      }
+      var btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      apiReq('/api/admin/debts', 'POST', payload).then(function(){
+        document.getElementById('v36Title').value = '';
+        document.getElementById('v36Note').value = '';
+        document.getElementById('v36Total').value = '';
+        document.getElementById('v36Paid').value = '';
+        document.getElementById('v36Due').value = '';
+        return reloadState();
+      }).then(function(){
+        refreshSavedDropdown();
+      }).catch(function(err){
+        alert(err.message || 'Error');
+      }).finally(function(){
+        if (btn) btn.disabled = false;
       });
     };
-    nameIn.oninput = showNameSugs;
-    nameIn.onfocus = showNameSugs;
-    nameIn.onblur = () => setTimeout(() => sugBox && sugBox.classList.add('hidden'), 180);
-    const totIn = document.getElementById('v36TotIn');
-    const eqEl = document.getElementById('v36FormEq');
-    if (totIn && eqEl) totIn.oninput = () => { eqEl.textContent = fmtUsd(parseDec(totIn.value) / rate); };
-
-    document.getElementById('v36AddDebtF').onsubmit = async (ev) => {
-      ev.preventDefault();
-      const selOpt = savedSel.options[savedSel.selectedIndex];
-      const phone = phoneIn.value.trim() || savedSel.value || '';
-      const customerName = nameIn.value.trim() || (selOpt && selOpt.dataset.name) || '';
-      const debtType = document.getElementById('v36TypeIn').value;
-      const title = document.getElementById('v36TitleIn').value.trim() || (debtType === 'deposit' ? '\u0639\u0631\u0628\u0648\u0646' : '\u062f\u064a\u0646 \u0639\u0627\u0645');
-      const notes = document.getElementById('v36NotesIn').value.trim();
-      const rawTot = parseDec(totIn.value);
-      const rawPaid = parseDec(document.getElementById('v36PaidIn').value);
-      const totalAmount = formCur === 'LBP' ? Number((rawTot / rate).toFixed(2)) : rawTot;
-      const paidAmount = formCur === 'LBP' ? Number((rawPaid / rate).toFixed(2)) : rawPaid;
-      if (!customerName || totalAmount <= 0) return toast('\u0623\u062f\u062e\u0644 \u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a', true);
-      try {
-        await api('/api/admin/debts', 'POST', {
-          customerPhone: phone, customerName, type: document.getElementById('v36TypeIn').value,
-          title, notes, totalAmount, paidAmount, dueDate: document.getElementById('v36DueIn').value,
-          currency: formCur, lbpAmount: formCur === 'LBP' ? rawTot : 0, paidOriginal: rawPaid, lbpRate: rate
-        });
-        toast('\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u064a\u0646 \u0648\u062d\u0641\u0638 \u0627\u0644\u0627\u0633\u0645 \u2713');
-        refreshAdmin();
-      } catch (e) { toast(e.message, true); }
-    };
-
-    const sIn = document.getElementById('v36SearchIn');
-    sIn.oninput = (e) => {
-      searchQ = e.target.value;
-      const pos = e.target.selectionStart;
-      mountDebtsV36(true);
-      const el = document.getElementById('v36SearchIn');
-      if (el) { el.focus(); el.setSelectionRange(pos, pos); }
-    };
-    document.getElementById('v36SortSel').onchange = (e) => { sortBy = e.target.value; mountDebtsV36(true); };
-    document.querySelectorAll('.v36-gpay').forEach(b => b.onclick = () => openPayModal(groups[Number(b.dataset.gpay)], null));
-    document.querySelectorAll('.v36-ghist').forEach(b => b.onclick = () => openHistoryModal(groups[Number(b.dataset.ghist)]));
-    document.querySelectorAll('.v36-ipay').forEach(b => b.onclick = () => {
-      const g = groups[Number(b.dataset.gi)];
-      const d = g && g.items.find(x => x.id === b.dataset.did);
-      if (g && d) openPayModal(g, d);
-    });
-    document.querySelectorAll('.v36-iedit').forEach(b => b.onclick = () => { const g = groups[Number(b.dataset.gi)]; const it = g && g.items.find(x => x.id === b.dataset.did); if (it) openEditDebtModal(it); });
-    document.querySelectorAll('.v36-ddel').forEach(b => b.onclick = async () => {
-      if (!confirm('\u062d\u0630\u0641 \u0647\u0630\u0627 \u0627\u0644\u0633\u062c\u0644\u061f')) return;
-      try { await api('/api/admin/debts/' + encodeURIComponent(b.dataset.ddel), 'DELETE'); toast('\u062a\u0645 \u0627\u0644\u062d\u0630\u0641'); refreshAdmin(); } catch (e) { toast(e.message, true); }
-    });
   }
 
-  document.addEventListener('click', function (e) {
-    const btn = e.target && e.target.closest('button');
-    if (btn && (btn.textContent.includes('\u0641\u062a\u062d \u0627\u0644\u062f\u0641\u062a\u0631') || btn.textContent.includes('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646')) && btn.dataset && btn.dataset.go === 'customers') {
-      e.preventDefault();
-      e.stopPropagation();
-      const sideBtn = Array.from(document.querySelectorAll('aside button, nav button')).find(b => b.textContent.includes('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646'));
-      if (sideBtn) sideBtn.click();
+  function renderBodyOnly() {
+    var totalsBar = document.getElementById('v41TotalsBar');
+    var cardsEl = document.getElementById('v41Cards');
+    if (!totalsBar || !cardsEl || !STATE) return;
+
+    var rate = getRate();
+    var openDebts = (STATE.debts || []).map(function(d, idx){
+      return { d: d, idx: idx, ts: debtTs(d, idx) };
+    }).filter(function(x){
+      return x.d.status !== 'paid' && debtRem(x.d) > 0;
+    });
+
+    var grandUsd = 0;
+    var grandLbp = 0;
+    var groupsMap = {};
+    var groups = [];
+
+    openDebts.forEach(function(x){
+      var d = x.d;
+      var rem = debtRem(d);
+      var lbp = isLbpDebt(d);
+      if (lbp) grandLbp += rem; else grandUsd += rem;
+
+      var k = normAr(d.customerName || '\u0628\u062f\u0648\u0646 \u0627\u0633\u0645');
+      if (!groupsMap[k]) {
+        groupsMap[k] = {
+          key: k,
+          name: d.customerName || '\u0628\u062f\u0648\u0646 \u0627\u0633\u0645',
+          phone: d.customerPhone || '',
+          remUsd: 0,
+          remLbp: 0,
+          latestTs: x.ts,
+          oldestTs: x.ts,
+          items: []
+        };
+        groups.push(groupsMap[k]);
+      }
+      var g = groupsMap[k];
+      if (!g.phone && d.customerPhone) g.phone = d.customerPhone;
+      if (lbp) g.remLbp += rem; else g.remUsd += rem;
+      if (x.ts > g.latestTs) g.latestTs = x.ts;
+      if (x.ts < g.oldestTs) g.oldestTs = x.ts;
+      g.items.push(x);
+    });
+
+    totalsBar.innerHTML = ''
+      + '<span class="v41-pill-usd">\u0627\u0644\u062f\u0648\u0644\u0627\u0631: ' + fmtUsd(grandUsd) + '</span>'
+      + '<span class="v41-pill-lbp">\u0627\u0644\u0644\u0628\u0646\u0627\u0646\u064a: ' + fmtLbp(grandLbp) + '</span>';
+
+    var q = normAr(searchQuery);
+    var filtered = groups.filter(function(g){
+      if (!q) return true;
+      if (normAr(g.name).indexOf(q) !== -1) return true;
+      if (g.phone && g.phone.indexOf(q) !== -1) return true;
+      return g.items.some(function(x){
+        return normAr(x.d.title).indexOf(q) !== -1 || normAr(x.d.note).indexOf(q) !== -1;
+      });
+    });
+
+    filtered.sort(function(a, b){
+      if (sortBy === 'newest') return b.latestTs - a.latestTs;
+      if (sortBy === 'oldest') return a.oldestTs - b.oldestTs;
+      if (sortBy === 'name') return a.name.localeCompare(b.name, 'ar');
+      var av = a.remUsd + (a.remLbp / rate);
+      var bv = b.remUsd + (b.remLbp / rate);
+      return sortBy === 'asc' ? (av - bv) : (bv - av);
+    });
+
+    if (!filtered.length) {
+      cardsEl.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#64748b;padding:28px;">\u0644\u0627 \u062a\u0648\u062c\u062f \u062f\u064a\u0648\u0646 \u0645\u0641\u062a\u0648\u062d\u0629 \u0645\u0637\u0627\u0628\u0642\u0629.</div>';
+      return;
+    }
+
+    cardsEl.innerHTML = filtered.map(function(g, gi){
+      var sortedItems = g.items.slice().sort(function(a, b){
+        return sortBy === 'oldest' ? (a.ts - b.ts) : (b.ts - a.ts);
+      });
+
+      var waHtml = '';
+      if (g.phone) {
+        var cleanPh = g.phone.replace(/[^\d]/g, '');
+        if (cleanPh.length === 8 && cleanPh[0] !== '0') cleanPh = '961' + cleanPh;
+        else if (cleanPh.length === 8 && cleanPh[0] === '0') cleanPh = '961' + cleanPh.slice(1);
+        var parts = [];
+        if (g.remUsd > 0) parts.push(fmtUsd(g.remUsd));
+        if (g.remLbp > 0) parts.push(fmtLbp(g.remLbp));
+        var msg = '\u0645\u0631\u062d\u0628\u0627 ' + g.name + '\u060c \u062a\u0630\u0643\u064a\u0631 \u0644\u0637\u064a\u0641 \u0645\u0646 Rinawi Tech \u0628\u0627\u0644\u0631\u0635\u064a\u062f \u0627\u0644\u0645\u062a\u0628\u0642\u064a: ' + parts.join(' + ');
+        waHtml = '<a class="v41-btn-wa" target="_blank" href="https://wa.me/' + cleanPh + '?text=' + encodeURIComponent(msg) + '" title="\u062a\u0630\u0643\u064a\u0631 \u0648\u0627\u062a\u0633\u0627\u0628">\ud83d\udcac</a>';
+      }
+
+      var itemsHtml = sortedItems.map(function(x){
+        var d = x.d;
+        var lbp = isLbpDebt(d);
+        var cur = lbp ? 'LBP' : 'USD';
+        var tot = debtTotal(d);
+        var pd = debtPaid(d);
+        var rm = debtRem(d);
+        return ''
+          + '<div class="v41-item ' + (lbp ? 'v41-item-lbp' : 'v41-item-usd') + '">'
+          + '  <div>'
+          + '    <div style="font-weight:800;font-size:14px;color:#0f172a;">'
+          + (d.type === 'deposit' ? '\ud83d\udcdd ' : '\ud83d\udcd2 ') + esc(d.title || '\u062f\u064a\u0646 \u0639\u0627\u0645')
+          + (lbp ? ' <span style="background:#fef3c7;color:#b45309;font-size:11px;padding:1px 6px;border-radius:6px;font-weight:800;">\u0644.\u0644</span>' : '')
+          + '    </div>'
+          + '    <div style="font-size:12px;color:#64748b;margin-top:2px;">'
+          + '      \u0625\u062c\u0645\u0627\u0644\u064a ' + fmtAmt(tot, cur) + ' \u2022 \u0645\u062f\u0641\u0648\u0639 ' + fmtAmt(pd, cur)
+          + '      \u2022 <strong style="color:' + (lbp ? '#b45309' : '#be123c') + ';">\u0645\u062a\u0628\u0642\u064a ' + fmtAmt(rm, cur) + '</strong>'
+          + '    </div>'
+          + (d.note ? '<div style="font-size:12px;color:#475569;margin-top:2px;">\ud83d\udccc ' + esc(d.note) + '</div>' : '')
+          + (d.dueDate ? '<div style="font-size:11px;color:#64748b;">\ud83d\udcc5 ' + esc(d.dueDate) + '</div>' : '')
+          + '  </div>'
+          + '  <div style="display:flex;gap:5px;flex-wrap:wrap;">'
+          + '    <button type="button" class="v41-btn v41-btn-pay" data-act="pay-item" data-id="' + esc(d.id) + '">\ud83d\udcb5 \u062f\u0641\u0639\u0629</button>'
+          + '    <button type="button" class="v41-btn v41-btn-edit" data-act="edit-item" data-id="' + esc(d.id) + '">\u270e \u062a\u0639\u062f\u064a\u0644</button>'
+          + '    <button type="button" class="v41-btn v41-btn-del" data-act="del-item" data-id="' + esc(d.id) + '">\u062d\u0630\u0641</button>'
+          + '  </div>'
+          + '</div>';
+      }).join('');
+
+      return ''
+        + '<div class="v41-cust">'
+        + '  <div class="v41-cust-top">'
+        + '    <div>'
+        + '      <div style="font-weight:900;font-size:16px;color:#0f172a;">' + esc(g.name) + '</div>'
+        + (g.phone ? '<div style="font-size:12px;color:#64748b;">' + esc(g.phone) + '</div>' : '')
+        + '    </div>'
+        + '    <div class="v41-cust-acts">'
+        + (g.remUsd > 0 ? '<span class="v41-b-usd">' + fmtUsd(g.remUsd) + '</span>' : '')
+        + (g.remLbp > 0 ? '<span class="v41-b-lbp">' + fmtLbp(g.remLbp) + '</span>' : '')
+        + '      <button type="button" class="v41-btn v41-btn-pay" data-act="pay-cust" data-g="' + gi + '">\ud83d\udcb5 \u062f\u0641\u0639\u0629</button>'
+        + '      <button type="button" class="v41-btn v41-btn-hist" data-act="hist-cust" data-g="' + gi + '">\ud83d\udcdc \u0627\u0644\u0633\u062c\u0644</button>'
+        + waHtml
+        + '    </div>'
+        + '  </div>'
+        + itemsHtml
+        + '</div>';
+    }).join('');
+
+    cardsEl.onclick = function(ev){
+      var btn = ev.target.closest('button[data-act]');
+      if (!btn) return;
+      var act = btn.getAttribute('data-act');
+      var id = btn.getAttribute('data-id');
+      if (act === 'del-item') {
+        if (!confirm('\u062d\u0630\u0641 \u0647\u0630\u0627 \u0627\u0644\u062f\u064a\u0646 \u0646\u0647\u0627\u0626\u064a\u0627\u064b\u061f')) return;
+        apiReq('/api/admin/debts/' + encodeURIComponent(id), 'DELETE').then(reloadState).catch(function(e){ alert(e.message); });
+      } else if (act === 'pay-item') {
+        var d = (STATE.debts || []).find(function(x){ return x.id === id; });
+        if (d) openPayModal({ mode: 'item', debt: d });
+      } else if (act === 'edit-item') {
+        var de = (STATE.debts || []).find(function(x){ return x.id === id; });
+        if (de) openEditModal(de);
+      } else if (act === 'pay-cust') {
+        var g = filtered[Number(btn.getAttribute('data-g'))];
+        if (g) openPayModal({ mode: 'cust', group: g });
+      } else if (act === 'hist-cust') {
+        var gh = filtered[Number(btn.getAttribute('data-g'))];
+        if (gh) openHistModal(gh);
+      }
+    };
+  }
+
+  function closeModal() {
+    var m = document.getElementById('v41ModalBg');
+    if (m) m.remove();
+  }
+
+  function openPayModal(ctx) {
+    closeModal();
+    var isItem = ctx.mode === 'item';
+    var defCur = isItem ? (isLbpDebt(ctx.debt) ? 'LBP' : 'USD') : (ctx.group.remLbp > 0 && ctx.group.remUsd === 0 ? 'LBP' : 'USD');
+    var payCur = defCur;
+    var title = isItem ? (ctx.debt.customerName + ' \u2014 ' + (ctx.debt.title || '\u062f\u064a\u0646')) : ctx.group.name;
+    var remText = isItem
+      ? fmtAmt(debtRem(ctx.debt), defCur)
+      : ([ctx.group.remUsd > 0 ? fmtUsd(ctx.group.remUsd) : '', ctx.group.remLbp > 0 ? fmtLbp(ctx.group.remLbp) : ''].filter(Boolean).join('  +  '));
+
+    var bg = document.createElement('div');
+    bg.id = 'v41ModalBg';
+    bg.className = 'v41-modal-bg';
+    bg.innerHTML = ''
+      + '<div class="v41-modal">'
+      + '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">'
+      + '    <strong style="font-size:16px;">\ud83d\udcb5 \u062a\u0633\u062c\u064a\u0644 \u062f\u0641\u0639\u0629 \u2014 ' + esc(title) + '</strong>'
+      + '    <button type="button" id="v41MClose" style="border:none;background:none;font-size:20px;cursor:pointer;">\u00d7</button>'
+      + '  </div>'
+      + '  <div style="font-size:13px;color:#475569;margin-bottom:12px;">\u0627\u0644\u0645\u062a\u0628\u0642\u064a: <strong>' + esc(remText) + '</strong></div>'
+      + '  <div class="v41-cur-tog" style="margin-bottom:10px;">'
+      + '    <button type="button" id="v41PCurUsd" class="v41-cur-btn">$ \u062f\u0648\u0644\u0627\u0631</button>'
+      + '    <button type="button" id="v41PCurLbp" class="v41-cur-btn">\u0644.\u0644 \u0644\u0628\u0646\u0627\u0646\u064a</button>'
+      + '  </div>'
+      + '  <div style="display:flex;flex-direction:column;gap:10px;">'
+      + '    <input id="v41PAmt" type="number" min="0" step="0.01" class="v41-in" placeholder="\u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629">'
+      + '    <input id="v41PNote" class="v41-in" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)...">'
+      + '    <button type="button" id="v41PSave" class="v41-btn-add" style="background:#15803d;">\u2705 \u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062f\u0641\u0639\u0629</button>'
+      + '  </div>'
+      + '</div>';
+    document.body.appendChild(bg);
+
+    function updPayCur() {
+      document.getElementById('v41PCurUsd').className = 'v41-cur-btn' + (payCur === 'USD' ? ' active-usd' : '');
+      document.getElementById('v41PCurLbp').className = 'v41-cur-btn' + (payCur === 'LBP' ? ' active-lbp' : '');
+      var a = document.getElementById('v41PAmt');
+      a.step = payCur === 'LBP' ? '1000' : '0.01';
+      a.placeholder = payCur === 'LBP' ? '\u0627\u0644\u0645\u0628\u0644\u063a \u0628\u0627\u0644\u0644\u064a\u0631\u0629 (\u0644.\u0644)' : '\u0627\u0644\u0645\u0628\u0644\u063a \u0628\u0627\u0644\u062f\u0648\u0644\u0627\u0631 ($)';
+    }
+    updPayCur();
+    document.getElementById('v41PCurUsd').onclick = function(){ payCur = 'USD'; updPayCur(); };
+    document.getElementById('v41PCurLbp').onclick = function(){ payCur = 'LBP'; updPayCur(); };
+    document.getElementById('v41MClose').onclick = closeModal;
+    bg.onclick = function(e){ if (e.target === bg) closeModal(); };
+
+    document.getElementById('v41PSave').onclick = function(){
+      var amt = Number(document.getElementById('v41PAmt').value || 0);
+      if (!(amt > 0)) { alert('\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629.'); return; }
+      var note = (document.getElementById('v41PNote').value || '').trim();
+      var rate = getRate();
+      var saveBtn = document.getElementById('v41PSave');
+      saveBtn.disabled = true;
+
+      if (isItem) {
+        apiReq('/api/admin/debts/' + encodeURIComponent(ctx.debt.id) + '/pay', 'POST', {
+          amount: amt, currency: payCur, lbpRate: rate, note: note
+        }).then(function(){ closeModal(); return reloadState(); }).catch(function(e){ alert(e.message); saveBtn.disabled = false; });
+      } else {
+        var matching = ctx.group.items.filter(function(x){
+          return (payCur === 'LBP') === isLbpDebt(x.d);
+        });
+        var targets = (matching.length ? matching : ctx.group.items).slice().sort(function(a, b){ return a.ts - b.ts; });
+        var remaining = amt;
+        var chain = Promise.resolve();
+        targets.forEach(function(x){
+          chain = chain.then(function(){
+            if (remaining <= 0.001) return;
+            var d = x.d;
+            var dRem = debtRem(d);
+            var dIsLbp = isLbpDebt(d);
+            var maxInPayCur = dRem;
+            if (payCur === 'LBP' && !dIsLbp) maxInPayCur = Math.round(dRem * rate);
+            else if (payCur === 'USD' && dIsLbp) maxInPayCur = Number((dRem / rate).toFixed(2));
+            var chunk = Math.min(remaining, maxInPayCur);
+            if (chunk <= 0) return;
+            remaining -= chunk;
+            return apiReq('/api/admin/debts/' + encodeURIComponent(d.id) + '/pay', 'POST', {
+              amount: payCur === 'LBP' ? Math.round(chunk) : Number(chunk.toFixed(2)),
+              currency: payCur,
+              lbpRate: rate,
+              note: note
+            });
+          });
+        });
+        chain.then(function(){ closeModal(); return reloadState(); }).catch(function(e){ alert(e.message); saveBtn.disabled = false; });
+      }
+    };
+  }
+
+  function openEditModal(d) {
+    closeModal();
+    var editCur = isLbpDebt(d) ? 'LBP' : 'USD';
+    var bg = document.createElement('div');
+    bg.id = 'v41ModalBg';
+    bg.className = 'v41-modal-bg';
+    bg.innerHTML = ''
+      + '<div class="v41-modal">'
+      + '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">'
+      + '    <strong style="font-size:16px;">\u270e \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u062f\u064a\u0646</strong>'
+      + '    <button type="button" id="v41MClose" style="border:none;background:none;font-size:20px;cursor:pointer;">\u00d7</button>'
+      + '  </div>'
+      + '  <div class="v41-cur-tog" style="margin-bottom:10px;">'
+      + '    <button type="button" id="v41ECurUsd" class="v41-cur-btn">$ \u062f\u0648\u0644\u0627\u0631</button>'
+      + '    <button type="button" id="v41ECurLbp" class="v41-cur-btn">\u0644.\u0644 \u0644\u0628\u0646\u0627\u0646\u064a</button>'
+      + '  </div>'
+      + '  <div style="display:flex;flex-direction:column;gap:9px;">'
+      + '    <input id="v41EName" class="v41-in" value="' + esc(d.customerName || '') + '" placeholder="\u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646">'
+      + '    <input id="v41EPhone" class="v41-in" value="' + esc(d.customerPhone || '') + '" placeholder="\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641">'
+      + '    <label style="font-size:12px;display:flex;align-items:center;gap:6px;color:#334155;">'
+      + '      <input type="checkbox" id="v41ESyncPh" checked> \u062a\u062d\u062f\u064a\u062b \u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641 \u0644\u062c\u0645\u064a\u0639 \u062f\u064a\u0648\u0646 \u0647\u0630\u0627 \u0627\u0644\u0632\u0628\u0648\u0646'
+      + '    </label>'
+      + '    <input id="v41ETitle" class="v41-in" value="' + esc(d.title || '') + '" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646">'
+      + '    <input id="v41ENote" class="v41-in" value="' + esc(d.note || '') + '" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629">'
+      + '    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
+      + '      <input id="v41ETotal" type="number" min="0" step="0.01" class="v41-in" value="' + esc(debtTotal(d)) + '" placeholder="\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a">'
+      + '      <input id="v41EPaid" type="number" min="0" step="0.01" class="v41-in" value="' + esc(debtPaid(d)) + '" placeholder="\u0627\u0644\u0645\u062f\u0641\u0648\u0639">'
+      + '    </div>'
+      + '    <input id="v41EDue" type="date" class="v41-in" value="' + esc(d.dueDate || '') + '">'
+      + '    <button type="button" id="v41ESave" class="v41-btn-add" style="background:#2563eb;">\ud83d\udcbe \u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644\u0627\u062a</button>'
+      + '  </div>'
+      + '</div>';
+    document.body.appendChild(bg);
+
+    function updECur() {
+      document.getElementById('v41ECurUsd').className = 'v41-cur-btn' + (editCur === 'USD' ? ' active-usd' : '');
+      document.getElementById('v41ECurLbp').className = 'v41-cur-btn' + (editCur === 'LBP' ? ' active-lbp' : '');
+      document.getElementById('v41ETotal').step = editCur === 'LBP' ? '1000' : '0.01';
+      document.getElementById('v41EPaid').step = editCur === 'LBP' ? '1000' : '0.01';
+    }
+    updECur();
+    document.getElementById('v41ECurUsd').onclick = function(){ editCur = 'USD'; updECur(); };
+    document.getElementById('v41ECurLbp').onclick = function(){ editCur = 'LBP'; updECur(); };
+    document.getElementById('v41MClose').onclick = closeModal;
+    bg.onclick = function(e){ if (e.target === bg) closeModal(); };
+
+    document.getElementById('v41ESave').onclick = function(){
+      var tot = Number(document.getElementById('v41ETotal').value || 0);
+      var pd = Number(document.getElementById('v41EPaid').value || 0);
+      var payload = {
+        customerName: (document.getElementById('v41EName').value || '').trim(),
+        customerPhone: (document.getElementById('v41EPhone').value || '').trim(),
+        applyPhoneToAll: !!document.getElementById('v41ESyncPh').checked,
+        title: (document.getElementById('v41ETitle').value || '').trim(),
+        note: (document.getElementById('v41ENote').value || '').trim(),
+        dueDate: (document.getElementById('v41EDue').value || '').trim(),
+        currency: editCur,
+        lbpRate: getRate()
+      };
+      if (editCur === 'LBP') {
+        payload.totalLbp = Math.round(tot);
+        payload.paidLbp = Math.round(pd);
+        payload.totalUsd = Number((payload.totalLbp / getRate()).toFixed(2));
+        payload.paidUsd = Number((payload.paidLbp / getRate()).toFixed(2));
+      } else {
+        payload.totalUsd = tot;
+        payload.paidUsd = pd;
+      }
+      apiReq('/api/admin/debts/' + encodeURIComponent(d.id), 'PATCH', payload)
+        .then(function(){ closeModal(); return reloadState(); })
+        .then(refreshSavedDropdown)
+        .catch(function(e){ alert(e.message); });
+    };
+  }
+
+  function openHistModal(g) {
+    closeModal();
+    var allForCust = (STATE.debts || []).filter(function(d){ return normAr(d.customerName) === g.key; });
+    var logs = [];
+    allForCust.forEach(function(d){
+      (d.payments || []).forEach(function(p){
+        logs.push({
+          date: p.date || '',
+          title: d.title || '\u062f\u064a\u0646',
+          cur: p.currency || d.currency || 'USD',
+          amt: p.amount != null ? p.amount : (p.originalAmount != null ? p.originalAmount : p.amountUsd),
+          note: p.note || ''
+        });
+      });
+    });
+    logs.sort(function(a, b){ return String(b.date).localeCompare(String(a.date)); });
+
+    var bg = document.createElement('div');
+    bg.id = 'v41ModalBg';
+    bg.className = 'v41-modal-bg';
+    bg.innerHTML = ''
+      + '<div class="v41-modal">'
+      + '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">'
+      + '    <strong style="font-size:16px;">\ud83d\udcdc \u0633\u062c\u0644 \u0627\u0644\u062f\u0641\u0639\u0627\u062a \u2014 ' + esc(g.name) + '</strong>'
+      + '    <button type="button" id="v41MClose" style="border:none;background:none;font-size:20px;cursor:pointer;">\u00d7</button>'
+      + '  </div>'
+      + (logs.length ? logs.map(function(l){
+          return '<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px;">'
+            + '<div style="display:flex;justify-content:space-between;font-weight:800;">'
+            + '  <span>' + esc(l.title) + '</span>'
+            + '  <span style="color:#15803d;">+ ' + fmtAmt(l.amt, l.cur) + '</span>'
+            + '</div>'
+            + '<div style="font-size:12px;color:#64748b;margin-top:2px;">' + esc(String(l.date).slice(0, 16).replace('T', ' ')) + (l.note ? ' \u2022 ' + esc(l.note) : '') + '</div>'
+            + '</div>';
+        }).join('') : '<div style="text-align:center;color:#64748b;padding:20px;">\u0644\u0627 \u062a\u0648\u062c\u062f \u062f\u0641\u0639\u0627\u062a \u0645\u0633\u062c\u0644\u0629 \u0628\u0639\u062f.</div>')
+      + '</div>';
+    document.body.appendChild(bg);
+    document.getElementById('v41MClose').onclick = closeModal;
+    bg.onclick = function(e){ if (e.target === bg) closeModal(); };
+  }
+
+  function isDebtsTabActive() {
+    var h = document.querySelector('header h1, .topbar h1, #pageTitle, h1');
+    if (h && h.textContent && h.textContent.indexOf('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646') !== -1) return true;
+    var act = document.querySelector('.nav-item.active, .sidebar .active');
+    return !!(act && act.textContent && act.textContent.indexOf('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646') !== -1);
+  }
+
+  function mountIfActive() {
+    if (!STATE || !isDebtsTabActive()) return;
+    injectStyles();
+    var main = document.querySelector('main, #mainContent, .content');
+    if (!main) return;
+    var existing = document.getElementById('v36DebtsRoot');
+    if (existing) {
+      refreshSavedDropdown();
+      renderBodyOnly();
+      return;
+    }
+    Array.prototype.forEach.call(main.children, function(ch){
+      if (ch.id !== 'v36DebtsRoot') ch.style.display = 'none';
+    });
+    var root = document.createElement('div');
+    root.id = 'v36DebtsRoot';
+    main.appendChild(root);
+    buildShell(root);
+  }
+
+  document.addEventListener('click', function(ev){
+    var el = ev.target && ev.target.closest ? ev.target.closest('button, a') : null;
+    if (!el) return;
+    var txt = (el.textContent || '').trim();
+    if (txt.indexOf('\u0641\u062a\u062d \u0627\u0644\u062f\u0641\u062a\u0631') !== -1) {
+      var navBtns = document.querySelectorAll('aside button, aside a, .sidebar button, .sidebar a, [data-tab], [data-view]');
+      for (var i = 0; i < navBtns.length; i++) {
+        if ((navBtns[i].textContent || '').indexOf('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646') !== -1) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          navBtns[i].click();
+          return;
+        }
+      }
     }
   }, true);
 
-  setInterval(() => mountDebtsV36(false), 350);
+  var obs = new MutationObserver(function(){ setTimeout(mountIfActive, 40); });
+  obs.observe(document.documentElement, { childList: true, subtree: true });
 })();

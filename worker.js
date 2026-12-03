@@ -1668,6 +1668,141 @@ export default {
         }
 
         // Debts & Deposits Ledger (دفتر الديون والعربون)
+// === V41_DEBTS_START ===
+if (path === '/api/admin/debts' && request.method === 'POST') {
+  const _db = (typeof db !== 'undefined' && db) ? db : await loadDB(env);
+  const body = await request.json();
+  _db.debts = _db.debts || [];
+  const rate = Number(body.lbpRate || (_db.settings && _db.settings.lbpRate) || 89500) || 89500;
+  const currency = String(body.currency || 'USD').toUpperCase() === 'LBP' ? 'LBP' : 'USD';
+  let totalUsd = 0, paidUsd = 0, totalLbp = null, paidLbp = null, status = 'open';
+  if (currency === 'LBP') {
+    totalLbp = Math.max(0, Math.round(Number(body.totalLbp ?? body.totalAmount ?? 0)));
+    paidLbp = Math.max(0, Math.min(totalLbp, Math.round(Number(body.paidLbp ?? body.paidAmount ?? 0))));
+    totalUsd = Number((totalLbp / rate).toFixed(2));
+    paidUsd = Number((paidLbp / rate).toFixed(2));
+    status = paidLbp >= totalLbp ? 'paid' : 'open';
+  } else {
+    totalUsd = Math.max(0, Number(body.totalUsd ?? body.totalAmount ?? 0));
+    paidUsd = Math.max(0, Math.min(totalUsd, Number(body.paidUsd ?? body.paidAmount ?? 0)));
+    status = paidUsd >= totalUsd - 0.009 ? 'paid' : 'open';
+  }
+  const item = {
+    id: 'debt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    createdAt: new Date().toISOString(),
+    customerName: String(body.customerName || '').trim(),
+    customerPhone: String(body.customerPhone || '').trim(),
+    type: body.type === 'deposit' ? 'deposit' : 'debt',
+    title: String(body.title || '').trim() || (body.type === 'deposit' ? '\u0639\u0631\u0628\u0648\u0646' : '\u062f\u064a\u0646 \u0639\u0627\u0645'),
+    note: String(body.note || '').trim(),
+    dueDate: String(body.dueDate || '').trim(),
+    currency, lbpRate: rate, totalUsd, paidUsd, totalLbp, paidLbp, status,
+    payments: []
+  };
+  if ((currency === 'LBP' && paidLbp > 0) || (currency === 'USD' && paidUsd > 0)) {
+    item.payments.push({
+      id: 'pay_' + Date.now(),
+      date: new Date().toISOString(),
+      currency,
+      amount: currency === 'LBP' ? paidLbp : paidUsd,
+      amountUsd: paidUsd,
+      amountLbp: currency === 'LBP' ? paidLbp : Math.round(paidUsd * rate),
+      lbpRate: rate,
+      note: '\u062f\u0641\u0639\u0629 \u0623\u0648\u0644\u0649'
+    });
+  }
+  _db.debts.push(item);
+  await saveDB(env, _db);
+  return json({ ok: true, debt: item });
+}
+const _v41PayM = path.match(/^\/api\/admin\/debts\/([^\/]+)\/pay$/);
+if (_v41PayM && request.method === 'POST') {
+  const _db = (typeof db !== 'undefined' && db) ? db : await loadDB(env);
+  const body = await request.json();
+  const id = decodeURIComponent(_v41PayM[1]);
+  const d = (_db.debts || []).find(x => x.id === id);
+  if (!d) return json({ error: 'Not found' }, 404);
+  const rate = Number(body.lbpRate || d.lbpRate || (_db.settings && _db.settings.lbpRate) || 89500) || 89500;
+  const payCur = String(body.currency || d.currency || 'USD').toUpperCase() === 'LBP' ? 'LBP' : 'USD';
+  const rawAmt = Number(body.amount ?? body.amountUsd ?? 0);
+  if (!(rawAmt > 0)) return json({ error: 'Invalid amount' }, 400);
+  const dIsLbp = String(d.currency || 'USD').toUpperCase() === 'LBP';
+  let addUsd = 0, addLbp = 0;
+  if (dIsLbp) {
+    if (d.totalLbp == null) d.totalLbp = Math.round((Number(d.totalUsd) || 0) * rate);
+    if (d.paidLbp == null) d.paidLbp = Math.round((Number(d.paidUsd) || 0) * rate);
+    addLbp = payCur === 'LBP' ? Math.round(rawAmt) : Math.round(rawAmt * rate);
+    addUsd = Number((addLbp / rate).toFixed(2));
+    d.paidLbp = Math.min(d.totalLbp, d.paidLbp + addLbp);
+    d.paidUsd = Number((d.paidLbp / rate).toFixed(2));
+    d.status = d.paidLbp >= d.totalLbp ? 'paid' : 'open';
+  } else {
+    addUsd = payCur === 'USD' ? rawAmt : Number((rawAmt / rate).toFixed(2));
+    addLbp = Math.round(addUsd * rate);
+    d.paidUsd = Math.min(Number(d.totalUsd || 0), Number((Number(d.paidUsd || 0) + addUsd).toFixed(2)));
+    d.status = d.paidUsd >= Number(d.totalUsd || 0) - 0.009 ? 'paid' : 'open';
+  }
+  d.payments = d.payments || [];
+  d.payments.push({
+    id: 'pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+    date: new Date().toISOString(),
+    currency: payCur,
+    amount: payCur === 'LBP' ? Math.round(rawAmt) : Number(rawAmt.toFixed(2)),
+    amountUsd: addUsd,
+    amountLbp: addLbp,
+    lbpRate: rate,
+    note: String(body.note || '').trim()
+  });
+  await saveDB(env, _db);
+  return json({ ok: true, debt: d });
+}
+const _v41IdM = path.match(/^\/api\/admin\/debts\/([^\/]+)$/);
+if (_v41IdM && request.method === 'PATCH') {
+  const _db = (typeof db !== 'undefined' && db) ? db : await loadDB(env);
+  const body = await request.json();
+  const id = decodeURIComponent(_v41IdM[1]);
+  const d = (_db.debts || []).find(x => x.id === id);
+  if (!d) return json({ error: 'Not found' }, 404);
+  const oldName = String(d.customerName || '').trim();
+  const rate = Number(body.lbpRate || d.lbpRate || (_db.settings && _db.settings.lbpRate) || 89500) || 89500;
+  if (body.customerName != null) d.customerName = String(body.customerName).trim();
+  if (body.customerPhone != null) d.customerPhone = String(body.customerPhone).trim();
+  if (body.title != null) d.title = String(body.title).trim() || d.title;
+  if (body.note != null) d.note = String(body.note).trim();
+  if (body.dueDate != null) d.dueDate = String(body.dueDate).trim();
+  if (body.currency) d.currency = String(body.currency).toUpperCase() === 'LBP' ? 'LBP' : 'USD';
+  d.lbpRate = rate;
+  if (String(d.currency || 'USD').toUpperCase() === 'LBP') {
+    d.totalLbp = Math.max(0, Math.round(Number(body.totalLbp ?? d.totalLbp ?? 0)));
+    d.paidLbp = Math.max(0, Math.min(d.totalLbp, Math.round(Number(body.paidLbp ?? d.paidLbp ?? 0))));
+    d.totalUsd = Number((d.totalLbp / rate).toFixed(2));
+    d.paidUsd = Number((d.paidLbp / rate).toFixed(2));
+    d.status = d.paidLbp >= d.totalLbp ? 'paid' : 'open';
+  } else {
+    d.totalUsd = Math.max(0, Number(body.totalUsd ?? d.totalUsd ?? 0));
+    d.paidUsd = Math.max(0, Math.min(d.totalUsd, Number(body.paidUsd ?? d.paidUsd ?? 0)));
+    d.totalLbp = null;
+    d.paidLbp = null;
+    d.status = d.paidUsd >= d.totalUsd - 0.009 ? 'paid' : 'open';
+  }
+  if (body.applyPhoneToAll && d.customerPhone) {
+    (_db.debts || []).forEach(x => {
+      if (String(x.customerName || '').trim() === oldName || String(x.customerName || '').trim() === d.customerName) {
+        x.customerPhone = d.customerPhone;
+      }
+    });
+  }
+  await saveDB(env, _db);
+  return json({ ok: true, debt: d });
+}
+if (_v41IdM && request.method === 'DELETE') {
+  const _db = (typeof db !== 'undefined' && db) ? db : await loadDB(env);
+  const id = decodeURIComponent(_v41IdM[1]);
+  _db.debts = (_db.debts || []).filter(x => x.id !== id);
+  await saveDB(env, _db);
+  return json({ ok: true });
+}
+// === V41_DEBTS_END ===
         if (request.method === 'POST' && path === '/api/admin/debts') {
           const body = await request.json().catch(() => ({}));
           const phone = normalizePhone(body.customerPhone);
