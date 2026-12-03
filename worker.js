@@ -352,6 +352,18 @@ export default {
 
     try {
       // 1) Public catalog, settings & global alerts (for guest browsing)
+// === V52_CUST_USHARE_START ===
+if (path === '/api/customer/ushare-done' && request.method === 'POST') {
+  const body = await request.json().catch(() => ({}));
+  const ph = normalizePhone(body.phone || '');
+  const cust = (db.customers || []).find(c => c.phone === ph);
+  if (cust) {
+    delete cust.pendingUshare;
+    await saveDB(env, db);
+  }
+  return json({ ok: true });
+}
+// === V52_CUST_USHARE_END ===
       if (request.method === 'GET' && path === '/api/public') {
         const db = await loadDB(env);
         return json({

@@ -305,3 +305,70 @@
   });
   mo.observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+;(function(){
+  if (window.__v52CustPendingUshare) return;
+  window.__v52CustPendingUshare = true;
+  var origF = window.fetch;
+  function getBase() {
+    if (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) return window.RINAWI_CONFIG.API_BASE.replace(/\/+$/, '');
+    return 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
+  }
+  function showPendingBanner(cust) {
+    if (!cust || !cust.pendingUshare || !cust.pendingUshare.code) {
+      var old = document.getElementById('v52CustUshareBar');
+      if (old) old.remove();
+      return;
+    }
+    var u = cust.pendingUshare;
+    var code = String(u.code).trim();
+    try {
+      var seenKey = 'v52_notified_' + (u.updatedAt || code);
+      if (!localStorage.getItem(seenKey)) {
+        localStorage.setItem(seenKey, '1');
+        if (window.Notification && Notification.permission === 'granted') {
+          new Notification('\ud83d\udce1 \u0643\u0648\u062f \u062a\u0641\u0639\u064a\u0644 \u0627\u0644\u064a\u0648\u0634\u064a\u0631 (1323) \u062c\u0627\u0647\u0632!', {
+            body: '\u0631\u0642\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644: ' + code + ' \u2014 \u0627\u0636\u063a\u0637 \u0644\u0644\u062a\u0641\u0639\u064a\u0644 \u0627\u0644\u0622\u0646'
+          });
+        }
+      }
+    } catch(e){}
+    if (document.getElementById('v52CustUshareBar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'v52CustUshareBar';
+    bar.style.cssText = 'position:fixed;bottom:14px;right:14px;left:14px;max-width:460px;margin:0 auto;background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 14px 36px rgba(30,58,138,.45);z-index:99990;direction:rtl;font-family:inherit;';
+    bar.innerHTML = ''
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">'
+      + '  <strong style="font-size:15px;">\ud83d\udce1 \u0643\u0648\u062f \u0627\u0644\u064a\u0648\u0634\u064a\u0631 (1323) \u062c\u0627\u0647\u0632!</strong>'
+      + '  <button type="button" id="v52BarHide" style="border:none;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;padding:3px 9px;cursor:pointer;font-size:12px;">\u2713 \u062a\u0645 \u0627\u0644\u062a\u0641\u0639\u064a\u0644</button>'
+      + '</div>'
+      + '<div style="font-size:13px;opacity:.95;margin-bottom:10px;">\u0631\u0642\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644: <strong id="v52BarCode" style="background:rgba(255,255,255,.18);padding:2px 8px;border-radius:6px;"></strong></div>'
+      + '<div style="display:flex;gap:8px;">'
+      + '  <a id="v52BarSms" href="sms:1323?&body=' + encodeURIComponent(code) + '" style="flex:1;text-align:center;background:#16a34a;color:#fff;text-decoration:none;border-radius:10px;padding:10px;font-weight:900;font-size:14px;">\ud83d\udcf1 \u0627\u0641\u062a\u062d 1323 \u0648\u0623\u0631\u0633\u0644</a>'
+      + '  <button type="button" id="v52BarCopy" style="background:#fff;color:#1e3a8a;border:none;border-radius:10px;padding:10px 14px;font-weight:800;font-size:13px;cursor:pointer;">\ud83d\udccb \u0646\u0633\u062e</button>'
+      + '</div>';
+    document.body.appendChild(bar);
+    document.getElementById('v52BarCode').textContent = code;
+    document.getElementById('v52BarCopy').onclick = function(){ try { navigator.clipboard && navigator.clipboard.writeText(code); } catch(e){} this.textContent = '\u2705 \u0646\u064f\u0633\u062e'; };
+    document.getElementById('v52BarSms').onclick = function(){ try { navigator.clipboard && navigator.clipboard.writeText(code); } catch(e){} };
+    document.getElementById('v52BarHide').onclick = function(){
+      bar.remove();
+      origF(getBase() + '/api/customer/ushare-done', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: cust.phone }) }).catch(function(){});
+    };
+  }
+  window.fetch = function(input, init) {
+    var p = origF.apply(this, arguments);
+    try {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.indexOf('/api/customer') !== -1) {
+        p.then(function(res){
+          return res.clone().json().then(function(d){
+            var c = (d && d.customer) || (d && d.phone ? d : null);
+            if (c) setTimeout(function(){ showPendingBanner(c); }, 80);
+          }).catch(function(){});
+        }).catch(function(){});
+      }
+    } catch(e){}
+    return p;
+  };
+})();
