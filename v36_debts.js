@@ -300,7 +300,7 @@
               <input id="v36NameIn" type="text" placeholder="\u0623\u0648 \u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0632\u0628\u0648\u0646 \u062c\u062f\u064a\u062f..." class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold" />
               <input id="v36PhoneIn" type="tel" placeholder="\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a - \u0644\u0644\u0648\u0627\u062a\u0633\u0627\u0628)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-num" />
               <select id="v36TypeIn" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold"><option value="debt">\u062f\u064a\u0646 / \u062d\u0633\u0627\u0628 \u0645\u0641\u062a\u0648\u062d</option><option value="deposit">\u0639\u0631\u0628\u0648\u0646 \u0637\u0644\u0628 / \u0635\u064a\u0627\u0646\u0629</option></select>
-              <input id="v36TitleIn" type="text" required placeholder="\u0627\u0644\u0628\u064a\u0627\u0646 (\u0645\u062b\u0627\u0644: \u0644\u0627\u0628\u062a\u0648\u0628\u060c \u0634\u0627\u0634\u0629...)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2" />
+              <input id="v36TitleIn" type="text" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646 (\u0645\u062b\u0627\u0644: \u0644\u0627\u0628\u062a\u0648\u0628\u060c \u0634\u0627\u0634\u0629...)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2" />
               <input id="v36NotesIn" type="text" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)..." class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2" />
               <input id="v36TotIn" type="text" inputmode="decimal" required placeholder="${formCur === 'LBP' ? '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a (\u0644.\u0644)' : '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a $'}" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-num font-bold" />
               <input id="v36PaidIn" type="text" inputmode="decimal" value="0" placeholder="${formCur === 'LBP' ? '\u0627\u0644\u0645\u062f\u0641\u0648\u0639 (\u0644.\u0644)' : '\u0627\u0644\u0645\u062f\u0641\u0648\u0639 $'}" class="col-span-1 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-num" />
@@ -383,13 +383,14 @@
       const selOpt = savedSel.options[savedSel.selectedIndex];
       const phone = phoneIn.value.trim() || savedSel.value || '';
       const customerName = nameIn.value.trim() || (selOpt && selOpt.dataset.name) || '';
-      const title = document.getElementById('v36TitleIn').value.trim();
+      const debtType = document.getElementById('v36TypeIn').value;
+      const title = document.getElementById('v36TitleIn').value.trim() || (debtType === 'deposit' ? '\u0639\u0631\u0628\u0648\u0646' : '\u062f\u064a\u0646 \u0639\u0627\u0645');
       const notes = document.getElementById('v36NotesIn').value.trim();
       const rawTot = parseDec(totIn.value);
       const rawPaid = parseDec(document.getElementById('v36PaidIn').value);
       const totalAmount = formCur === 'LBP' ? Number((rawTot / rate).toFixed(2)) : rawTot;
       const paidAmount = formCur === 'LBP' ? Number((rawPaid / rate).toFixed(2)) : rawPaid;
-      if (!customerName || !title || totalAmount <= 0) return toast('\u0623\u0643\u0645\u0644 \u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0628\u064a\u0627\u0646 \u0648\u0627\u0644\u0645\u0628\u0644\u063a', true);
+      if (!customerName || totalAmount <= 0) return toast('\u0623\u062f\u062e\u0644 \u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a', true);
       try {
         await api('/api/admin/debts', 'POST', {
           customerPhone: phone, customerName, type: document.getElementById('v36TypeIn').value,
@@ -422,6 +423,16 @@
       try { await api('/api/admin/debts/' + encodeURIComponent(b.dataset.ddel), 'DELETE'); toast('\u062a\u0645 \u0627\u0644\u062d\u0630\u0641'); refreshAdmin(); } catch (e) { toast(e.message, true); }
     });
   }
+
+  document.addEventListener('click', function (e) {
+    const btn = e.target && e.target.closest('button');
+    if (btn && btn.textContent.includes('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646') && btn.dataset && btn.dataset.go === 'customers') {
+      e.preventDefault();
+      e.stopPropagation();
+      const sideBtn = Array.from(document.querySelectorAll('aside button, nav button')).find(b => b.textContent.includes('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646'));
+      if (sideBtn) sideBtn.click();
+    }
+  }, true);
 
   setInterval(() => mountDebtsV36(false), 350);
 })();
