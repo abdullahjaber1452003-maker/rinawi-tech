@@ -494,7 +494,7 @@
 
   document.addEventListener('click', function (e) {
     const btn = e.target && e.target.closest('button');
-    if (btn && btn.textContent.includes('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646') && btn.dataset && btn.dataset.go === 'customers') {
+    if (btn && (btn.textContent.includes('\u0641\u062a\u062d \u0627\u0644\u062f\u0641\u062a\u0631') || btn.textContent.includes('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646')) && btn.dataset && btn.dataset.go === 'customers') {
       e.preventDefault();
       e.stopPropagation();
       const sideBtn = Array.from(document.querySelectorAll('aside button, nav button')).find(b => b.textContent.includes('\u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646'));
