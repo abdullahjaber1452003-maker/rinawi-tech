@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rinawi-pwa-v45';
+const CACHE_NAME = 'rinawi-pwa-v46';
 const SHELL_ASSETS = [
   './config.js',
   './assets/logo.png',
