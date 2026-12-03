@@ -55,7 +55,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '39';
+    const APP_VERSION = '40';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4001,8 +4001,8 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=39"></script>
-  <script src="v36_debts.js?v=39"></script>
+  <script src="v30_admin.js?v=40"></script>
+  <script src="v36_debts.js?v=40"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=30').catch(()=>{});}</script>
 </body>
 </html>

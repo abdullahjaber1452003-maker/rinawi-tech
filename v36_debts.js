@@ -364,7 +364,7 @@
                 <option value="">\u2014 \u0627\u062e\u062a\u0631 \u0627\u0633\u0645\u0627\u064b \u0645\u062d\u0641\u0648\u0638\u0627\u064b (${savedPeople.length}) \u2014</option>
                 ${savedPeople.map(p => `<option value="${esc(p.phone)}" data-name="${esc(p.name)}">${esc(p.name)}${p.phone && !/^00\d{6}$/.test(p.phone) ? ' (' + esc(p.phone) + ')' : ''} \u2014 ${p.tag}</option>`).join('')}
               </select>
-              <input id="v36NameIn" type="text" placeholder="\u0623\u0648 \u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0632\u0628\u0648\u0646 \u062c\u062f\u064a\u062f..." class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold" />
+              <div class="col-span-2 relative"><input id="v36NameIn" type="text" autocomplete="off" placeholder="\u0623\u0648 \u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0632\u0628\u0648\u0646 (\u064a\u0642\u062a\u0631\u062d \u0644\u0643 \u0627\u0644\u0623\u0642\u0631\u0628 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b)..." class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold" /><div id="v36NameSug" class="hidden absolute right-0 left-0 top-full mt-1 bg-white border border-blue-200 rounded-xl shadow-xl z-50 max-h-48 overflow-y-auto divide-y divide-slate-100"></div></div>
               <input id="v36PhoneIn" type="tel" placeholder="\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a - \u0644\u0644\u0648\u0627\u062a\u0633\u0627\u0628)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-num" />
               <select id="v36TypeIn" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 font-bold"><option value="debt">\u062f\u064a\u0646 / \u062d\u0633\u0627\u0628 \u0645\u0641\u062a\u0648\u062d</option><option value="deposit">\u0639\u0631\u0628\u0648\u0646 \u0637\u0644\u0628 / \u0635\u064a\u0627\u0646\u0629</option></select>
               <input id="v36TitleIn" type="text" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646 (\u0645\u062b\u0627\u0644: \u0644\u0627\u0628\u062a\u0648\u0628\u060c \u0634\u0627\u0634\u0629...)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2" />
@@ -441,6 +441,49 @@
       if (savedSel.value && !/^00\d{6}$/.test(savedSel.value)) phoneIn.value = savedSel.value;
       else phoneIn.value = '';
     };
+    const sugBox = document.getElementById('v36NameSug');
+    const normAr = s => String(s || '').toLowerCase().replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064a').trim();
+    const showNameSugs = () => {
+      if (!sugBox) return;
+      const val = normAr(nameIn.value);
+      if (!val) { sugBox.classList.add('hidden'); sugBox.innerHTML = ''; return; }
+      const matches = savedPeople
+        .map(p => {
+          const nn = normAr(p.name);
+          const ph = String(p.phone || '');
+          let rank = 0;
+          if (nn.startsWith(val)) rank = 3;
+          else if (nn.includes(val)) rank = 2;
+          else if (ph && ph.includes(val)) rank = 1;
+          return { p, rank };
+        })
+        .filter(x => x.rank > 0)
+        .sort((a, b) => b.rank - a.rank || a.p.name.localeCompare(b.p.name, 'ar'))
+        .slice(0, 8);
+      if (!matches.length) { sugBox.classList.add('hidden'); sugBox.innerHTML = ''; return; }
+      sugBox.innerHTML = matches.map((m, idx) => `
+        <button type="button" data-sug-idx="${idx}" class="v36-sug-item w-full text-right px-3 py-2 hover:bg-blue-50 flex items-center justify-between gap-2 text-xs">
+          <span class="font-black text-slate-900">${esc(m.p.name)}</span>
+          <span class="text-[10px] font-num text-slate-500">${m.p.phone && !/^00\d{6}$/.test(m.p.phone) ? esc(m.p.phone) : m.p.tag}</span>
+        </button>
+      `).join('');
+      sugBox.classList.remove('hidden');
+      sugBox.querySelectorAll('.v36-sug-item').forEach(btn => {
+        btn.onmousedown = (ev) => {
+          ev.preventDefault();
+          const chosen = matches[Number(btn.dataset.sugIdx)].p;
+          nameIn.value = chosen.name;
+          if (chosen.phone && !/^00\d{6}$/.test(chosen.phone)) phoneIn.value = chosen.phone;
+          else phoneIn.value = '';
+          const optIdx = Array.from(savedSel.options).findIndex(o => o.dataset.name === chosen.name);
+          if (optIdx >= 0) savedSel.selectedIndex = optIdx;
+          sugBox.classList.add('hidden');
+        };
+      });
+    };
+    nameIn.oninput = showNameSugs;
+    nameIn.onfocus = showNameSugs;
+    nameIn.onblur = () => setTimeout(() => sugBox && sugBox.classList.add('hidden'), 180);
     const totIn = document.getElementById('v36TotIn');
     const eqEl = document.getElementById('v36FormEq');
     if (totIn && eqEl) totIn.oninput = () => { eqEl.textContent = fmtUsd(parseDec(totIn.value) / rate); };
