@@ -235,3 +235,73 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show);
   else show();
 })();
+
+;(function(){
+  if (window.__v53CustOrders1323) return;
+  window.__v53CustOrders1323 = true;
+
+  var LAST_CUST = null;
+  var origF = window.fetch;
+  window.fetch = function(input, init) {
+    var p = origF.apply(this, arguments);
+    try {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.indexOf('/api/customer') !== -1) {
+        p.then(function(res){
+          return res.clone().json().then(function(d){
+            var c = (d && d.customer) || (d && d.phone ? d : null);
+            if (c) { LAST_CUST = c; setTimeout(injectIntoOrders, 120); }
+          }).catch(function(){});
+        }).catch(function(){});
+      }
+    } catch(e){}
+    return p;
+  };
+
+  function injectIntoOrders() {
+    if (!LAST_CUST) return;
+    var pending = LAST_CUST.pendingUshare;
+    var orders = LAST_CUST.orders || [];
+    if (!pending && !orders.some(function(o){ return o.ushareCode; })) return;
+
+    var badges = document.querySelectorAll('span, div, strong, b');
+    for (var i = 0; i < badges.length; i++) {
+      var el = badges[i];
+      if (el.children && el.children.length > 0) continue;
+      var bt = (el.textContent || '').trim();
+      if (bt.length > 24 || !/ORD-\d+/.test(bt)) continue;
+      var oid = bt.match(/ORD-\d+/)[0];
+
+      var code = '';
+      var matchedOrd = orders.find(function(o){
+        return String(o.id || '') === oid || ('ORD-' + String(o.id || '')) === oid || String(o.orderNumber || '') === oid;
+      });
+      if (matchedOrd && matchedOrd.ushareCode) code = matchedOrd.ushareCode;
+      else if (pending && (!pending.orderId || pending.orderId === oid)) code = pending.code;
+      if (!code) continue;
+
+      var card = el;
+      for (var d = 0; d < 6 && card && card.parentElement; d++) {
+        card = card.parentElement;
+        if ((card.textContent || '').match(/ORD-\d+/g).length > 1) { card = null; break; }
+        if (card.clientHeight > 60 && card.tagName === 'DIV') break;
+      }
+      if (!card || card.querySelector('[data-v53-act]')) continue;
+
+      var btn = document.createElement('a');
+      btn.setAttribute('data-v53-act', '1');
+      btn.href = 'sms:1323?&body=' + encodeURIComponent(code);
+      btn.style.cssText = 'display:block;margin-top:8px;text-align:center;background:#16a34a;color:#fff;text-decoration:none;border-radius:10px;padding:9px 12px;font-weight:900;font-size:13px;';
+      btn.textContent = '\ud83d\udcf1 \u0627\u0636\u063a\u0637 \u0644\u062a\u0641\u0639\u064a\u0644 \u0627\u0644\u062e\u062f\u0645\u0629 (1323) \u2014 \u0627\u0644\u0631\u0642\u0645: ' + code;
+      btn.onclick = function(){ try { navigator.clipboard && navigator.clipboard.writeText(code); } catch(e){} };
+      card.appendChild(btn);
+    }
+  }
+
+  var t = null;
+  var mo = new MutationObserver(function(){
+    if (t) clearTimeout(t);
+    t = setTimeout(injectIntoOrders, 120);
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+})();

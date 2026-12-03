@@ -1668,6 +1668,43 @@ export default {
         }
 
         // Debts & Deposits Ledger (دفتر الديون والعربون)
+// === V52_ADMIN_USHARE_START ===
+if (path === '/api/admin/ushare-notify' && request.method === 'POST') {
+  const body = await request.json().catch(() => ({}));
+  const code = String(body.code || '').trim();
+  const orderId = String(body.orderId || '').trim();
+  const cPh = normalizePhone(body.customerPhone || body.usharePhone || '');
+  const uPh = String(body.usharePhone || body.customerPhone || '').trim();
+  if (!code) return json({ error: '\u0623\u062f\u062e\u0644 \u0631\u0642\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u0623\u0648\u0644\u0627\u064b' }, 400);
+  const cust = (db.customers || []).find(c => c.phone === cPh) || (db.customers || []).find(c => c.phone === normalizePhone(uPh));
+  if (!cust) return json({ error: '\u0627\u0644\u0632\u0628\u0648\u0646 \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f' }, 404);
+  cust.pendingUshare = {
+    orderId,
+    code,
+    phone: uPh,
+    plan: String(body.plan || 'Ushare 1323'),
+    updatedAt: new Date().toISOString()
+  };
+  if (orderId && Array.isArray(db.orders)) {
+    const ord = db.orders.find(o => String(o.id || '') === orderId || ('ORD-' + String(o.id || '')) === orderId || String(o.orderNumber || '') === orderId);
+    if (ord) {
+      ord.ushareCode = code;
+      ord.usharePhone = uPh;
+    }
+  }
+  const uUrl = 'https://abdullahjaber1452003-maker.github.io/rinawi-tech/index.html?u1323=' + encodeURIComponent(code);
+  pushNotification(
+    db,
+    cust.phone,
+    '\ud83d\udce1 \u0643\u0648\u062f \u062a\u0641\u0639\u064a\u0644 \u0627\u0644\u064a\u0648\u0634\u064a\u0631 (1323) \u062c\u0627\u0647\u0632!',
+    '\u0631\u0642\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644: ' + code + ' \u2014 \u0627\u0636\u063a\u0637 \u0644\u0644\u062a\u0641\u0639\u064a\u0644 \u0639\u0644\u0649 1323 \u0641\u0648\u0631\u0627\u064b.',
+    'promo',
+    uUrl
+  );
+  await saveDB(env, db);
+  return json({ ok: true, pendingUshare: cust.pendingUshare });
+}
+// === V52_ADMIN_USHARE_END ===
 // === V41_DEBTS_START ===
 const _v48NormName = (s) => String(s || '').trim().toLowerCase()
   .replace(/[\u0622\u0623\u0625]/g, '\u0627')
