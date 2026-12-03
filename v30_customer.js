@@ -198,3 +198,40 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(initV30, 700));
   else setTimeout(initV30, 700);
 })();
+
+;(function(){
+  if (window.__v51Cust1323) return;
+  window.__v51Cust1323 = true;
+  var params = new URLSearchParams(window.location.search || '');
+  var code = (params.get('u1323') || '').trim();
+  if (!code) return;
+  function show() {
+    if (document.getElementById('v51U1323Modal')) return;
+    try { navigator.clipboard && navigator.clipboard.writeText(code); } catch(e){}
+    var bg = document.createElement('div');
+    bg.id = 'v51U1323Modal';
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;direction:rtl;font-family:inherit;';
+    bg.innerHTML = ''
+      + '<div style="background:#fff;border-radius:20px;padding:22px;max-width:400px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);">'
+      + '  <div style="font-size:32px;margin-bottom:6px;">\ud83d\udce1</div>'
+      + '  <div style="font-size:19px;font-weight:900;color:#0f172a;margin-bottom:6px;">\u062a\u0641\u0639\u064a\u0644 \u062e\u062f\u0645\u0629 \u0627\u0644\u064a\u0648\u0634\u064a\u0631 (1323)</div>'
+      + '  <div style="font-size:13px;color:#475569;margin-bottom:12px;">\u062a\u0645 \u0646\u0633\u062e \u0631\u0642\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u2014 \u0627\u0636\u063a\u0637 \u0627\u0644\u0632\u0631 \u0623\u062f\u0646\u0627\u0647 \u0644\u0641\u062a\u062d \u0631\u0633\u0627\u0644\u0629 1323 \u0648\u0625\u0631\u0633\u0627\u0644\u0647:</div>'
+      + '  <div id="v51CodeBox" style="background:#eff6ff;border:2px dashed #3b82f6;border-radius:12px;padding:12px;font-size:20px;font-weight:900;color:#1d4ed8;letter-spacing:1px;margin-bottom:14px;word-break:break-all;"></div>'
+      + '  <a id="v51SmsGo" href="sms:1323?&body=' + encodeURIComponent(code) + '" style="display:block;background:#16a34a;color:#fff;text-decoration:none;border-radius:12px;padding:13px;font-weight:900;font-size:16px;margin-bottom:10px;">\ud83d\udcf1 \u0627\u0641\u062a\u062d 1323 \u0648\u0623\u0631\u0633\u0644 \u0627\u0644\u0631\u0642\u0645</a>'
+      + '  <button type="button" id="v51CopyGo" style="width:100%;background:#2563eb;color:#fff;border:none;border-radius:12px;padding:11px;font-weight:800;font-size:14px;cursor:pointer;margin-bottom:8px;">\ud83d\udccb \u0646\u0633\u062e \u0631\u0642\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644</button>'
+      + '  <button type="button" id="v51CloseGo" style="width:100%;background:#f1f5f9;color:#475569;border:none;border-radius:12px;padding:9px;font-weight:700;font-size:13px;cursor:pointer;">\u0625\u063a\u0644\u0627\u0642 \u0648\u0627\u0644\u062f\u062e\u0648\u0644 \u0644\u0644\u0645\u062a\u062c\u0631</button>'
+      + '</div>';
+    document.body.appendChild(bg);
+    document.getElementById('v51CodeBox').textContent = code;
+    document.getElementById('v51CopyGo').onclick = function(){
+      try { navigator.clipboard && navigator.clipboard.writeText(code); } catch(e){}
+      this.textContent = '\u2705 \u062a\u0645 \u0627\u0644\u0646\u0633\u062e!';
+    };
+    document.getElementById('v51SmsGo').onclick = function(){
+      try { navigator.clipboard && navigator.clipboard.writeText(code); } catch(e){}
+    };
+    document.getElementById('v51CloseGo').onclick = function(){ bg.remove(); };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show);
+  else show();
+})();
