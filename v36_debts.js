@@ -226,7 +226,7 @@
     var verBadges = document.querySelectorAll('header span, .topbar span, span');
     for (var j = 0; j < verBadges.length; j++) {
       var t = (verBadges[j].textContent || '').trim();
-      if (/^v\d+$/.test(t) && t !== 'v55') verBadges[j].textContent = 'v55';
+      if (/^v\d+$/.test(t) && t !== 'v56') verBadges[j].textContent = 'v56';
     }
   }
 
@@ -1220,17 +1220,16 @@
           var end = new Date(now.getTime() + 30 * 86400000);
           var planM = fullTxt.match(/([^\n]*?(?:ushare|\u064a\u0648\u0634\u064a\u0631|touch|\u062a\u0627\u062a\u0634|gb)[^\n]*)/i);
           var planName = planM ? planM[1].trim().slice(0, 60) : 'Ushare 1323';
+          var priceM = fullTxt.replace(/\u0643\u0627\u0634 \u0628\u0627\u0643[^\n]*/g, '').match(/\$\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*\$/);
+          var parsedPrice = priceM ? (Number(priceM[1] || priceM[2]) || 0) : 0;
           var payload = {
             customerPhone: targetPh,
-            phone: targetPh,
-            plan: planName,
-            serviceName: planName,
-            title: planName,
-            code: cdIn.value.trim(),
-            notes: cdIn.value.trim() ? ('1323: ' + cdIn.value.trim()) : ('#' + oId),
-            startDate: now.toISOString().slice(0, 10),
-            renewalDate: end.toISOString().slice(0, 10),
-            days: 30
+            planName: planName,
+            activationCode: cdIn.value.trim(),
+            smsTo: '1323',
+            durationDays: 30,
+            price: parsedPrice,
+            recordSale: false
           };
           function sendSub(hdrs) {
             return fetch(getApiBase() + '/api/admin/subscriptions', {

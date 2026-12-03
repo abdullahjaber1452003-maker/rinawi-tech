@@ -241,6 +241,7 @@
   window.__v53CustOrders1323 = true;
 
   var LAST_CUST = null;
+  var LAST_ORDERS = [];
   var origF = window.fetch;
   window.fetch = function(input, init) {
     var p = origF.apply(this, arguments);
@@ -250,7 +251,11 @@
         p.then(function(res){
           return res.clone().json().then(function(d){
             var c = (d && d.customer) || (d && d.phone ? d : null);
-            if (c) { LAST_CUST = c; setTimeout(injectIntoOrders, 120); }
+            if (c) {
+              LAST_CUST = c;
+              LAST_ORDERS = (d && Array.isArray(d.orders)) ? d.orders : (c.orders || []);
+              setTimeout(injectIntoOrders, 120);
+            }
           }).catch(function(){});
         }).catch(function(){});
       }
@@ -261,7 +266,7 @@
   function injectIntoOrders() {
     if (!LAST_CUST) return;
     var pending = LAST_CUST.pendingUshare;
-    var orders = LAST_CUST.orders || [];
+    var orders = LAST_ORDERS || LAST_CUST.orders || [];
     if (!pending && !orders.some(function(o){ return o.ushareCode; })) return;
 
     var badges = document.querySelectorAll('span, div, strong, b');

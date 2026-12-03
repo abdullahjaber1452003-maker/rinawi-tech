@@ -249,13 +249,14 @@ function sanitizeProductsForClient(products) {
   }));
 }
 
-function pushNotification(db, target, title, body, kind = 'info') {
+function pushNotification(db, target, title, body, kind = 'info', url = '') {
   db.notifications.unshift({
     id: 'NTF-' + Date.now() + '-' + Math.floor(Math.random() * 999),
     target: target || 'ALL',
     title: String(title || '').trim(),
     body: String(body || '').trim(),
     kind,
+    url: url ? String(url).trim() : '',
     createdAt: new Date().toISOString(),
   });
   db.notifications = db.notifications.slice(0, 120);
@@ -310,6 +311,7 @@ function sanitizeCustomerForClient(c, db = null, includePrivate = false) {
     hasPin: Boolean(c.pin),
     stamps: Math.max(0, Number(c.stamps) || 0),
     birthday: String(c.birthday || ''),
+    pendingUshare: c.pendingUshare || null,
     tier: db ? computeCustomerTier(db, c.phone) : null,
   };
   if (includePrivate) {
@@ -356,6 +358,7 @@ export default {
 if (path === '/api/customer/ushare-done' && request.method === 'POST') {
   const body = await request.json().catch(() => ({}));
   const ph = normalizePhone(body.phone || '');
+  const db = await loadDB(env);
   const cust = (db.customers || []).find(c => c.phone === ph);
   if (cust) {
     delete cust.pendingUshare;
@@ -1508,11 +1511,11 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
         // Ushare & Monthly Subscriptions (1323 Activation + 30-Day Renewal Tracker)
         if (request.method === 'POST' && path === '/api/admin/subscriptions') {
           const body = await request.json().catch(() => ({}));
-          const phone = normalizePhone(body.customerPhone);
-          const planName = String(body.planName || '').trim();
+          const phone = normalizePhone(body.customerPhone || body.phone);
+          const planName = String(body.planName || body.plan || body.serviceName || body.title || '').trim();
           const price = Math.max(0, Number(body.price) || 0);
           const costPrice = Math.max(0, Number(body.costPrice) || 0);
-          const activationCode = String(body.activationCode || '').trim();
+          const activationCode = String(body.activationCode || body.code || '').trim();
           const smsTo = String(body.smsTo || '1323').trim() || '1323';
           const durationDays = Math.max(1, Number(body.durationDays) || 30);
           const cust = db.customers.find(c => c.phone === phone);

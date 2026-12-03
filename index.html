@@ -49,7 +49,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-10 h-10 rounded-full border border-sky-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v55</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v56</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -112,7 +112,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '40';
+    const APP_VERSION = '56';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -745,7 +745,7 @@
         const latest = unseen[0];
         state.seenNotifIds = [...new Set([...state.seenNotifIds, latest.id])].slice(-120);
         saveJSON('rinawi_seen_notifs_v1', state.seenNotifIds);
-        const opts = { body: latest.body || '', icon: 'assets/logo-192.png', badge: 'assets/logo-192.png', dir: 'rtl', lang: 'ar' };
+        const opts = { body: latest.body || '', icon: 'assets/logo-192.png', badge: 'assets/logo-192.png', dir: 'rtl', lang: 'ar', data: { url: latest.url || '' } };
         if (navigator.serviceWorker?.ready) {
           navigator.serviceWorker.ready
             .then(reg => reg.showNotification(latest.title || 'Rinawi Tech', opts))
@@ -778,6 +778,7 @@
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div class="text-xs font-extrabold text-slate-900">${escapeHtml(n.title)}</div>
                 <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(n.body)}</div>
+                ${n.url ? `<a href="${escapeHtml(n.url)}" class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-sm">📡 اضغط لتفعيل الخدمة (1323) الآن</a>` : ''}
                 <div class="text-[10px] text-slate-400 font-num mt-1">${String(n.createdAt || '').slice(0, 16).replace('T', ' ')}</div>
               </div>
             `).join('') : '<p class="text-xs text-slate-400 text-center py-8">لا توجد إشعارات جديدة حالياً</p>'}
@@ -2204,7 +2205,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=28').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=56').catch(() => {});
       });
     }
 
@@ -2231,6 +2232,6 @@
       }
     });
   </script>
-  <script src="v30_customer.js?v=54"></script>
+  <script src="v30_customer.js?v=56"></script>
 </body>
 </html>

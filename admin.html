@@ -55,7 +55,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '40';
+    const APP_VERSION = '56';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1864,12 +1864,16 @@
             </div>
 
             <!-- Active Subscriptions Sorted Nearest Expiry First -->
+            ${(() => {
+              const due3 = subs.filter(s => calcDaysLeft(s.expiresAt) <= 3);
+              return due3.length ? `<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-black flex items-center justify-between gap-2"><span>⚠️ ${due3.length} اشتراك ينتهي خلال 3 أيام أو أقل — جاهز للتذكير والتجديد</span></div>` : '';
+            })()}
             <div class="space-y-2 max-h-72 overflow-y-auto">
               ${subs.length ? subs.map(s => {
                 const left = calcDaysLeft(s.expiresAt);
-                const urgCls = left <= 1 ? 'bg-rose-50 border-rose-300' : left <= 5 ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200';
+                const urgCls = left <= 3 ? 'bg-rose-50 border-rose-300' : left <= 5 ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200';
                 const badgeTxt = left < 0 ? `منتهي منذ ${Math.abs(left)} يوم` : left === 0 ? '🔴 ينتهي اليوم!' : left === 1 ? '🔴 ينتهي غداً!' : `متبقي ${left} يوم`;
-                const badgeCls = left <= 1 ? 'bg-rose-600 text-white' : left <= 5 ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white';
+                const badgeCls = left <= 3 ? 'bg-rose-600 text-white' : left <= 5 ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white';
                 const waNum = '961' + String(s.customerPhone || '').replace(/^0/, '');
                 const waTxt = encodeURIComponent(`مرحباً ${s.customerName}، نذكّرك من Rinawi Tech أن اشتراكك في ${s.planName} ينتهي بتاريخ ${s.expiresAt}. هل ترغب بالتجديد لشهر جديد؟`);
                 return `
@@ -1888,7 +1892,7 @@
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                       <button type="button" data-renew-sub="${s.id}" class="renew-sub-btn px-2.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-bold">🔄 تجديد شهر</button>
-                      <a href="https://wa.me/${waNum}?text=${waTxt}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">💬 تذكير</a>
+                      <a href="https://web.whatsapp.com/send?phone=${waNum}&text=${waTxt}" target="rinawi_wa_tab" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">💬 تذكير</a>
                       <button type="button" data-del-sub="${s.id}" class="del-sub-btn px-2 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold">✕</button>
                     </div>
                   </div>
@@ -4002,7 +4006,7 @@
     });
   </script>
   <script src="v30_admin.js?v=40"></script>
-  <script src="v36_debts.js?v=55"></script>
-  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=30').catch(()=>{});}</script>
+  <script src="v36_debts.js?v=56"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=56').catch(()=>{});}</script>
 </body>
 </html>

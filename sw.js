@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rinawi-pwa-v55';
+const CACHE_NAME = 'rinawi-pwa-v56';
 const SHELL_ASSETS = [
   './config.js',
   './assets/logo.png',
@@ -49,12 +49,18 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) ? event.notification.data.url : './index.html';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if ('focus' in client) return client.focus();
+        if ('focus' in client) {
+          if (targetUrl && targetUrl !== './index.html' && 'navigate' in client) {
+            return client.navigate(targetUrl).then((c) => (c && c.focus ? c.focus() : client.focus())).catch(() => client.focus());
+          }
+          return client.focus();
+        }
       }
-      if (self.clients.openWindow) return self.clients.openWindow('./index.html');
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
     })
   );
 });
