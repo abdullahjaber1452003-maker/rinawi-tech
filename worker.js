@@ -1694,6 +1694,9 @@ export default {
             status: remainingAmount <= 0 ? 'settled' : 'open',
             createdAt: new Date().toISOString(),
             settledAt: remainingAmount <= 0 ? todayISO() : '',
+            currency: body.currency === 'LBP' ? 'LBP' : 'USD',
+            lbpRate: Number(body.lbpRate) || Number(db.settings?.lbpRate) || 89500,
+            payments: paidAmount > 0 ? [{ id: 'PAY-' + Date.now(), date: todayISO(), amountUsd: paidAmount, currency: body.currency === 'LBP' ? 'LBP' : 'USD', originalAmount: Number(body.paidOriginal) || paidAmount, lbpRate: Number(body.lbpRate) || Number(db.settings?.lbpRate) || 89500, note: '\u062f\u0641\u0639\u0629 \u0623\u0648\u0644\u0649' }] : [],
           };
           db.debts.unshift(rec);
           db.debts = db.debts.slice(0, 300);
@@ -1719,6 +1722,8 @@ export default {
           if (payAmt <= 0) return json({ error: 'يرجى إدخال مبلغ دفعة صحيح' }, 400);
           rec.paidAmount = Number(Math.min(rec.totalAmount, (Number(rec.paidAmount) || 0) + payAmt).toFixed(2));
           rec.remainingAmount = Math.max(0, Number((rec.totalAmount - rec.paidAmount).toFixed(2)));
+          if (!Array.isArray(rec.payments)) rec.payments = [];
+          rec.payments.unshift({ id: 'PAY-' + Date.now(), date: todayISO(), amountUsd: Number(payAmt.toFixed(2)), currency: body.currency === 'LBP' ? 'LBP' : 'USD', originalAmount: Number(body.originalAmount) || Number(payAmt.toFixed(2)), lbpRate: Number(body.lbpRate) || Number(db.settings?.lbpRate) || 89500, note: String(body.note || '').trim() });
           if (rec.remainingAmount <= 0) {
             rec.status = 'settled';
             rec.settledAt = todayISO();
