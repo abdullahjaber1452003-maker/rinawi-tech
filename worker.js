@@ -1724,7 +1724,7 @@ if (_v41PayM && request.method === 'POST') {
   if (!d) return json({ error: 'Not found' }, 404);
   const rate = Number(body.lbpRate || d.lbpRate || (_db.settings && _db.settings.lbpRate) || 89500) || 89500;
   const payCur = String(body.currency || d.currency || 'USD').toUpperCase() === 'LBP' ? 'LBP' : 'USD';
-  const rawAmt = Number(body.amount ?? body.amountUsd ?? 0);
+  const rawAmt = Number(body.amount ?? body.amountUsd ?? body.payUsd ?? 0);
   if (!(rawAmt > 0)) return json({ error: 'Invalid amount' }, 400);
   const dIsLbp = String(d.currency || 'USD').toUpperCase() === 'LBP';
   let addUsd = 0, addLbp = 0;
