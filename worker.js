@@ -1743,6 +1743,35 @@ export default {
           return json({ ok: true, debt: rec });
         }
 
+        if (request.method === 'PATCH' && path.startsWith('/api/admin/debts/')) {
+          const id = decodeURIComponent(path.replace('/api/admin/debts/', ''));
+          const body = await request.json().catch(() => ({}));
+          const rec = db.debts.find(d => d.id === id);
+          if (!rec) return json({ error: '\u0627\u0644\u0633\u062c\u0644 \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f' }, 404);
+          const oldName = String(rec.customerName || '').trim().toLowerCase();
+          if (body.customerName !== undefined && String(body.customerName).trim()) rec.customerName = String(body.customerName).trim();
+          if (body.customerPhone !== undefined) rec.customerPhone = normalizePhone(body.customerPhone);
+          if (body.title !== undefined && String(body.title).trim()) rec.title = String(body.title).trim();
+          if (body.type !== undefined) rec.type = body.type === 'deposit' ? 'deposit' : 'debt';
+          if (body.dueDate !== undefined) rec.dueDate = String(body.dueDate || '').slice(0, 10);
+          if (body.notes !== undefined) rec.notes = String(body.notes || '').trim();
+          if (body.totalAmount !== undefined && Number(body.totalAmount) > 0) {
+            rec.totalAmount = Number(Number(body.totalAmount).toFixed(2));
+            rec.remainingAmount = Math.max(0, Number((rec.totalAmount - (Number(rec.paidAmount) || 0)).toFixed(2)));
+            rec.status = rec.remainingAmount <= 0 ? 'settled' : 'open';
+            if (rec.status === 'settled' && !rec.settledAt) rec.settledAt = todayISO();
+          }
+          if (body.applyPhoneToAll && rec.customerPhone && oldName) {
+            db.debts.forEach(d => {
+              if (String(d.customerName || '').trim().toLowerCase() === oldName && !d.customerPhone) {
+                d.customerPhone = rec.customerPhone;
+              }
+            });
+          }
+          await saveDB(env, db);
+          return json({ ok: true, debt: rec });
+        }
+
         if (request.method === 'DELETE' && path.startsWith('/api/admin/debts/')) {
           const id = decodeURIComponent(path.replace('/api/admin/debts/', ''));
           db.debts = db.debts.filter(d => d.id !== id);

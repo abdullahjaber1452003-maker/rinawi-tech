@@ -182,6 +182,73 @@
     };
   }
 
+  function openEditDebtModal(d) {
+    openModal(`
+      <h3 class="font-black text-base text-slate-900 mb-3">\u270e \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u062f\u064a\u0646 / \u0627\u0644\u0639\u0631\u0628\u0648\u0646</h3>
+      <form id="v38EditF" class="space-y-2.5 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646</label>
+          <input id="v38EName" type="text" required value="${esc(d.customerName || '')}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641 (\u0644\u0644\u0648\u0627\u062a\u0633\u0627\u0628)</label>
+          <input id="v38EPhone" type="tel" value="${esc(d.customerPhone || '')}" placeholder="\u0645\u062b\u0627\u0644: 70123456" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-num" />
+          <label class="inline-flex items-center gap-1.5 mt-1 text-[11px] font-bold text-blue-700 cursor-pointer">
+            <input id="v38EAllPh" type="checkbox" checked class="rounded" /> \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0631\u0642\u0645 \u0639\u0644\u0649 \u0643\u0644 \u062f\u064a\u0648\u0646 \u0647\u0630\u0627 \u0627\u0644\u0632\u0628\u0648\u0646 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0627\u0644\u0628\u064a\u0627\u0646</label>
+            <input id="v38ETitle" type="text" required value="${esc(d.title || '')}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0627\u0644\u0646\u0648\u0639</label>
+            <select id="v38EType" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+              <option value="debt" ${d.type !== 'deposit' ? 'selected' : ''}>\u062f\u064a\u0646 / \u062d\u0633\u0627\u0628 \u0645\u0641\u062a\u0648\u062d</option>
+              <option value="deposit" ${d.type === 'deposit' ? 'selected' : ''}>\u0639\u0631\u0628\u0648\u0646</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a ($)</label>
+            <input id="v38ETot" type="text" inputmode="decimal" required value="${Number(d.totalAmount || 0)}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-num font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0627\u0633\u062a\u062d\u0642\u0627\u0642</label>
+            <input id="v38EDue" type="date" value="${esc(d.dueDate || '')}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">\u0645\u0644\u0627\u062d\u0638\u0629</label>
+          <input id="v38ENotes" type="text" value="${esc(d.notes || '')}" placeholder="\u0623\u0636\u0641 \u0645\u0644\u0627\u062d\u0638\u0629..." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm">\u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644\u0627\u062a \u2713</button>
+      </form>
+    `);
+    document.getElementById('v38EditF').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const totalAmount = parseDec(document.getElementById('v38ETot').value);
+      if (totalAmount <= 0) return toast('\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a\u0627\u064b \u0635\u062d\u064a\u062d\u0627\u064b', true);
+      try {
+        await api('/api/admin/debts/' + encodeURIComponent(d.id), 'PATCH', {
+          customerName: document.getElementById('v38EName').value.trim(),
+          customerPhone: document.getElementById('v38EPhone').value.trim(),
+          applyPhoneToAll: document.getElementById('v38EAllPh').checked,
+          title: document.getElementById('v38ETitle').value.trim(),
+          type: document.getElementById('v38EType').value,
+          totalAmount,
+          dueDate: document.getElementById('v38EDue').value,
+          notes: document.getElementById('v38ENotes').value.trim()
+        });
+        toast('\u062a\u0645 \u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u062f\u064a\u0646 \u0628\u0646\u062c\u0627\u062d \u2713');
+        closeModal();
+        refreshAdmin();
+      } catch (e) { toast(e.message, true); }
+    };
+  }
+
   function openHistoryModal(group) {
     const allForCust = (STATE?.debts || []).filter(d => {
       const k1 = (d.customerPhone || '').trim() || (d.customerName || '').trim().toLowerCase();
@@ -348,7 +415,7 @@
                           ${d.notes ? `<span class="block text-[10px] text-amber-800 font-bold mt-0.5 truncate">\ud83d\udcdd ${esc(d.notes)}</span>` : ''}
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                          <button type="button" data-gi="${gi}" data-did="${esc(d.id)}" class="v36-ipay px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">\ud83d\udcb5 \u062f\u0641\u0639\u0629</button>
+                          <button type="button" data-gi="${gi}" data-did="${esc(d.id)}" class="v36-ipay px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">\ud83d\udcb5 \u062f\u0641\u0639\u0629</button><button type="button" data-gi="${gi}" data-did="${esc(d.id)}" class="v36-iedit px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold">\u270e \u062a\u0639\u062f\u064a\u0644</button>
                           <button type="button" data-ddel="${esc(d.id)}" class="v36-ddel px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">\u062d\u0630\u0641</button>
                         </div>
                       </div>
@@ -418,6 +485,7 @@
       const d = g && g.items.find(x => x.id === b.dataset.did);
       if (g && d) openPayModal(g, d);
     });
+    document.querySelectorAll('.v36-iedit').forEach(b => b.onclick = () => { const g = groups[Number(b.dataset.gi)]; const it = g && g.items.find(x => x.id === b.dataset.did); if (it) openEditDebtModal(it); });
     document.querySelectorAll('.v36-ddel').forEach(b => b.onclick = async () => {
       if (!confirm('\u062d\u0630\u0641 \u0647\u0630\u0627 \u0627\u0644\u0633\u062c\u0644\u061f')) return;
       try { await api('/api/admin/debts/' + encodeURIComponent(b.dataset.ddel), 'DELETE'); toast('\u062a\u0645 \u0627\u0644\u062d\u0630\u0641'); refreshAdmin(); } catch (e) { toast(e.message, true); }
