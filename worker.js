@@ -1683,8 +1683,8 @@ if (path === '/api/admin/debts' && request.method === 'POST') {
     paidUsd = Number((paidLbp / rate).toFixed(2));
     status = paidLbp >= totalLbp ? 'paid' : 'open';
   } else {
-    totalUsd = Math.max(0, Number(body.totalUsd ?? body.totalAmount ?? 0));
-    paidUsd = Math.max(0, Math.min(totalUsd, Number(body.paidUsd ?? body.paidAmount ?? 0)));
+    totalUsd = Math.max(0, Number(body.total ?? body.totalUsd ?? body.totalAmount ?? 0));
+    paidUsd = Math.max(0, Math.min(totalUsd, Number(body.paid ?? body.paidUsd ?? body.paidAmount ?? 0)));
     status = paidUsd >= totalUsd - 0.009 ? 'paid' : 'open';
   }
   const item = {
@@ -1696,7 +1696,9 @@ if (path === '/api/admin/debts' && request.method === 'POST') {
     title: String(body.title || '').trim() || (body.type === 'deposit' ? '\u0639\u0631\u0628\u0648\u0646' : '\u062f\u064a\u0646 \u0639\u0627\u0645'),
     note: String(body.note || '').trim(),
     dueDate: String(body.dueDate || '').trim(),
-    currency, lbpRate: rate, totalUsd, paidUsd, totalLbp, paidLbp, status,
+    currency, lbpRate: rate,
+    total: totalUsd, paid: paidUsd,
+    totalUsd, paidUsd, totalLbp, paidLbp, status,
     payments: []
   };
   if ((currency === 'LBP' && paidLbp > 0) || (currency === 'USD' && paidUsd > 0)) {
@@ -1727,20 +1729,28 @@ if (_v41PayM && request.method === 'POST') {
   const rawAmt = Number(body.amount ?? body.amountUsd ?? body.payUsd ?? 0);
   if (!(rawAmt > 0)) return json({ error: 'Invalid amount' }, 400);
   const dIsLbp = String(d.currency || 'USD').toUpperCase() === 'LBP';
+  const curTotUsd = Number(d.total ?? d.totalUsd ?? 0);
+  const curPaidUsd = Number(d.paid ?? d.paidUsd ?? 0);
   let addUsd = 0, addLbp = 0;
   if (dIsLbp) {
-    if (d.totalLbp == null) d.totalLbp = Math.round((Number(d.totalUsd) || 0) * rate);
-    if (d.paidLbp == null) d.paidLbp = Math.round((Number(d.paidUsd) || 0) * rate);
+    if (d.totalLbp == null) d.totalLbp = Math.round(curTotUsd * rate);
+    if (d.paidLbp == null) d.paidLbp = Math.round(curPaidUsd * rate);
     addLbp = payCur === 'LBP' ? Math.round(rawAmt) : Math.round(rawAmt * rate);
     addUsd = Number((addLbp / rate).toFixed(2));
     d.paidLbp = Math.min(d.totalLbp, d.paidLbp + addLbp);
     d.paidUsd = Number((d.paidLbp / rate).toFixed(2));
+    d.paid = d.paidUsd;
+    d.totalUsd = Number((d.totalLbp / rate).toFixed(2));
+    d.total = d.totalUsd;
     d.status = d.paidLbp >= d.totalLbp ? 'paid' : 'open';
   } else {
     addUsd = payCur === 'USD' ? rawAmt : Number((rawAmt / rate).toFixed(2));
     addLbp = Math.round(addUsd * rate);
-    d.paidUsd = Math.min(Number(d.totalUsd || 0), Number((Number(d.paidUsd || 0) + addUsd).toFixed(2)));
-    d.status = d.paidUsd >= Number(d.totalUsd || 0) - 0.009 ? 'paid' : 'open';
+    d.total = curTotUsd;
+    d.totalUsd = curTotUsd;
+    d.paidUsd = Math.min(curTotUsd, Number((curPaidUsd + addUsd).toFixed(2)));
+    d.paid = d.paidUsd;
+    d.status = d.paidUsd >= curTotUsd - 0.009 ? 'paid' : 'open';
   }
   d.payments = d.payments || [];
   d.payments.push({
@@ -1777,10 +1787,14 @@ if (_v41IdM && request.method === 'PATCH') {
     d.paidLbp = Math.max(0, Math.min(d.totalLbp, Math.round(Number(body.paidLbp ?? d.paidLbp ?? 0))));
     d.totalUsd = Number((d.totalLbp / rate).toFixed(2));
     d.paidUsd = Number((d.paidLbp / rate).toFixed(2));
+    d.total = d.totalUsd;
+    d.paid = d.paidUsd;
     d.status = d.paidLbp >= d.totalLbp ? 'paid' : 'open';
   } else {
-    d.totalUsd = Math.max(0, Number(body.totalUsd ?? d.totalUsd ?? 0));
-    d.paidUsd = Math.max(0, Math.min(d.totalUsd, Number(body.paidUsd ?? d.paidUsd ?? 0)));
+    d.totalUsd = Math.max(0, Number(body.total ?? body.totalUsd ?? d.total ?? d.totalUsd ?? 0));
+    d.paidUsd = Math.max(0, Math.min(d.totalUsd, Number(body.paid ?? body.paidUsd ?? d.paid ?? d.paidUsd ?? 0)));
+    d.total = d.totalUsd;
+    d.paid = d.paidUsd;
     d.totalLbp = null;
     d.paidLbp = null;
     d.status = d.paidUsd >= d.totalUsd - 0.009 ? 'paid' : 'open';
