@@ -1669,6 +1669,56 @@ export default {
 
         // Debts & Deposits Ledger (دفتر الديون والعربون)
 // === V41_DEBTS_START ===
+const _v48NormName = (s) => String(s || '').trim().toLowerCase()
+  .replace(/[\u0622\u0623\u0625]/g, '\u0627')
+  .replace(/\u0629/g, '\u0647')
+  .replace(/\u0649/g, '\u064a')
+  .replace(/[\u064b-\u065f\u0670]/g, '')
+  .replace(/\s+/g, ' ');
+const _v48EnsureCustomer = (dbObj, name, rawPhone) => {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) return false;
+  dbObj.customers = dbObj.customers || [];
+  const normN = _v48NormName(cleanName);
+  const ph = rawPhone ? normalizePhone(rawPhone) : '';
+  const isRealPh = !!(ph && !(ph.startsWith('00') && ph.length === 8));
+  let existing = isRealPh ? dbObj.customers.find(c => c.phone === ph) : null;
+  if (!existing) existing = dbObj.customers.find(c => _v48NormName(c.name) === normN);
+  if (existing) {
+    if (isRealPh && (!existing.phone || (existing.phone.startsWith('00') && existing.phone.length === 8))) {
+      const conflict = dbObj.customers.find(c => c.phone === ph && c !== existing);
+      if (!conflict) { existing.phone = ph; return true; }
+    }
+    return false;
+  }
+  let finalPhone = isRealPh ? ph : '';
+  if (!finalPhone) {
+    do { finalPhone = '00' + Math.floor(100000 + Math.random() * 900000); }
+    while (dbObj.customers.some(c => c.phone === finalPhone));
+  }
+  dbObj.customers.unshift({
+    phone: finalPhone,
+    name: cleanName,
+    pin: String(Math.floor(1000 + Math.random() * 9000)),
+    balance: 0,
+    totalSpent: 0,
+    totalEarned: 0,
+    visits: 0,
+    stamps: 0,
+    notes: '',
+    tags: [],
+    createdAt: new Date().toISOString()
+  });
+  return true;
+};
+if (path === '/api/admin/debts/sync-customers' && request.method === 'POST') {
+  let added = 0;
+  (db.debts || []).forEach(d => {
+    if (_v48EnsureCustomer(db, d.customerName, d.customerPhone)) added++;
+  });
+  if (added > 0) await saveDB(env, db);
+  return json({ ok: true, added });
+}
 if (path === '/api/admin/debts' && request.method === 'POST') {
   const body = await request.json().catch(() => ({}));
   db.debts = db.debts || [];
@@ -1717,6 +1767,7 @@ if (path === '/api/admin/debts' && request.method === 'POST') {
     });
   }
   db.debts.unshift(rec);
+  _v48EnsureCustomer(db, rec.customerName, rec.customerPhone);
   await saveDB(env, db);
   return json({ ok: true, debt: rec });
 }
@@ -1808,6 +1859,7 @@ if (_v44IdM && request.method === 'PATCH') {
       }
     });
   }
+  _v48EnsureCustomer(db, rec.customerName, rec.customerPhone);
   await saveDB(env, db);
   return json({ ok: true, debt: rec });
 }
