@@ -250,6 +250,13 @@
           </div>
         </div>
 
+                <div class="space-y-1.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <input id="qiProdSearch" type="search" placeholder="\ud83d\udd0d \u0627\u0628\u062d\u062b \u0639\u0646 \u062e\u062f\u0645\u0629 \u0623\u0648 \u0628\u0636\u0627\u0639\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a - \u064a\u0645\u0643\u0646 \u0627\u0644\u062a\u062e\u0637\u064a)..." class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
+          <select id="qiProdSel" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800">
+            <option value="">\u2014 \u062a\u062e\u0637\u064a (\u0628\u062f\u0648\u0646 \u062a\u062d\u062f\u064a\u062f \u062e\u062f\u0645\u0629/\u0628\u0636\u0627\u0639\u0629) \u2014</option>
+            ${(STATE?.products || []).map(p => `<option value="${esc(p.id)}" data-pname="${esc(p.name)}" data-pprice="${Number(p.price)||0}">${esc(p.name)} ($${Number(p.price)||0})</option>`).join('')}
+          </select>
+        </div>
         <input id="qiTtl" type="text" placeholder="وصف الفاتورة (مثال: تبديل شاشة / إكسسوارات)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900" />
         <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer"><input id="qiSt" type="checkbox" checked class="rounded" /> ⭐ إضافة +1 ختم تلقائياً مع الفاتورة</label>
         <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-black text-sm shadow-sm">تسجيل الفاتورة وتحديث الرصيد ✓</button>
@@ -311,6 +318,24 @@
       document.getElementById('qiNewName').focus();
     };
 
+        const pSearch = document.getElementById('qiProdSearch');
+    const pSel = document.getElementById('qiProdSel');
+    if (pSearch && pSel) {
+      const allP = STATE?.products || [];
+      pSearch.oninput = () => {
+        const pq = pSearch.value.trim().toLowerCase();
+        const fp = allP.filter(p => !pq || (p.name || '').toLowerCase().includes(pq) || (p.category || '').toLowerCase().includes(pq));
+        pSel.innerHTML = '<option value="">\u2014 \u062a\u062e\u0637\u064a (\u0628\u062f\u0648\u0646 \u062a\u062d\u062f\u064a\u062f \u062e\u062f\u0645\u0629/\u0628\u0636\u0627\u0639\u0629) \u2014</option>' + fp.slice(0, 80).map(p => `<option value="${esc(p.id)}" data-pname="${esc(p.name)}" data-pprice="${Number(p.price)||0}">${esc(p.name)} ($${Number(p.price)||0})</option>`).join('');
+      };
+      pSel.onchange = () => {
+        const opt = pSel.selectedOptions?.[0];
+        if (opt && opt.value) {
+          document.getElementById('qiTtl').value = opt.dataset.pname || '';
+          if (!amtIn.value || Number(amtIn.value) === 0) amtIn.value = opt.dataset.pprice || '';
+          recalc();
+        }
+      };
+    }
     searchIn.oninput = () => {
       const q = searchIn.value.trim().toLowerCase();
       const filtered = custs.filter(c => !q || (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.id || '').toLowerCase().includes(q));

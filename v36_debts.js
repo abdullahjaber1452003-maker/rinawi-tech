@@ -226,7 +226,7 @@
     var verBadges = document.querySelectorAll('header span, .topbar span, span');
     for (var j = 0; j < verBadges.length; j++) {
       var t = (verBadges[j].textContent || '').trim();
-      if (/^v\d+$/.test(t) && t !== 'v57') verBadges[j].textContent = 'v57';
+      if (/^v\d+$/.test(t) && t !== 'v58') verBadges[j].textContent = 'v58';
     }
   }
 
@@ -417,7 +417,7 @@
       + '      <option value="name"' + (sortBy === 'name' ? ' selected' : '') + '>\ud83d\udd24 \u062d\u0633\u0628 \u0627\u0644\u0627\u0633\u0645 (\u0623 - \u064a)</option>'
       + '    </select>'
       + '  </div>'
-      + '  <div class="v55-cards" id="v55Cards"></div>'
+      + '  <div id="v58ChartBox" style="margin-bottom:14px;padding:12px;border:1px solid #e2e8f0;border-radius:14px;background:#f8fafc;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;"><strong style="font-size:13px;color:#0f172a;">\ud83d\udcca \u0627\u0644\u0631\u0633\u0645 \u0627\u0644\u0628\u064a\u0627\u0646\u064a \u0627\u0644\u064a\u0648\u0645\u064a: \u0627\u0644\u062f\u064a\u0648\u0646 \u0627\u0644\u0645\u0633\u062c\u0644\u0629 \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u062f\u0641\u0639\u0627\u062a (\u0622\u062e\u0631 14 \u064a\u0648\u0645)</strong><span id="v58ChartSum" style="font-size:12px;font-weight:700;color:#475569;"></span></div><div style="height:190px;position:relative;"><canvas id="v58DebtsChart"></canvas></div></div><div class="v55-cards" id="v55Cards"></div>'
       + '</div>';
 
     updateFormCurrencyUI();
@@ -562,6 +562,44 @@
   }
 
   function renderBodyOnly() {
+    try {
+      var cEl = document.getElementById('v58DebtsChart');
+      if (cEl && window.Chart) {
+        var days = [], dMap = {}, pMap = {};
+        for (var di = 13; di >= 0; di--) {
+          var dt = new Date(Date.now() - di * 86400000).toISOString().slice(0, 10);
+          days.push(dt); dMap[dt] = 0; pMap[dt] = 0;
+        }
+        (STATE.debts || []).forEach(function(d){
+          var cd = String(d.createdAt || '').slice(0, 10);
+          if (dMap[cd] !== undefined) dMap[cd] += Number(d.totalAmount || 0);
+          (d.payments || []).forEach(function(p){
+            var pd = String(p.date || '').slice(0, 10);
+            if (pMap[pd] !== undefined) pMap[pd] += Number(p.amountUsd || 0);
+          });
+        });
+        var dArr = days.map(function(k){ return Number(dMap[k].toFixed(2)); });
+        var pArr = days.map(function(k){ return Number(pMap[k].toFixed(2)); });
+        var netArr = days.map(function(k, idx){ return Number((dArr[idx] - pArr[idx]).toFixed(2)); });
+        var sumEl = document.getElementById('v58ChartSum');
+        if (sumEl) {
+          var td = dArr.reduce(function(a,b){return a+b;},0), tp = pArr.reduce(function(a,b){return a+b;},0);
+          sumEl.textContent = '\u062a\u0633\u062c\u064a\u0644: $' + td.toFixed(2) + ' \u2022 \u062f\u0641\u0639\u0627\u062a: $' + tp.toFixed(2) + ' \u2022 \u0627\u0644\u0641\u0631\u0642: $' + (td - tp).toFixed(2);
+        }
+        if (window.__v58DebtChartInst) window.__v58DebtChartInst.destroy();
+        window.__v58DebtChartInst = new window.Chart(cEl, {
+          data: {
+            labels: days.map(function(k){ return k.slice(5); }),
+            datasets: [
+              { type: 'bar', label: '\u062f\u064a\u0648\u0646 \u062c\u062f\u064a\u062f\u0629 ($)', data: dArr, backgroundColor: 'rgba(225,29,72,0.8)', borderRadius: 4 },
+              { type: 'bar', label: '\u062f\u0641\u0639\u0627\u062a \u0645\u062d\u0635\u0644\u0629 ($)', data: pArr, backgroundColor: 'rgba(22,163,74,0.8)', borderRadius: 4 },
+              { type: 'line', label: '\u0627\u0644\u0641\u0631\u0642 \u0627\u0644\u064a\u0648\u0645\u064a ($)', data: netArr, borderColor: '#2563eb', tension: 0.3, pointRadius: 3 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+      }
+    } catch(e){}
     var totalsBar = document.getElementById('v55TotalsBar');
     var cardsEl = document.getElementById('v55Cards');
     if (!totalsBar || !cardsEl || !STATE) return;
