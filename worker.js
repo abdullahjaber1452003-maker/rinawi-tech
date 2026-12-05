@@ -1111,6 +1111,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           await saveDB(env, db);
           return json({ ok: true, added, updatedSpecs });
         }
+        if (request.method === 'POST' && path === '/api/admin/products/fix-imported') { let fixed = 0; const catAcc = '\u0625\u0643\u0633\u0633\u0648\u0627\u0631\u0627\u062a', catUsed = '\u0645\u0633\u062a\u0639\u0645\u0644\u0629 \u0646\u0638\u064a\u0641\u0629', stAvail = '\u0645\u062a\u0648\u0641\u0631'; db.products.forEach(p => { let ch = false; if (!p.category || /\?/.test(p.category)) { p.category = /used|open[\s-]*box/i.test((p.specs || '') + ' ' + (p.name || '')) ? catUsed : catAcc; ch = true; } if (!p.status || /\?/.test(p.status)) { p.status = stAvail; ch = true; } if (p.specs && /\?{3,}/.test(p.specs)) { p.specs = ''; ch = true; } if (ch) fixed++; }); if (fixed > 0) await saveDB(env, db); return json({ ok: true, fixed }); }
         // Products: Bulk Add (1 single KV write — avoids 429 rate limit)
         if (request.method === 'POST' && path === '/api/admin/products/bulk-add') {
           const body = await request.json().catch(() => ({}));

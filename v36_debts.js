@@ -226,7 +226,7 @@
     var verBadges = document.querySelectorAll('header span, .topbar span, span');
     for (var j = 0; j < verBadges.length; j++) {
       var t = (verBadges[j].textContent || '').trim();
-      if (/^v\d+$/.test(t) && t !== 'v56') verBadges[j].textContent = 'v56';
+      if (/^v\d+$/.test(t) && t !== 'v57') verBadges[j].textContent = 'v57';
     }
   }
 
