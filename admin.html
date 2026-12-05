@@ -56,7 +56,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '58';
+    const APP_VERSION = '59';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -2061,7 +2061,7 @@
         ${!sec ? `<div class="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-6 text-center text-xs sm:text-sm font-bold text-slate-500">👆 اختر قسماً من الأعلى (ألفا، تاتش، يوشير، الموبايلات، أو اشتراكات 1323) لعرضه بشكل منظّم</div>` : ''}
         ${importBarHtml}
         ${subPillsHtml}
-        ${showInner ? `<div class="flex items-center justify-between mb-2 px-1"><h4 class="text-sm font-black text-slate-800">${secTitle}</h4><button type="button" data-prod-sec="${sec}" class="prod-sec-btn text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100">✕ إغلاق القسم</button></div>` : ''}
+        ${showInner ? `<div class="flex items-center justify-between mb-2 px-1"><h4 class="text-sm font-black text-slate-800">${secTitle}</h4><div class="flex items-center gap-2">${sec !== 'add' ? `<button type="button" data-quick-add="${sec}" class="quick-add-sec-btn text-xs font-black text-white bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded-lg shadow-sm">+ \u0625\u0636\u0627\u0641\u0629 \u0647\u0646\u0627</button>` : ''}<button type="button" data-prod-sec="${sec}" class="prod-sec-btn text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-1 rounded-lg bg-slate-100">\u2715 \u0625\u063a\u0644\u0627\u0642 \u0627\u0644\u0642\u0633\u0645</button></div></div>` : ''}
         <div class="${showInner ? '' : 'hidden'}">
           ${renderProductsTabInner({ ...db, products: filteredProds }, loyalty, sec)}
         </div>
@@ -2115,40 +2115,60 @@
           <div class="max-w-2xl mx-auto saas-card rounded-2xl p-5">
               <h3 class="text-sm font-extrabold text-slate-900 mb-3.5">إضافة منتج جديد</h3>
               <form id="addProdForm" class="space-y-3">
-                <input id="pName" type="text" required placeholder="اسم المنتج" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
-                <input id="pSpecs" type="text" placeholder="مواصفات مختصرة (بطارية، سعة، كفالة...)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+                <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
+                  <label class="block text-[11px] font-black text-blue-900">\u0623\u064a\u0646 \u062a\u0631\u064a\u062f \u0625\u0636\u0627\u0641\u0629 \u0647\u0630\u0627 \u0627\u0644\u0639\u0646\u0635\u0631\u061f</label>
+                  <select id="pTargetType" class="w-full px-3 py-2.5 rounded-xl bg-white border border-blue-300 text-xs font-black text-slate-900">
+                    <option value="store" ${(!state.addPresetType || state.addPresetType === 'other') ? 'selected' : ''}>\ud83d\udcf1 \u0645\u0646\u062a\u062c \u0645\u062a\u062c\u0631 (\u0645\u0648\u0628\u0627\u064a\u0644 / \u0625\u0643\u0633\u0633\u0648\u0627\u0631 / \u0635\u064a\u0627\u0646\u0629)</option>
+                    <option value="alfa" ${state.addPresetType === 'alfa' ? 'selected' : ''}>\ud83d\udd34 \u0628\u0627\u0642\u0629 / \u062e\u062f\u0645\u0629 \u0623\u0644\u0641\u0627 (Alfa)</option>
+                    <option value="touch" ${state.addPresetType === 'touch' ? 'selected' : ''}>\ud83d\udd35 \u0628\u0627\u0642\u0629 / \u062e\u062f\u0645\u0629 \u062a\u0627\u062a\u0634 (Touch)</option>
+                    <option value="ushare" ${state.addPresetType === 'ushare' ? 'selected' : ''}>\ud83c\udf10 \u0628\u0627\u0642\u0629 \u064a\u0648\u0634\u064a\u0631 (Ushare 1323)</option>
+                  </select>
+                </div>
+                <input id="pName" type="text" required placeholder="\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u062a\u062c \u0623\u0648 \u0627\u0644\u0628\u0627\u0642\u0629" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold" />
+                <div id="pNetFields" class="hidden p-3 rounded-xl bg-rose-50/50 border border-rose-200 space-y-2">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <select id="pNetSubType" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold"></select>
+                    <input id="pNetCode" type="text" placeholder="\u0643\u0648\u062f \u0627\u0644\u062a\u0641\u0639\u064a\u0644 (\u0645\u062b\u0627\u0644: \u0623\u0631\u0633\u0644 WA \u0625\u0644\u0649 1050)" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs" />
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input id="pLbpPrice" type="number" step="any" min="0" placeholder="\u0633\u0639\u0631 \u0627\u0644\u0628\u064a\u0639 \u0628\u0627\u0644\u0644\u064a\u0631\u0629 (\u0644.\u0644.) \u2190 $" class="px-3 py-2 rounded-xl bg-white border border-emerald-300 text-xs font-num" />
+                    <input id="pLbpCost" type="number" step="any" min="0" placeholder="\u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 \u0628\u0627\u0644\u0644\u064a\u0631\u0629 (\u0644.\u0644.) \u2190 $" class="px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-num" />
+                  </div>
+                </div>
+                <input id="pSpecs" type="text" placeholder="\u0645\u0648\u0627\u0635\u0641\u0627\u062a \u0645\u062e\u062a\u0635\u0631\u0629 (\u0628\u0637\u0627\u0631\u064a\u0629\u060c \u0633\u0639\u0629\u060c \u0645\u064a\u063a\u0627\u060c \u0623\u064a\u0627\u0645...)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
                 <div class="grid grid-cols-2 gap-2">
                   <select id="pCat" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs">${getStoreCats().map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-                  <select id="pStatus" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs"><option>متوفر</option><option>آخر قطعة</option><option>نفد</option></select>
+                  <select id="pStatus" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs"><option>\u0645\u062a\u0648\u0641\u0631</option><option>\u0622\u062e\u0631 \u0642\u0637\u0639\u0629</option><option>\u0646\u0641\u062f</option></select>
+                </div>
+                <input id="pSubCat" type="text" placeholder="\u0642\u0633\u0645 \u0641\u0631\u0639\u064a / \u0645\u0627\u0631\u0643\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="pPrice" type="number" step="any" min="0.01" required placeholder="\u0627\u0644\u0633\u0639\u0631 ($)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
+                  <input id="pOldPrice" type="number" step="any" min="0" placeholder="\u0642\u0628\u0644 \u0627\u0644\u062e\u0635\u0645 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                  <input id="pPrice" type="number" step="any" min="0.01" required placeholder="السعر ($)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" />
-                  <input id="pOldPrice" type="number" step="any" min="0" placeholder="قبل الخصم (اختياري)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <input id="pCost" type="number" step="any" min="0" placeholder="رأس المال $ (مخفي عن الزبون)" class="px-3 py-2.5 rounded-xl bg-amber-50/70 border border-amber-300 text-xs font-num font-bold text-amber-950" />
-                  <input id="pStock" type="number" step="1" min="0" placeholder="الكمية بالمخزون (اختياري)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
+                  <input id="pCost" type="number" step="any" min="0" placeholder="\u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 $ (\u0645\u062e\u0641\u064a \u0639\u0646 \u0627\u0644\u0632\u0628\u0648\u0646)" class="px-3 py-2.5 rounded-xl bg-amber-50/70 border border-amber-300 text-xs font-num font-bold text-amber-950" />
+                  <input id="pStock" type="number" step="1" min="0" placeholder="\u0627\u0644\u0643\u0645\u064a\u0629 \u0628\u0627\u0644\u0645\u062e\u0632\u0648\u0646 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
                 </div>
                 <div class="flex gap-2">
-                  <input id="pCash" type="text" inputmode="decimal" min="0" required placeholder="الكاش باك ($)" class="flex-1 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
-                  <input id="pCashPct" type="text" inputmode="decimal" value="${loyalty.cashbackPercent}" placeholder="%" title="نسبة الكاش باك %" class="w-16 px-2 py-2.5 rounded-xl bg-white border border-blue-300 text-xs font-num font-bold text-center text-blue-900" /><button type="button" id="autoCalcCashBtn" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-bold whitespace-nowrap">احسب %</button>
+                  <input id="pCash" type="text" inputmode="decimal" min="0" value="0" required placeholder="\u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 ($)" class="flex-1 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
+                  <input id="pCashPct" type="text" inputmode="decimal" value="${loyalty.cashbackPercent}" placeholder="%" title="\u0646\u0633\u0628\u0629 \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 %" class="w-16 px-2 py-2.5 rounded-xl bg-white border border-blue-300 text-xs font-num font-bold text-center text-blue-900" /><button type="button" id="autoCalcCashBtn" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-bold whitespace-nowrap">\u0627\u062d\u0633\u0628 %</button>
                 </div>
                 <label class="flex items-center gap-2 text-xs text-amber-700 font-bold cursor-pointer">
-                  <input id="pFeatured" type="checkbox" class="rounded" /> تثبيت كمنتج مميز في أعلى المتجر (⭐)
+                  <input id="pFeatured" type="checkbox" class="rounded" /> \u062a\u062b\u0628\u064a\u062a \u0643\u0645\u0646\u062a\u062c \u0645\u0645\u064a\u0632 \u0641\u064a \u0623\u0639\u0644\u0649 \u0627\u0644\u0645\u062a\u062c\u0631 (\u2b50)
                 </label>
-                <input id="pImgUrl" type="url" placeholder="رابط الصورة (اختياري)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
+                <input id="pImgUrl" type="url" placeholder="\u0631\u0627\u0628\u0637 \u0627\u0644\u0635\u0648\u0631\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                   <div class="mb-2">
-                    <label class="block text-[11px] font-bold text-slate-600 mb-1">خيارات المنتج — اختياري (مثال: 128GB: 780, 256GB: 860 أو أسود: 25, أبيض: 28):</label>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">\u062e\u064a\u0627\u0631\u0627\u062a \u0627\u0644\u0645\u0646\u062a\u062c \u2014 \u0627\u062e\u062a\u064a\u0627\u0631\u064a (\u0645\u062b\u0627\u0644: 128GB: 780, 256GB: 860):</label>
                     <input id="pVariantsIn" type="text" placeholder="128GB: 780, 256GB: 860" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs" />
                   </div>
-                  <label class="block text-[11px] font-bold text-slate-600">اختر صورة للمنتج من جهازك (تُضغط وتُعاين فوراً):</label>
+                  <label class="block text-[11px] font-bold text-slate-600">\u0627\u062e\u062a\u0631 \u0635\u0648\u0631\u0629 \u0645\u0646 \u062c\u0647\u0627\u0632\u0643 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a):</label>
                   <input id="pImgFile" type="file" accept="image/*" class="w-full text-xs text-slate-600" />
                   <div id="pImgPreviewWrap" class="hidden pt-1">
-                    <img id="pImgPreview" src="" alt="معاينة" class="w-24 h-24 rounded-xl object-cover border border-sky-300 shadow-sm" />
+                    <img id="pImgPreview" src="" alt="\u0645\u0639\u0627\u064a\u0646\u0629" class="w-24 h-24 rounded-xl object-cover border border-sky-300 shadow-sm" />
                   </div>
                 </div>
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 text-white font-bold text-sm">نشر المنتج</button>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 text-white font-bold text-sm">\u0646\u0634\u0631 \u0627\u0644\u0645\u0646\u062a\u062c / \u0627\u0644\u0628\u0627\u0642\u0629</button>
               </form>
           </div>
           ` : `
@@ -2267,17 +2287,81 @@
         else if (!pFileIn?.files[0]) pPrevWrap.classList.add('hidden');
       });
 
+      const pTypeSel = document.getElementById('pTargetType');
+      const pNetBox = document.getElementById('pNetFields');
+      const pNetSubSel = document.getElementById('pNetSubType');
+      const pCatSel = document.getElementById('pCat');
+      const syncAddTarget = () => {
+        if (!pTypeSel) return;
+        const tp = pTypeSel.value;
+        state.addPresetType = tp;
+        const isNet = (tp === 'alfa' || tp === 'touch' || tp === 'ushare');
+        if (pNetBox) pNetBox.classList.toggle('hidden', !isNet);
+        if (pCatSel && isNet) pCatSel.value = '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a';
+        if (pNetSubSel) {
+          if (tp === 'alfa') {
+            pNetSubSel.innerHTML = ADMIN_ALFA_SUBS.filter(x => x.id !== 'all').map(x => `<option value="${x.id}">${x.label}</option>`).join('');
+          } else if (tp === 'touch') {
+            pNetSubSel.innerHTML = ADMIN_TOUCH_SUBS.filter(x => x.id !== 'all').map(x => `<option value="${x.id}">${x.label}</option>`).join('');
+          } else if (tp === 'ushare') {
+            pNetSubSel.innerHTML = '<option value="ushare">\ud83c\udf10 \u064a\u0648\u0634\u064a\u0631 (1323)</option>';
+          }
+        }
+      };
+      pTypeSel?.addEventListener('change', syncAddTarget);
+      syncAddTarget();
+
+      const lbpRate = Number(state.db.settings?.lbpRate) || 89500;
+      document.getElementById('pLbpPrice')?.addEventListener('input', (ev) => {
+        const v = Number(ev.target.value) || 0;
+        if (v > 0) document.getElementById('pPrice').value = (v / lbpRate).toFixed(2);
+      });
+      document.getElementById('pLbpCost')?.addEventListener('input', (ev) => {
+        const v = Number(ev.target.value) || 0;
+        if (v > 0) document.getElementById('pCost').value = (v / lbpRate).toFixed(2);
+      });
+
       document.getElementById('addProdForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
+          const tp = pTypeSel?.value || 'store';
+          let name = document.getElementById('pName').value.trim();
+          let specs = document.getElementById('pSpecs').value.trim();
+          let cat = document.getElementById('pCat').value;
+          const netSub = pNetSubSel?.value || '';
+          const netCode = document.getElementById('pNetCode')?.value.trim() || '';
+          if (tp === 'alfa') {
+            cat = '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a';
+            if (!/alfa|\u0623\u0644\u0641\u0627|\u0627\u0644\u0641\u0627/i.test(name)) name = 'Alfa ' + name;
+            const hints = { weekly_wa: '\u0648\u0627\u062a\u0633\u0627\u0628 \u0648\u0623\u0633\u0628\u0648\u0639\u064a', booster: '\u0628\u0648\u0633\u062a\u0631', night: '\u0644\u064a\u0644\u064a', multi: '\u0634\u0647\u0631\u064a\u0646', go: 'Alfa Go', recharge: '\u062a\u0634\u0631\u064a\u062c' };
+            if (hints[netSub] && !new RegExp(hints[netSub], 'i').test(name + ' ' + specs)) specs = (specs ? specs + ' \u2022 ' : '') + hints[netSub];
+            if (netCode) specs = (specs ? specs + ' \u2022 ' : '') + '\ud83d\udcf2 \u0627\u0644\u062a\u0641\u0639\u064a\u0644: ' + netCode;
+          } else if (tp === 'touch') {
+            cat = '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a';
+            if (!/touch|\u062a\u0627\u062a\u0634|mtc/i.test(name)) name = 'Touch ' + name;
+            const hints = { wa: '\u0648\u0627\u062a\u0633\u0627\u0628', short: '\u0623\u0633\u0628\u0648\u0639\u064a', recharge: '\u062a\u0634\u0631\u064a\u062c' };
+            if (hints[netSub] && !new RegExp(hints[netSub], 'i').test(name + ' ' + specs)) specs = (specs ? specs + ' \u2022 ' : '') + hints[netSub];
+            if (netCode) specs = (specs ? specs + ' \u2022 ' : '') + '\ud83d\udcf2 \u0627\u0644\u062a\u0641\u0639\u064a\u0644: ' + netCode;
+          } else if (tp === 'ushare') {
+            cat = '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a';
+            if (!/ushare|\u064a\u0648\u0634\u064a\u0631/i.test(name)) name = 'Ushare ' + name;
+            if (netCode) specs = (specs ? specs + ' \u2022 ' : '') + '\ud83d\udcf2 \u0627\u0644\u062a\u0641\u0639\u064a\u0644: ' + netCode;
+          }
           let image = document.getElementById('pImgUrl').value.trim();
           const file = document.getElementById('pImgFile').files[0];
           if (file) image = await compressImageFile(file);
+          if (!image) {
+            if (tp === 'alfa') image = ALFA_CARD_IMG;
+            else if (tp === 'touch') image = TOUCH_SVG;
+            else if (tp === 'ushare') image = USHARE_SVG;
+            else image = FALLBACK_PROD_IMG;
+          }
           await adminApi('/api/admin/products', 'POST', {
-            name: document.getElementById('pName').value.trim(),
+            name,
             variants: String(document.getElementById('pVariantsIn')?.value || '').split(/[,\n]+/).map(s => s.trim()).filter(Boolean).map(part => { const m = part.match(/^(.+?)\s*[:=\-]\s*([\d.,]+)$/); return m ? { label: m[1].trim(), price: parseDec(m[2]) } : null; }).filter(v => v && v.label && v.price > 0),
-            specs: document.getElementById('pSpecs').value.trim(),
-            category: document.getElementById('pCat').value,
+            specs,
+            category: cat,
+            subCategory: document.getElementById('pSubCat')?.value.trim() || '',
             status: document.getElementById('pStatus').value,
             price: Number(document.getElementById('pPrice').value),
             oldPrice: Number(document.getElementById('pOldPrice').value) || 0,
@@ -2285,9 +2369,11 @@
             stockQty: document.getElementById('pStock').value !== '' ? Number(document.getElementById('pStock').value) : null,
             cashback: parseDec(document.getElementById('pCash').value),
             featured: document.getElementById('pFeatured').checked,
-            image: image || FALLBACK_PROD_IMG
+            image
           });
-          showToast('تمت إضافة المنتج', 'success');
+          showToast('\u062a\u0645\u062a \u0627\u0644\u0625\u0636\u0627\u0641\u0629 \u0628\u0646\u062c\u0627\u062d \u2713', 'success');
+          if (tp === 'alfa' || tp === 'touch' || tp === 'ushare') state.prodSection = tp;
+          else state.prodSection = 'other';
           await loadAdminState();
         } catch (err) { showToast(err.message, 'error'); }
       });
@@ -2346,53 +2432,90 @@
       document.querySelectorAll('.edit-full-btn').forEach(b => b.addEventListener('click', () => {
         const p = state.db.products.find(x => x.id === b.dataset.editFull);
         if (!p) return;
+        const varStr = Array.isArray(p.variants) ? p.variants.map(v => `${v.label}: ${v.price}`).join(', ') : '';
         openModal(`
           <div class="flex justify-between items-center mb-3">
-            <h3 class="text-base font-extrabold text-slate-900">تعديل المنتج</h3>
-            <button type="button" onclick="closeModal()" class="text-slate-400">✕</button>
+            <h3 class="text-base font-extrabold text-slate-900">\u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0645\u0646\u062a\u062c / \u0627\u0644\u0628\u0627\u0642\u0629</h3>
+            <button type="button" onclick="closeModal()" class="text-slate-400">\u2715</button>
           </div>
           <form id="editProdModalForm" class="space-y-3">
-            <input id="epName" type="text" required value="${escapeHtml(p.name)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm" />
-            <input id="epSpecs" type="text" value="${escapeHtml(p.specs || '')}" placeholder="مواصفات مختصرة" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+            <input id="epName" type="text" required value="${escapeHtml(p.name)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold" />
+            <input id="epSpecs" type="text" value="${escapeHtml(p.specs || '')}" placeholder="\u0645\u0648\u0627\u0635\u0641\u0627\u062a \u0648\u0643\u0648\u062f \u0627\u0644\u062a\u0641\u0639\u064a\u0644" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
             <div class="grid grid-cols-2 gap-2">
               <select id="epCat" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${getStoreCats().map(c => `<option value="${c}" ${p.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
-              <select id="epStatus" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${['متوفر', 'آخر قطعة', 'نفد'].map(s => `<option ${p.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+              <select id="epStatus" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs">${['\u0645\u062a\u0648\u0641\u0631', '\u0622\u062e\u0631 \u0642\u0637\u0639\u0629', '\u0646\u0641\u062f'].map(s => `<option ${p.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
             </div>
-            <div class="grid grid-cols-3 gap-2">
-              <div><label class="text-[11px] text-slate-500">السعر $</label><input id="epPrice" type="number" step="any" min="0.01" required value="${p.price}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
-              <div><label class="text-[11px] text-slate-500">قبل الخصم $</label><input id="epOld" type="number" step="any" min="0" value="${p.oldPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
-              <div><label class="text-[11px] text-slate-500">الكاش باك $</label><input id="epCash" type="text" inputmode="decimal" min="0" value="${p.cashback || 0}" class="w-full px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold" /></div><div><label class="text-[11px] text-blue-700 font-bold">نسبة الكاش %</label><input id="epCashPct" type="text" inputmode="decimal" value="${p.price > 0 ? Number(((Number(p.cashback||0)/Number(p.price))*100).toFixed(2)) : 0}" placeholder="مثال: 1.5" class="w-full px-2.5 py-2 rounded-xl bg-blue-50 border border-blue-300 text-sm font-num font-bold text-blue-900" /></div>
+            <input id="epSubCat" type="text" value="${escapeHtml(p.subCategory || '')}" placeholder="\u0642\u0633\u0645 \u0641\u0631\u0639\u064a / \u0645\u0627\u0631\u0643\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div><label class="text-[11px] text-slate-500">\u0627\u0644\u0633\u0639\u0631 $</label><input id="epPrice" type="number" step="any" min="0.01" required value="${p.price}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
+              <div><label class="text-[11px] text-slate-500">\u0642\u0628\u0644 \u0627\u0644\u062e\u0635\u0645 $</label><input id="epOld" type="number" step="any" min="0" value="${p.oldPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
+              <div><label class="text-[11px] text-slate-500">\u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 $</label><input id="epCash" type="text" inputmode="decimal" min="0" value="${p.cashback || 0}" class="w-full px-2.5 py-2 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold" /></div>
+              <div><label class="text-[11px] text-blue-700 font-bold">\u0646\u0633\u0628\u0629 \u0627\u0644\u0643\u0627\u0634 %</label><input id="epCashPct" type="text" inputmode="decimal" value="${p.price > 0 ? Number(((Number(p.cashback||0)/Number(p.price))*100).toFixed(2)) : 0}" class="w-full px-2.5 py-2 rounded-xl bg-blue-50 border border-blue-300 text-sm font-num font-bold text-blue-900" /></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
-              <div><label class="text-[11px] text-amber-700 font-bold">رأس المال $ (مخفي)</label><input id="epCost" type="number" step="any" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-sm font-num font-bold" /></div>
-              <div><label class="text-[11px] text-slate-500">الكمية بالمخزون</label><input id="epStock" type="number" step="1" min="0" value="${p.stockQty ?? ''}" placeholder="غير محدد" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
+              <div><label class="text-[11px] text-amber-700 font-bold">\u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 $ (\u0645\u062e\u0641\u064a)</label><input id="epCost" type="number" step="any" min="0" value="${p.costPrice || 0}" class="w-full px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-sm font-num font-bold" /></div>
+              <div><label class="text-[11px] text-slate-500">\u0627\u0644\u0643\u0645\u064a\u0629 \u0628\u0627\u0644\u0645\u062e\u0632\u0648\u0646</label><input id="epStock" type="number" step="1" min="0" value="${p.stockQty ?? ''}" placeholder="\u063a\u064a\u0631 \u0645\u062d\u062f\u062f" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-num" /></div>
+            </div>
+            <input id="epVariants" type="text" value="${escapeHtml(varStr)}" placeholder="\u062e\u064a\u0627\u0631\u0627\u062a (\u0645\u062b\u0627\u0644: 128GB: 780, 256GB: 860)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs" />
+            <div class="space-y-1.5">
+              <input id="epImgUrl" type="text" value="${escapeHtml(p.image && !String(p.image).startsWith('data:') ? p.image : '')}" placeholder="\u0631\u0627\u0628\u0637 \u0627\u0644\u0635\u0648\u0631\u0629 (\u0623\u0648 \u0627\u062e\u062a\u0631 \u0634\u0639\u0627\u0631 \u0623\u062f\u0646\u0627\u0647)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-logo="alfa" class="ep-logo-btn px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">\u0634\u0639\u0627\u0631 Alfa</button>
+                <button type="button" data-logo="touch" class="ep-logo-btn px-2.5 py-1 rounded-lg bg-sky-50 text-blue-700 border border-sky-200 text-[11px] font-bold">\u0634\u0639\u0627\u0631 Touch</button>
+                <button type="button" data-logo="ushare" class="ep-logo-btn px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 text-[11px] font-bold">\u0634\u0639\u0627\u0631 Ushare</button>
+              </div>
+              <input id="epImgFile" type="file" accept="image/*" class="w-full text-xs text-slate-600" />
             </div>
             <label class="flex items-center gap-2 text-xs text-amber-700 font-bold cursor-pointer">
-              <input id="epFeat" type="checkbox" ${p.featured ? 'checked' : ''} class="rounded" /> منتج مميز (⭐)
+              <input id="epFeat" type="checkbox" ${p.featured ? 'checked' : ''} class="rounded" /> \u0645\u0646\u062a\u062c \u0645\u0645\u064a\u0632 (\u2b50)
             </label>
-            <input id="epImgFile" type="file" accept="image/*" class="w-full text-xs text-slate-600" />
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-700 text-white font-bold text-sm">حفظ التعديلات</button>
+            <div class="flex gap-2">
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-700 text-white font-bold text-sm">\u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644\u0627\u062a</button>
+              <button type="button" id="epDupBtn" class="px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs">\ud83d\udccb \u062d\u0641\u0638 \u0643\u062c\u062f\u064a\u062f</button>
+            </div>
           </form>
         `);
+        let epPresetLogo = '';
+        document.querySelectorAll('.ep-logo-btn').forEach(lb => lb.addEventListener('click', () => {
+          epPresetLogo = lb.dataset.logo === 'alfa' ? ALFA_CARD_IMG : lb.dataset.logo === 'touch' ? TOUCH_SVG : USHARE_SVG;
+          showToast('\u062a\u0645 \u062a\u062d\u062f\u064a\u062f \u0627\u0644\u0634\u0639\u0627\u0631 \u2713', 'success');
+        }));
+        const buildEditPayload = async () => {
+          const payload = {
+            name: document.getElementById('epName').value.trim(),
+            specs: document.getElementById('epSpecs').value.trim(),
+            category: document.getElementById('epCat').value,
+            subCategory: document.getElementById('epSubCat').value.trim(),
+            status: document.getElementById('epStatus').value,
+            price: Number(document.getElementById('epPrice').value),
+            oldPrice: Number(document.getElementById('epOld').value) || 0,
+            costPrice: Number(document.getElementById('epCost').value) || 0,
+            stockQty: document.getElementById('epStock').value !== '' ? Number(document.getElementById('epStock').value) : null,
+            cashback: parseDec(document.getElementById('epCash').value),
+            featured: document.getElementById('epFeat').checked,
+            variants: String(document.getElementById('epVariants')?.value || '').split(/[,\n]+/).map(s => s.trim()).filter(Boolean).map(part => { const m = part.match(/^(.+?)\s*[:=\-]\s*([\d.,]+)$/); return m ? { label: m[1].trim(), price: parseDec(m[2]) } : null; }).filter(v => v && v.label && v.price > 0)
+          };
+          const file = document.getElementById('epImgFile').files[0];
+          const urlVal = document.getElementById('epImgUrl')?.value.trim();
+          if (file) payload.image = await compressImageFile(file);
+          else if (epPresetLogo) payload.image = epPresetLogo;
+          else if (urlVal) payload.image = urlVal;
+          return payload;
+        };
         document.getElementById('editProdModalForm').addEventListener('submit', async (e) => {
           e.preventDefault();
           try {
-            const payload = {
-              name: document.getElementById('epName').value.trim(),
-              specs: document.getElementById('epSpecs').value.trim(),
-              category: document.getElementById('epCat').value,
-              status: document.getElementById('epStatus').value,
-              price: Number(document.getElementById('epPrice').value),
-              oldPrice: Number(document.getElementById('epOld').value) || 0,
-              costPrice: Number(document.getElementById('epCost').value) || 0,
-              stockQty: document.getElementById('epStock').value !== '' ? Number(document.getElementById('epStock').value) : null,
-              cashback: parseDec(document.getElementById('epCash').value),
-              featured: document.getElementById('epFeat').checked
-            };
-            const file = document.getElementById('epImgFile').files[0];
-            if (file) payload.image = await compressImageFile(file);
+            const payload = await buildEditPayload();
             await adminApi(`/api/admin/products/${encodeURIComponent(p.id)}`, 'PATCH', payload);
-            closeModal(); showToast('تم تحديث المنتج', 'success'); await loadAdminState();
+            closeModal(); showToast('\u062a\u0645 \u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0645\u0646\u062a\u062c \u2713', 'success'); await loadAdminState();
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+        document.getElementById('epDupBtn')?.addEventListener('click', async () => {
+          try {
+            const payload = await buildEditPayload();
+            if (!payload.image) payload.image = p.image || FALLBACK_PROD_IMG;
+            await adminApi('/api/admin/products', 'POST', payload);
+            closeModal(); showToast('\u062a\u0645\u062a \u0625\u0636\u0627\u0641\u0629 \u0646\u0633\u062e\u0629 \u062c\u062f\u064a\u062f\u0629 \u2713', 'success'); await loadAdminState();
           } catch (err) { showToast(err.message, 'error'); }
         });
       }));
@@ -3947,6 +4070,8 @@
         finally { supBtn.disabled = false; supBtn.textContent = '\ud83d\udd04 \u0641\u062d\u0635 \u0648\u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0645\u062e\u0632\u0648\u0646 \u0645\u0646 \u0627\u0644\u0645\u0648\u0642\u0639'; }
         return;
       }
+      const qaSec = e.target.closest('.quick-add-sec-btn');
+      if (qaSec) { state.addPresetType = qaSec.dataset.quickAdd || 'store'; state.prodSection = 'add'; render(); return; }
       const pSec = e.target.closest('.prod-sec-btn');
       if (pSec) {
         const targetSec = pSec.dataset.prodSec || '';
@@ -4055,8 +4180,8 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=58"></script>
-  <script src="v36_debts.js?v=58"></script>
-  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=58').catch(()=>{});}</script>
+  <script src="v30_admin.js?v=59"></script>
+  <script src="v36_debts.js?v=59"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=59').catch(()=>{});}</script>
 </body>
 </html>
