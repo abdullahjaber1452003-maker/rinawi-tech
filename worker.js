@@ -334,7 +334,7 @@ function buildCustomerBundle(db, customer) {
     orders: db.orders.filter(o => o.customerPhone === customer.phone).slice(0, 20),
     subscriptions: db.subscriptions
       .filter(s => s.customerPhone === customer.phone)
-      .map(s => ({ id: s.id, planName: s.planName, price: s.price, activationCode: s.activationCode, smsTo: s.smsTo || '1323', startDate: s.startDate, expiresAt: s.expiresAt, status: s.status || 'active' }))
+      .map(s => ({ id: s.id, planName: s.planName, price: s.price, activationCode: s.activationCode, smsTo: s.smsTo || '1323', startDate: s.startDate, expiresAt: s.expiresAt, status: s.status || 'active', expiresAtTs: s.expiresAtTs || null, durationDays: s.durationDays || 30 }))
       .slice(0, 10),
   };
 }
@@ -529,10 +529,11 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
         const reqUseBal = Math.max(0, Number(Number(body.useBalanceAmount || 0).toFixed(2)));
         const availBal = Math.max(0, Number(customer.balance) || 0);
         const isAccItem = (i) => {
-          const cat = String(i?.category || '');
+          const cat = String(i?.category || '').trim();
           const txt = String(i?.name || '');
-          if (/تشريج|إنترنت|انترنت|alfa|ألفا|الفا|touch|تاتش|ushare|يوشير|mtc/i.test(cat + ' ' + txt)) return false;
-          return /إكسسوار|اكسسوار|accessor/i.test(cat);
+          if (cat === '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a') return false;
+          if (!cat && /^(alfa|touch|ushare|\u0623\u0644\u0641\u0627|\u062a\u0627\u062a\u0634|\u064a\u0648\u0634\u064a\u0631)/i.test(txt)) return false;
+          return true;
         };
         const accessoriesTotal = Number(items.filter(isAccItem).reduce((s, i) => s + i.price * i.qty, 0).toFixed(2));
         const paidFromBalance = accessoriesTotal > 0 ? Math.min(reqUseBal, availBal, accessoriesTotal) : 0;
@@ -1525,7 +1526,8 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           if (!phone || !planName) return json({ error: 'يرجى اختيار الزبون والخدمة' }, 400);
 
           const startDate = todayISO();
-          const expiresAt = new Date(Date.now() + durationDays * 86400000).toISOString().slice(0, 10);
+          const expiresAtTs = Date.now() + durationDays * 86400000;
+          const expiresAt = new Date(expiresAtTs).toISOString().slice(0, 10);
           const sub = {
             id: 'SUB-' + Math.floor(1000 + Math.random() * 9000),
             customerPhone: phone,

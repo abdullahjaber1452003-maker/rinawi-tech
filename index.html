@@ -50,7 +50,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-10 h-10 rounded-full border border-sky-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v58</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v60</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -77,6 +77,7 @@
     </div>
   </header>
 
+  <div id="ushareTopTimerWrap" class="max-w-5xl mx-auto px-4 pt-3 empty:hidden"></div>
   <main id="appMain" class="max-w-5xl mx-auto px-4 pt-5 pb-28 min-h-[calc(100vh-5rem)]"></main>
 
   <!-- Crisp Light Bottom Navigation -->
@@ -113,7 +114,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '58';
+    const APP_VERSION = '60';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -313,9 +314,10 @@
     }
     function isAccessoryItem(item) {
       const cat = String(item?.category || '').trim();
-      const txt = String((item?.name || '') + ' ' + (item?.specs || '')).toLowerCase();
-      if (/تشريج|إنترنت|انترنت|alfa|ألفا|الفا|touch|تاتش|ushare|يوشير|mtc/i.test(cat + ' ' + txt)) return false;
-      return /إكسسوار|اكسسوار|accessor/i.test(cat);
+      const txt = String(item?.name || '');
+      if (cat === '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a') return false;
+      if (!cat && /^(alfa|touch|ushare|\u0623\u0644\u0641\u0627|\u062a\u0627\u062a\u0634|\u064a\u0648\u0634\u064a\u0631)/i.test(txt)) return false;
+      return true;
     }
     function getCartAccTotal() {
       return Number((state.cart || []).reduce((s, i) => {
@@ -908,7 +910,7 @@
               if (!state.data?.customer) return '';
               const accTotal = getCartAccTotal();
               if (accTotal <= 0) {
-                return `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-bold text-center">ℹ️ رصيد الكاش باك مخصّص للصرف على الإكسسوارات فقط (لا يُستخدم للتشريجات)</div>`;
+                return `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-bold text-center">\u2139\ufe0f \u0631\u0635\u064a\u062f \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 \u0645\u062e\u0635\u0651\u0635 \u0644\u0644\u0645\u0646\u062a\u062c\u0627\u062a \u0648\u0627\u0644\u062e\u062f\u0645\u0627\u062a \u0648\u0644\u064a\u0633 \u0644\u0628\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0634\u0631\u064a\u062c</div>`;
               }
               const bal = Number(state.data.customer.balance) || 0;
               const maxUse = Math.min(bal, accTotal);
@@ -1148,7 +1150,8 @@
       const ushareCardHtml = mySubs.length ? `
         <div id="ushareSubCard" class="space-y-2.5">
           ${mySubs.map(s => {
-            const left = Math.ceil((new Date(s.expiresAt + 'T23:59:59').getTime() - Date.now()) / 86400000);
+            const targetTs = Number(s.expiresAtTs) || new Date(s.expiresAt + 'T23:59:59').getTime();
+            const left = Math.ceil((targetTs - Date.now()) / 86400000);
             const expiring = left <= 1;
             const smsTarget = s.smsTo || '1323';
             return `
@@ -1288,7 +1291,7 @@
           ${(() => {
             if (!state.data?.customer || out) return '';
             if (!isAccessoryItem(p)) {
-              return `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-bold text-center">ℹ️ رصيد الكاش باك مخصّص للصرف على الإكسسوارات فقط (لا يُستخدم للتشريجات أو غيرها)</div>`;
+              return `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-bold text-center">\u2139\ufe0f \u0631\u0635\u064a\u062f \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 \u0645\u062e\u0635\u0651\u0635 \u0644\u0644\u0645\u0646\u062a\u062c\u0627\u062a \u0648\u0627\u0644\u062e\u062f\u0645\u0627\u062a \u0648\u0644\u064a\u0633 \u0644\u0628\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0634\u0631\u064a\u062c</div>`;
             }
             const bal = Number(state.data.customer.balance) || 0;
             const maxUse = Math.min(bal, Number(p.price) || 0);
@@ -2033,8 +2036,44 @@
     }
     document.getElementById('modalOverlay').addEventListener('click', (e) => { if (e.target.id === 'modalOverlay') closeModal(); });
 
+    function renderTopUshareTimer() {
+      const wrap = document.getElementById('ushareTopTimerWrap');
+      if (!wrap) return;
+      const subs = (state.session && state.data.customer && Array.isArray(state.data.subscriptions)) ? state.data.subscriptions : [];
+      if (!subs.length) { wrap.innerHTML = ''; return; }
+      const s = subs.slice().sort((a, b) => (Number(a.expiresAtTs) || new Date(a.expiresAt + 'T23:59:59').getTime()) - (Number(b.expiresAtTs) || new Date(b.expiresAt + 'T23:59:59').getTime()))[0];
+      const ts = Number(s.expiresAtTs) || new Date(s.expiresAt + 'T23:59:59').getTime();
+      const diff = ts - Date.now();
+      const urgent = diff <= 3 * 86400000;
+      wrap.innerHTML = `
+        <div class="rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm border ${urgent ? 'bg-rose-600 text-white border-rose-700' : 'bg-gradient-to-l from-blue-900 to-sky-700 text-white border-blue-800'}">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-black truncate">\ud83d\udce1 ${escapeHtml(s.planName)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="liveUshareCountdown" data-ts="${ts}" class="font-num text-xs sm:text-sm font-black bg-black/20 px-2.5 py-1 rounded-xl">...</span>
+            ${urgent ? `<button type="button" data-renew-plan="${escapeHtml(s.planName)}" data-renew-price="${Number(s.price) || 0}" class="cust-renew-ushare-btn px-2.5 py-1 rounded-xl bg-white text-rose-700 text-[11px] font-black">\u062a\u062c\u062f\u064a\u062f</button>` : ''}
+          </div>
+        </div>
+      `;
+      tickUshareCountdown();
+    }
+    function tickUshareCountdown() {
+      const el = document.getElementById('liveUshareCountdown');
+      if (!el) return;
+      const ts = Number(el.dataset.ts) || 0;
+      const diff = ts - Date.now();
+      if (diff <= 0) { el.textContent = '\u0627\u0646\u062a\u0647\u0649 \u0627\u0644\u0627\u0634\u062a\u0631\u0627\u0643!'; return; }
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const sec = Math.floor((diff % 60000) / 1000);
+      el.textContent = `${d} \u064a\u0648\u0645 : ${String(h).padStart(2,'0')} \u0633 : ${String(m).padStart(2,'0')} \u062f : ${String(sec).padStart(2,'0')} \u062b`;
+    }
+    setInterval(tickUshareCountdown, 1000);
     function renderApp() {
       renderBanner();
+      renderTopUshareTimer();
       const hn = document.getElementById('hdrShopName');
       const ht = document.getElementById('hdrShopTag');
       if (hn && state.data.settings?.shopName) hn.textContent = state.data.settings.shopName;
@@ -2206,7 +2245,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=58').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=60').catch(() => {});
       });
     }
 
@@ -2233,6 +2272,6 @@
       }
     });
   </script>
-  <script src="v30_customer.js?v=58"></script>
+  <script src="v30_customer.js?v=60"></script>
 </body>
 </html>
