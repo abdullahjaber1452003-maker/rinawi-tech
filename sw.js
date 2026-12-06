@@ -1,6 +1,5 @@
-const CACHE_NAME = 'rinawi-pwa-v60';
+const CACHE_NAME = 'rinawi-pwa-v61';
 const SHELL_ASSETS = [
-  './config.js',
   './assets/logo.png',
   './assets/logo-192.png',
   './assets/logo-512.png',
@@ -33,17 +32,30 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('version.json')) return;
 
-  // Network-first so updates always appear immediately; fallback to cache offline
+  const isDocOrCode = req.mode === 'navigate' || /\.(html|js|json)$/i.test(url.pathname) || url.pathname.endsWith('/');
+  if (isDocOrCode) {
+    event.respondWith(
+      fetch(req, { cache: 'no-store' })
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic' && req.mode !== 'navigate') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req))
+    caches.match(req).then((cached) => cached || fetch(req).then((res) => {
+      if (res && res.status === 200 && res.type === 'basic') {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+      }
+      return res;
+    }))
   );
 });
 
