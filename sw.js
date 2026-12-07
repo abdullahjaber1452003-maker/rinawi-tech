@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rinawi-pwa-v63';
+const CACHE_NAME = 'rinawi-pwa-v64';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

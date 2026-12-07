@@ -194,6 +194,18 @@ function ensureSettingsDefaults(db) {
   if (!db.settings.subCategories || typeof db.settings.subCategories !== 'object') db.settings.subCategories = {};
   if (!Array.isArray(db.settings.staffPins)) db.settings.staffPins = [];
   if (!db.settings.lbpRate || Number(db.settings.lbpRate) <= 0) db.settings.lbpRate = 89500;
+  if (!db.settings.delivery || typeof db.settings.delivery !== 'object') {
+    db.settings.delivery = {
+      enabled: true,
+      shopLat: '',
+      shopLng: '',
+      zones: [
+        { id: 'near', label: '\u0642\u0631\u064a\u0628 (0\u20135 \u0643\u0645)', maxKm: 5, feeUsd: 2, costUsd: 1.5 },
+        { id: 'mid', label: '\u0645\u062a\u0648\u0633\u0637 (5\u201315 \u0643\u0645)', maxKm: 15, feeUsd: 3, costUsd: 2.5 },
+        { id: 'far', label: '\u0628\u0639\u064a\u062f (+15 \u0643\u0645)', maxKm: 999, feeUsd: 5, costUsd: 4 }
+      ]
+    };
+  }
   return db;
 }
 
@@ -523,7 +535,11 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           };
         });
 
-        const total = Number(items.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2));
+        const deliv = body.delivery && body.delivery.mode === 'delivery' ? body.delivery : null;
+        const deliveryFee = deliv ? Math.max(0, Number(deliv.feeUsd) || 0) : 0;
+        const deliveryCost = deliv ? Math.max(0, Number(deliv.costUsd) || 0) : 0;
+        const subtotal = Number(items.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2));
+        const total = Number((subtotal + deliveryFee).toFixed(2));
         const totalCashback = Number(items.reduce((s, i) => s + i.cashback * i.qty, 0).toFixed(2));
 
         const reqUseBal = Math.max(0, Number(Number(body.useBalanceAmount || 0).toFixed(2)));
@@ -1079,9 +1095,22 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           const target = String(body.target || '__IMPORTED__');
           if (val === 0) return json({ error: '\u0623\u062f\u062e\u0644 \u0642\u064a\u0645\u0629 \u0635\u062d\u064a\u062d\u0629 \u0644\u0644\u0632\u064a\u0627\u062f\u0629' }, 400);
           const matchTarget = (p) => {
-            const isNet = p.category === '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a' || /ushare|\u064a\u0648\u0634\u064a\u0631|alfa|\u0623\u0644\u0641\u0627|\u0627\u0644\u0641\u0627|touch|\u062a\u0627\u062a\u0634|mtc/i.test((p.name || '') + ' ' + (p.specs || ''));
+            const n = String(p?.name || '');
+            const txt = n + ' ' + String(p?.specs || '');
+            const isUsh = /ushare|\u064a\u0648\u0634\u064a\u0631/i.test(txt);
+            const isAlfa = /alfa|\u0623\u0644\u0641\u0627|\u0627\u0644\u0641\u0627/i.test(txt) && !isUsh;
+            const isTouch = /touch|\u062a\u0627\u062a\u0634|mtc/i.test(txt);
+            const isNet = p.category === '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a' || isUsh || isAlfa || isTouch;
             if (target === '__IMPORTED__') return !isNet && /thetechfreaks\.store/i.test(String(p.image || ''));
             if (target === '__STORE_ONLY__') return !isNet;
+            if (target === '__ALFA__') return isAlfa;
+            if (target === '__ALFA_GIFT__') return isAlfa && !/alfa\s*go|\u0623\u0644\u0641\u0627 \u062c\u0648|night|5x5|\u0644\u064a\u0644|booster|20\s*min|20\s*\u062f\u0642\u064a\u0642\u0629|unlimited|\u0633\u0627\u0639\u062a\u064a\u0646|3 \u0623\u0634\u0647\u0631|\u0634\u0647\u0631\u064a\u0646|weekly|\u0623\u0633\u0628\u0648\u0639\u064a|whatsapp|\u0648\u0627\u062a\u0633\u0627\u0628/i.test(txt) && !(/\u062a\u0634\u0631\u064a\u062c|voucher|recharge/i.test(n) && !/gb|mb/i.test(n));
+            if (target === '__ALFA_BOOSTER__') return isAlfa && /booster|20\s*min|20\s*\u062f\u0642\u064a\u0642\u0629|\u062f\u0642\u0627\u0626\u0642|unlimited|\u0633\u0627\u0639\u062a\u064a\u0646/i.test(txt) && !/night|\u0644\u064a\u0644/i.test(txt);
+            if (target === '__ALFA_RECHARGE__') return isAlfa && /\u062a\u0634\u0631\u064a\u062c|voucher|recharge|\u0631\u0635\u064a\u062f/i.test(n) && !/gb|mb/i.test(n);
+            if (target === '__TOUCH__') return isTouch;
+            if (target === '__TOUCH_MAGIC__') return isTouch && !/whatsapp|\u0648\u0627\u062a\u0633\u0627\u0628|daily|2-days|4-days|weekly|\u064a\u0648\u0645\u064a|\u0623\u0633\u0628\u0648\u0639\u064a|\u064a\u0648\u0645\u064a\u0646|4 \u0623\u064a\u0627\u0645/i.test(txt) && !(/\u062a\u0634\u0631\u064a\u062c|voucher|recharge/i.test(n) && !/gb|mb/i.test(n));
+            if (target === '__TOUCH_RECHARGE__') return isTouch && /\u062a\u0634\u0631\u064a\u062c|voucher|recharge|\u0631\u0635\u064a\u062f/i.test(n) && !/gb|mb/i.test(n);
+            if (target === '__USHARE__') return isUsh;
             return p.category === target;
           };
           let updated = 0;

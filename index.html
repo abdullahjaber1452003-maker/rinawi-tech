@@ -50,7 +50,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-10 h-10 rounded-full border border-sky-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v63</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-num font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">Rinawi Tech</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v64</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -114,7 +114,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '63';
+    const APP_VERSION = '64';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -315,6 +315,26 @@
           </div>
         </button>
       `;
+    }
+function getDeliveryCfg() {
+      const d = state.data.settings?.delivery;
+      const defZones = [
+        { id: 'near', label: '\u0642\u0631\u064a\u0628 (0\u20135 \u0643\u0645)', maxKm: 5, feeUsd: 2, costUsd: 1.5 },
+        { id: 'mid', label: '\u0645\u062a\u0648\u0633\u0637 (5\u201315 \u0643\u0645)', maxKm: 15, feeUsd: 3, costUsd: 2.5 },
+        { id: 'far', label: '\u0628\u0639\u064a\u062f (+15 \u0643\u0645)', maxKm: 999, feeUsd: 5, costUsd: 4 }
+      ];
+      return {
+        enabled: d?.enabled !== false,
+        shopLat: Number(d?.shopLat) || 0,
+        shopLng: Number(d?.shopLng) || 0,
+        zones: Array.isArray(d?.zones) && d.zones.length ? d.zones : defZones
+      };
+    }
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371, toRad = x => x * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
     function isAccessoryItem(item) {
       const cat = String(item?.category || '').trim();
@@ -819,7 +839,7 @@
       renderApp();
     }
 
-    async function submitDirectOrder(items, customWaMsg, openWhatsAppImmediately = false, useBalanceAmount = 0) {
+    async function submitDirectOrder(items, customWaMsg, openWhatsAppImmediately = false, useBalanceAmount = 0, delivery = null) {
       if (!state.session?.phone || !state.session?.token) {
         openAuthModal('سجّل دخولك أو أنشئ حسابك مجاناً لإرسال الطلب وحفظ رصيد الكاش باك على بطاقتك');
         return false;
@@ -831,7 +851,7 @@
             'Content-Type': 'application/json',
             'X-Session-Token': state.session.token
           },
-          body: JSON.stringify({ phone: state.session.phone, items, useBalanceAmount })
+          body: JSON.stringify({ phone: state.session.phone, items, useBalanceAmount, delivery })
         });
         if (res.ok && res.order?.id) {
           const ord = res.order;
@@ -1367,6 +1387,39 @@
         const pv = document.getElementById('modalProdPriceVal');
         if (pv) pv.textContent = formatUSD(curPrice());
       }));
+      let prodDlvState = { mode: 'pickup', zoneIdx: 0, distanceKm: null };
+      const dCfgM = getDeliveryCfg();
+      const syncProdDlvUI = () => {
+        const z = dCfgM.zones[prodDlvState.zoneIdx] || dCfgM.zones[0];
+        const fee = prodDlvState.mode === 'delivery' ? (Number(z?.feeUsd) || 0) : 0;
+        const totEl = document.getElementById('prodDlvTotalLine');
+        if (totEl) totEl.innerHTML = `<span>\u0627\u0644\u0645\u062c\u0645\u0648\u0639 \u0645\u0639 \u0627\u0644\u062f\u064a\u0644\u064a\u0641\u0631\u064a:</span><span class="font-num">${formatPrice(curPrice() + fee)}</span>`;
+      };
+      document.querySelectorAll('.dlv-mode-btn').forEach(mb => mb.addEventListener('click', () => {
+        prodDlvState.mode = mb.dataset.dlvMode;
+        document.querySelectorAll('.dlv-mode-btn').forEach(x => x.className = 'dlv-mode-btn py-1.5 rounded-lg text-[11px] font-black ' + (x.dataset.dlvMode === prodDlvState.mode ? 'bg-blue-700 text-white' : 'text-slate-600'));
+        document.getElementById('prodDlvZonesBox')?.classList.toggle('hidden', prodDlvState.mode !== 'delivery');
+        syncProdDlvUI();
+      }));
+      document.querySelectorAll('.dlv-zone-btn').forEach(zb => zb.addEventListener('click', () => {
+        prodDlvState.zoneIdx = Number(zb.dataset.dlvZi) || 0;
+        document.querySelectorAll('.dlv-zone-btn').forEach(x => x.className = 'dlv-zone-btn p-2 rounded-xl border text-center transition ' + (Number(x.dataset.dlvZi) === prodDlvState.zoneIdx ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-700 border-slate-200'));
+        syncProdDlvUI();
+      }));
+      document.getElementById('prodDlvGpsBtn')?.addEventListener('click', () => {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(pos => {
+          const km = haversineKm(dCfgM.shopLat, dCfgM.shopLng, pos.coords.latitude, pos.coords.longitude);
+          prodDlvState.distanceKm = Number(km.toFixed(1));
+          const zi = dCfgM.zones.findIndex(z => km <= (Number(z.maxKm) || 999));
+          prodDlvState.zoneIdx = zi >= 0 ? zi : dCfgM.zones.length - 1;
+          document.querySelectorAll('.dlv-zone-btn').forEach(x => x.className = 'dlv-zone-btn p-2 rounded-xl border text-center transition ' + (Number(x.dataset.dlvZi) === prodDlvState.zoneIdx ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-700 border-slate-200'));
+          showToast(`\u0627\u0644\u0645\u0633\u0627\u0641\u0629 \u0627\u0644\u0645\u0642\u062f\u0651\u0631\u0629: ${prodDlvState.distanceKm} \u0643\u0645`, 'info');
+          syncProdDlvUI();
+        });
+      });
+      syncProdDlvUI();
+
       document.getElementById('modalOrderNowBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('modalOrderNowBtn');
         const finalPrice = curPrice();
@@ -2249,7 +2302,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=63').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=64').catch(() => {});
       });
     }
 
@@ -2276,6 +2329,6 @@
       }
     });
   </script>
-  <script src="v30_customer.js?v=63"></script>
+  <script src="v30_customer.js?v=64"></script>
 </body>
 </html>
