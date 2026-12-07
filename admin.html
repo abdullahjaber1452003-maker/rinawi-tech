@@ -56,7 +56,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '66';
+    const APP_VERSION = '67';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -2231,11 +2231,6 @@
                         <button type="button" data-edit-full="${p.id}" class="edit-full-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-blue-700 text-[10px] font-bold">\u270e</button>
                         <button type="button" data-del-p="${p.id}" class="del-p-btn px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold">\u2715</button>
                       </div>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-                      <button type="button" data-del-p="${p.id}" class="del-p-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">حذف</button>
                     </div>
                   </div>
                 `).join('')}
