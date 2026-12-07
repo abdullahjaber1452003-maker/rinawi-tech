@@ -55,7 +55,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-10 h-10 rounded-full border border-sky-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v71</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v72</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -119,7 +119,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '71';
+    const APP_VERSION = '72';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1432,7 +1432,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
           b.className = 'prod-var-btn px-3 py-1.5 rounded-xl border text-xs font-extrabold transition ' + (bi === i ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-400');
         });
         const pv = document.getElementById('modalProdPriceVal');
-        if (pv) pv.textContent = formatUSD(curPrice());
+        if (pv) pv.textContent = formatPrice(curPrice()); if (typeof syncProdDlvUI === "function") syncProdDlvUI();
       }));
       let prodDlvState = { mode: 'pickup', zoneIdx: 0, distanceKm: null };
       const dCfgM = getDeliveryCfg();
@@ -1594,7 +1594,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
           });
           if (!activeUses.size && p.featured) score += 2;
           return { p, score, reasons };
-        }).filter(x => !activeUses.size || x.score > 1).sort((a, b) => b.score - a.score || (Number(a.p.price) - Number(b.p.price))).slice(0, 4);
+        }).filter(x => x.score >= 1).sort((a, b) => b.score - a.score || (Number(a.p.price) - Number(b.p.price))).slice(0, 4);
 
         const chosenTxt = (freeQuery.trim() ? freeQuery.trim() + ' — ' : '') + (Array.from(activeUses).map(u => useLabelMap[u] || u).join('، ') || 'استخدام عام');
         const budTxt = (BUDGETS.find(b => b.id === budget) || BUDGETS[0]).label;
@@ -1708,8 +1708,8 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                 <div class="min-w-0">
                   <div class="text-xs font-extrabold text-white truncate">${escapeHtml(fp.name)}</div>
                   <div class="flex items-baseline gap-1.5 mt-0.5">
-                    <span class="font-num text-sm font-black text-amber-300">${formatUSD(fp.price)}</span>
-                    ${Number(fp.oldPrice) > Number(fp.price) ? `<span class="font-num text-[10px] line-through text-sky-200">${formatUSD(fp.oldPrice)}</span>` : ''}
+                    <span class="font-num text-sm font-black text-amber-300">${formatPrice(fp.price)}</span>
+                    ${Number(fp.oldPrice) > Number(fp.price) ? `<span class="font-num text-[10px] line-through text-sky-200">${formatPrice(fp.oldPrice)}</span>` : ''}
                   </div>
                 </div>
               </button>
@@ -1811,13 +1811,12 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       return `
         <section class="space-y-3 fade-in">
           ${(state.data.settings?.ui?.showFlashDeals !== false) ? flashHtml : ''}
-          <div class="rounded-2xl p-3.5 bg-gradient-to-l from-indigo-700 via-blue-700 to-sky-600 text-white shadow-md flex items-center justify-between gap-3">
+          ${(state.data.settings?.ui?.showDeviceAdvisor !== false) ? `<div class="rounded-2xl p-3.5 bg-gradient-to-l from-indigo-700 via-blue-700 to-sky-600 text-white shadow-md flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="text-xs sm:text-sm font-black">🎯 محتار بأي لابتوب أو موبايل تختار؟</div>
               <div class="text-[11px] text-sky-100">أخبرنا شو استخدامك أو برامجك (هندسة، برمجة، دراسة، تصوير...) ونرشّحلك الأنسب من متجرنا</div>
             </div>
-            <button type="button" id="openDeviceAdvisorBtn" class="shrink-0 px-3.5 py-2 rounded-xl bg-white text-blue-900 hover:bg-sky-50 text-xs font-black shadow-sm transition">✨ ساعدني أختار</button>
-          </div>
+            <button type="button" id="openDeviceAdvisorBtn" class="shrink-0 px-3.5 py-2 rounded-xl bg-white text-blue-900 hover:bg-sky-50 text-xs font-black shadow-sm transition">✨ ساعدني أختار</button></div>` : ''}
           ${(state.data.settings?.ui?.showRechargeStrip !== false) ? quickNetHtml : ''}
           ${(() => {
             const links = state.data.settings?.ui?.customLinks || [];
