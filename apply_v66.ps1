@@ -1,10 +1,13 @@
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-$adm = [System.IO.File]::ReadAllText("$PWD\admin.html", $utf8)
 
-$adm = $adm -replace "APP_VERSION\s*=\s*'64'", "APP_VERSION = '65'" `
-            -replace "'v64'", "'v65'" `
-            -replace '>v64<', '>v65<' `
-            -replace '\?v=64', '?v=65'
+# Restore working v64 admin.html first
+git checkout HEAD~1 -- admin.html
+
+$adm = [System.IO.File]::ReadAllText("$PWD\admin.html", $utf8)
+$adm = $adm -replace "APP_VERSION\s*=\s*'64'", "APP_VERSION = '66'" `
+            -replace "'v64'", "'v66'" `
+            -replace '>v64<', '>v66<' `
+            -replace '\?v=64', '?v=66'
 
 # 1. Clean horizontal pill-tabs layout for renderProductsTab
 $rptPat = '(?s)function renderProductsTab\(db, loyalty\) \{.*?\n    \}\s*\n\s*function renderProductsTabInner'
@@ -77,7 +80,7 @@ function renderProductsTab(db, loyalty) {
 '@.Trim()
 $adm = [regex]::Replace($adm, $rptPat, $rptRep)
 
-# 2. Compact side-by-side Cashback + Price Markup cards & clean 3-col product grid
+# 2. Compact side-by-side Cashback + Price Markup cards
 $inGridPat = '(?s)<div class="\$\{sec === ''add'' \? ''hidden '' : ''''\}space-y-3">.*?</div>\s*\n\s*\$\{sec === ''add'''
 $inGridRep = @'
 <div class="${sec === 'add' ? 'hidden ' : ''}grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -148,8 +151,8 @@ $inGridRep = @'
 '@.Trim()
 $adm = [regex]::Replace($adm, $inGridPat, $inGridRep)
 
-# 3. Clean 3-column compact SaaS product cards grid
-$cardsPat = '(?s)<div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-\[680px\] overflow-y-auto">.*?</div>\s*\n\s*</div>'
+# 3. Clean 3-column compact SaaS product cards grid (matching exact .join('') end anchor!)
+$cardsPat = '(?s)<div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-\[680px\] overflow-y-auto">.*?`\)\.join\(''''\)\}\s*\n\s*</div>'
 $cardsRep = @'
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[680px] overflow-y-auto">
                 ${items.map(p => `
@@ -181,7 +184,6 @@ $cardsRep = @'
                   </div>
                 `).join('')}
               </div>
-          </div>
 '@.Trim()
 $adm = [regex]::Replace($adm, $cardsPat, $cardsRep)
 
@@ -191,13 +193,13 @@ foreach ($fn in @('index.html', 'v30_admin.js', 'v30_customer.js', 'v36_debts.js
   $p = "$PWD\$fn"
   if (Test-Path $p) {
     $c = [System.IO.File]::ReadAllText($p, $utf8)
-    $c = $c -replace "'v64'", "'v65'" -replace '\?v=64', '?v=65' -replace 'rinawi-pwa-v64', 'rinawi-pwa-v65' -replace "APP_VERSION\s*=\s*'64'", "APP_VERSION = '65'" -replace '>v64<', '>v65<'
+    $c = $c -replace "'v6[45]'", "'v66'" -replace '\?v=6[45]', '?v=66' -replace 'rinawi-pwa-v6[45]', 'rinawi-pwa-v66' -replace "APP_VERSION\s*=\s*'6[45]'", "APP_VERSION = '66'" -replace '>v6[45]<', '>v66<'
     [System.IO.File]::WriteAllText($p, $c, $utf8)
   }
 }
-[System.IO.File]::WriteAllText("$PWD\version.json", '{"v":"65"}', $utf8)
+[System.IO.File]::WriteAllText("$PWD\version.json", '{"v":"66"}', $utf8)
 
 git add -A
-git commit -m "v65: clean minimalist SaaS layout for admin products tab"
+git commit -m "v66: fix white screen + clean minimalist SaaS admin products layout"
 git push origin main
-Write-Host "V65 PUSHED SUCCESSFULLY!" -ForegroundColor Green
+Write-Host "V66 PUSHED SUCCESSFULLY!" -ForegroundColor Green
