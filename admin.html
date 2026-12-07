@@ -97,7 +97,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '74';
+    const APP_VERSION = '75';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -461,7 +461,7 @@
     new MutationObserver(() => {
       const amtEl = document.getElementById('qiAmt');
       if (!amtEl || document.getElementById('qiDlvSel')) return;
-      const zones = state.db?.settings?.delivery?.zones || [{id:'near',label:'\u0642\u0631\u064a\u0628 (0\u20135 \u0643\u0645)',feeUsd:2},{id:'mid',label:'\u0645\u062a\u0648\u0633\u0637 (5\u201315 \u0643\u0645)',feeUsd:3},{id:'far',label:'\u0628\u0639\u064a\u062f (+15 \u0643\u0645)',feeUsd:5}];
+      const zones = state.db?.settings?.delivery?.zones || [{id:'walk',label:'\u0642\u0631\u064a\u0628 \u062c\u062f\u0627\u064b (0\u2013500\u0645)',feeUsd:1},{id:'near',label:'\u0642\u0631\u064a\u0628 (500\u0645\u20135\u0643\u0645)',feeUsd:2},{id:'mid',label:'\u0645\u062a\u0648\u0633\u0637 (5\u201315 \u0643\u0645)',feeUsd:3},{id:'far',label:'\u0628\u0639\u064a\u062f (+15 \u0643\u0645)',feeUsd:5}];
       const box = document.createElement('div');
       box.className = 'p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 flex items-center justify-between gap-2 text-xs';
       box.innerHTML = `<span class="font-bold text-blue-900">\ud83d\ude9a \u062f\u064a\u0644\u064a\u0641\u0631\u064a:</span><select id="qiDlvSel" class="flex-1 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold"><option value="0">\u0627\u0633\u062a\u0644\u0627\u0645 \u0645\u0646 \u0627\u0644\u0645\u062d\u0644 ($0)</option>${zones.map(z => `<option value="${Number(z.feeUsd)||0}">${escapeHtml(z.label)} (+$${Number(z.feeUsd)||0})</option>`).join('')}</select>`;
@@ -2091,7 +2091,7 @@
             ${sec !== 'add' && sec !== 'subs' ? `<button type="button" data-quick-add="${sec}" class="quick-add-sec-btn px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black shadow-sm">+ \u0625\u0636\u0627\u0641\u0629 \u0647\u0646\u0627</button>` : `<button type="button" data-prod-sec="other" class="prod-sec-btn px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">\u2190 \u0639\u0648\u062f\u0629</button>`}
           </div>
         </div>
-        ${sec === 'other' ? `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2"><div class="text-xs flex items-center gap-2"><span class="font-black text-slate-800">\ud83d\udd14 \u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u0645\u0648\u0631\u062f\u064a\u0646 (thetechfreaks.store)</span><span id="supSyncStatusTxt" class="text-[11px] text-slate-500">${db.settings?.supplierSync?.checkedAt ? ('\u0622\u062e\u0631 \u0641\u062d\u0635: ' + String(db.settings.supplierSync.checkedAt).slice(0,16).replace('T',' ') + ' \u2022 \u0646\u0641\u062f: ' + (db.settings.supplierSync.outCount||0) + ' \u2022 \u062c\u062f\u064a\u062f: ' + (db.settings.supplierSync.newCount||0)) : ''}</span></div><button type="button" id="checkSupplierSyncBtn" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black">\u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u0622\u0646</button></div>` : ''}
+        ${sec === 'other' ? `<div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-2.5 mb-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs flex items-center gap-2"><span class="font-black text-slate-800">\ud83d\udd14 \u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u0645\u0648\u0631\u062f\u064a\u0646 (thetechfreaks.store)</span><span id="supSyncStatusTxt" class="text-[11px] text-slate-500">${db.settings?.supplierSync?.checkedAt ? ('\u0622\u062e\u0631 \u0641\u062d\u0635: ' + String(db.settings.supplierSync.checkedAt).slice(0,16).replace('T',' ') + ' \u2022 \u0646\u0641\u062f: ' + (db.settings.supplierSync.outCount||0) + ' \u2022 \u062c\u062f\u064a\u062f: ' + (db.settings.supplierSync.newCount||0)) : ''}</span></div><div class="flex items-center gap-1.5"><button type="button" id="checkSupplierNewBtn" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-black">\ud83d\udd0d \u0641\u062d\u0635 \u0627\u0644\u062c\u062f\u064a\u062f</button><button type="button" id="checkSupplierSyncBtn" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black">\u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u0622\u0646</button></div></div><div id="supNewPreviewBox" class="hidden pt-2 border-t border-slate-100 max-h-56 overflow-y-auto space-y-1.5"></div></div>` : ''}
         ${importBarHtml}
         ${subPillsHtml}
         <div class="${showInner ? '' : 'hidden'}">
@@ -2164,10 +2164,10 @@
                   `}
                 </select>
                 <select id="bulkPriceMode" class="px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold">
-                  <option value="percent">+%</option>
-                  <option value="fixed">+$</option>
+                  <option value="percent">%</option>
+                  <option value="fixed">$</option>
                 </select>
-                <input id="bulkPriceVal" type="text" inputmode="decimal" placeholder="10" class="w-16 px-2 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num font-bold text-center" />
+                <input id="bulkPriceVal" type="text" inputmode="decimal" placeholder="0 / -10 / 15" title="0 للإرجاع للأصل، أو رقم سالب للتخفيض، أو موجب للزيادة" class="w-20 px-2 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num font-bold text-center" />
                 <button type="submit" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black">\u062a\u0637\u0628\u064a\u0642</button>
               </form>
             </div>
@@ -2214,6 +2214,12 @@
                 <div class="flex gap-2">
                   <input id="pCash" type="text" inputmode="decimal" min="0" value="0" required placeholder="\u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 ($)" class="flex-1 px-3 py-2.5 rounded-xl bg-sky-50 border border-sky-300 text-sm font-num font-bold text-blue-900" />
                   <input id="pCashPct" type="text" inputmode="decimal" value="${loyalty.cashbackPercent}" placeholder="%" title="\u0646\u0633\u0628\u0629 \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 %" class="w-16 px-2 py-2.5 rounded-xl bg-white border border-blue-300 text-xs font-num font-bold text-center text-blue-900" /><button type="button" id="autoCalcCashBtn" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-bold whitespace-nowrap">\u0627\u062d\u0633\u0628 %</button>
+                </div>
+                <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+                  <div class="text-[11px] font-black text-indigo-900">🎯 مناسب لأي استخدام في مستشار الأجهزة؟ (اختياري)</div>
+                  <div class="flex flex-wrap gap-2 text-[11px] font-bold text-slate-700">
+                    ${[['study','📚 دراسة وأوفيس'],['programming','💻 برمجة'],['engineering','📐 هندسة 3D'],['design','🎨 تصميم ومونتاج'],['gaming','🎮 ألعاب'],['camera','📸 تصوير'],['battery','🔋 بطارية قوية'],['budget','💰 عملي واقتصادي']].map(([id, lbl]) => `<label class="flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-indigo-200 cursor-pointer"><input type="checkbox" class="p-usecase-chk rounded" value="${id}" /> ${lbl}</label>`).join('')}
+                  </div>
                 </div>
                 <label class="flex items-center gap-2 text-xs text-amber-700 font-bold cursor-pointer">
                   <input id="pFeatured" type="checkbox" class="rounded" /> \u062a\u062b\u0628\u064a\u062a \u0643\u0645\u0646\u062a\u062c \u0645\u0645\u064a\u0632 \u0641\u064a \u0623\u0639\u0644\u0649 \u0627\u0644\u0645\u062a\u062c\u0631 (\u2b50)
@@ -2343,7 +2349,7 @@
         const mode = document.getElementById('bulkPriceMode').value;
         const val = parseDec(document.getElementById('bulkPriceVal').value);
         const saveRule = Boolean(document.getElementById('bulkSaveSupRule')?.checked);
-        if (!Number.isFinite(val)) return showToast("Enter a valid number", "error");
+        if (!Number.isFinite(val)) return showToast("يرجى إدخال رقم صحيح (مثال: 0 أو -10 أو 15)", "error");
         if (!confirm(`\u062a\u0637\u0628\u064a\u0642 ${val > 0 ? '+' : ''}${val}${mode === 'percent' ? '%' : '$'} \u0639\u0644\u0649 \u0627\u0644\u0623\u0633\u0639\u0627\u0631\u061f`)) return;
         try {
           const r = await adminApi('/api/admin/products/bulk-price-markup', 'POST', { target, mode, value: val, saveSupplierRule: saveRule });
@@ -2466,6 +2472,7 @@
             oldPrice: Number(document.getElementById('pOldPrice').value) || 0,
             costPrice: Number(document.getElementById('pCost').value) || 0,
             stockQty: document.getElementById('pStock').value !== '' ? Number(document.getElementById('pStock').value) : null,
+            useCases: Array.from(document.querySelectorAll('.p-usecase-chk:checked')).map(c => c.value),
             cashback: parseDec(document.getElementById('pCash').value),
             featured: document.getElementById('pFeatured').checked,
             image
@@ -2565,6 +2572,12 @@
               </div>
               <input id="epImgFile" type="file" accept="image/*" class="w-full text-xs text-slate-600" />
             </div>
+            <div class="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+              <div class="text-[11px] font-black text-indigo-900">🎯 استخدامات مستشار الأجهزة:</div>
+              <div class="flex flex-wrap gap-1.5 text-[11px] font-bold text-slate-700">
+                ${[['study','📚 دراسة'],['programming','💻 برمجة'],['engineering','📐 هندسة 3D'],['design','🎨 تصميم'],['gaming','🎮 ألعاب'],['camera','📸 تصوير'],['battery','🔋 بطارية'],['budget','💰 اقتصادي']].map(([id, lbl]) => `<label class="flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-indigo-200 cursor-pointer"><input type="checkbox" class="ep-usecase-chk rounded" value="${id}" ${(Array.isArray(p.useCases) && p.useCases.includes(id)) ? 'checked' : ''} /> ${lbl}</label>`).join('')}
+              </div>
+            </div>
             <label class="flex items-center gap-2 text-xs text-amber-700 font-bold cursor-pointer">
               <input id="epFeat" type="checkbox" ${p.featured ? 'checked' : ''} class="rounded" /> \u0645\u0646\u062a\u062c \u0645\u0645\u064a\u0632 (\u2b50)
             </label>
@@ -2590,6 +2603,7 @@
             oldPrice: Number(document.getElementById('epOld').value) || 0,
             costPrice: Number(document.getElementById('epCost').value) || 0,
             stockQty: document.getElementById('epStock').value !== '' ? Number(document.getElementById('epStock').value) : null,
+            useCases: Array.from(document.querySelectorAll('.ep-usecase-chk:checked')).map(c => c.value),
             cashback: parseDec(document.getElementById('epCash').value),
             featured: document.getElementById('epFeat').checked,
             variants: String(document.getElementById('epVariants')?.value || '').split(/[,\n]+/).map(s => s.trim()).filter(Boolean).map(part => { const m = part.match(/^(.+?)\s*[:=\-]\s*([\d.,]+)$/); return m ? { label: m[1].trim(), price: parseDec(m[2]) } : null; }).filter(v => v && v.label && v.price > 0)
@@ -3710,7 +3724,7 @@
               <input id="dlvLng" type="text" value="${escapeHtml(db.settings?.delivery?.shopLng || '')}" placeholder="\u062e\u0637 \u0627\u0644\u0637\u0648\u0644 (Lng)" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs font-num" />
             </div>
             <div class="space-y-2">
-              ${(db.settings?.delivery?.zones || [{id:'near',label:'\u0642\u0631\u064a\u0628 (0\u20135 \u0643\u0645)',maxKm:5,feeUsd:2,costUsd:1.5},{id:'mid',label:'\u0645\u062a\u0648\u0633\u0637 (5\u201315 \u0643\u0645)',maxKm:15,feeUsd:3,costUsd:2.5},{id:'far',label:'\u0628\u0639\u064a\u062f (+15 \u0643\u0645)',maxKm:999,feeUsd:5,costUsd:4}]).map((z, i) => `
+              ${(db.settings?.delivery?.zones || [{id:'walk',label:'\u0642\u0631\u064a\u0628 \u062c\u062f\u0627\u064b (0\u2013500\u0645)',maxKm:0.5,feeUsd:1,costUsd:0.5},{id:'near',label:'\u0642\u0631\u064a\u0628 (500\u0645\u20135\u0643\u0645)',maxKm:5,feeUsd:2,costUsd:1.5},{id:'mid',label:'\u0645\u062a\u0648\u0633\u0637 (5\u201315 \u0643\u0645)',maxKm:15,feeUsd:3,costUsd:2.5},{id:'far',label:'\u0628\u0639\u064a\u062f (+15 \u0643\u0645)',maxKm:999,feeUsd:5,costUsd:4}]).map((z, i) => `
                 <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-xl border border-slate-200">
                   <input data-dz-lbl="${i}" type="text" value="${escapeHtml(z.label)}" class="col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold" />
                   <input data-dz-km="${i}" type="number" step="any" value="${z.maxKm}" title="\u0623\u0642\u0635\u0649 \u0645\u0633\u0627\u0641\u0629 \u0643\u0645" class="col-span-2 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num text-center" />
@@ -3748,7 +3762,7 @@
       });
       document.getElementById('delivCfgForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const curZ = state.db.settings?.delivery?.zones || [{id:'near'},{id:'mid'},{id:'far'}];
+        const curZ = state.db.settings?.delivery?.zones || [{id:'walk'},{id:'near'},{id:'mid'},{id:'far'}];
         const zones = curZ.map((z, i) => ({
           id: z.id || ('z' + i),
           label: document.querySelector(`[data-dz-lbl="${i}"]`)?.value.trim() || z.label,
@@ -4213,7 +4227,25 @@
         } catch (err) { showToast(err.message, 'error'); }
         return;
       }
-            const supBtn = e.target.closest('#checkSupplierSyncBtn');
+      const supNewBtn = e.target.closest('#checkSupplierNewBtn');
+      if (supNewBtn) {
+        supNewBtn.disabled = true; supNewBtn.textContent = 'جاري الفحص...';
+        try {
+          const r = await adminApi('/api/admin/suppliers/check', 'POST', { dryRun: true });
+          const box = document.getElementById('supNewPreviewBox');
+          if (box) {
+            const items = Array.isArray(r.newItems) ? r.newItems : [];
+            box.classList.remove('hidden');
+            box.innerHTML = items.length
+              ? `<div class="text-[11px] font-black text-amber-800 mb-1">📦 بضاعة غير مضافة (${items.length}):</div>` + items.map(it => `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs"><span class="font-bold text-slate-900 truncate"><span class="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black ml-1.5">جديد</span>${escapeHtml(it.name)}</span><span class="font-num font-black text-blue-700 shrink-0">$${Number(it.price).toFixed(2)} <span class="text-[10px] text-slate-400">(كلفة $${Number(it.costPrice).toFixed(2)})</span></span></div>`).join('')
+              : '<div class="text-xs font-bold text-emerald-700 py-1">✓ كل بضاعة المورد المتوفرة مضافة ومحدّثة!</div>';
+          }
+          showToast(`تم الفحص: ${r.newCount || 0} منتج جديد غير مضاف • ${r.outCount || 0} نفد`, 'info');
+        } catch (err) { showToast(err.message || 'Error', 'error'); }
+        finally { supNewBtn.disabled = false; supNewBtn.textContent = '🔍 فحص الجديد'; }
+        return;
+      }
+      const supBtn = e.target.closest('#checkSupplierSyncBtn');
       if (supBtn) {
         supBtn.disabled = true; supBtn.textContent = '\u062c\u0627\u0631\u064a \u0627\u0644\u0641\u062d\u0635...';
         try {
@@ -4221,7 +4253,7 @@
           showToast(`\u2713 \u062a\u0645 \u0627\u0644\u0641\u062d\u0635: ${r.outCount || 0} \u0646\u0641\u062f \u2022 ${r.newCount || 0} \u0645\u0646\u062a\u062c \u062c\u062f\u064a\u062f`, 'success');
           await loadAdminState(true);
         } catch (err) { showToast(err.message || 'Error', 'error'); }
-        finally { supBtn.disabled = false; supBtn.textContent = '\ud83d\udd04 \u0641\u062d\u0635 \u0648\u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0645\u062e\u0632\u0648\u0646 \u0645\u0646 \u0627\u0644\u0645\u0648\u0642\u0639'; }
+        finally { supBtn.disabled = false; supBtn.textContent = '\u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u0622\u0646'; }
         return;
       }
       const qaSec = e.target.closest('.quick-add-sec-btn');

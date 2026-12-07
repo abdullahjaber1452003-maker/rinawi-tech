@@ -55,7 +55,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-9 h-9 rounded-xl border border-slate-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v74</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v75</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -119,7 +119,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '74';
+    const APP_VERSION = '75';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -927,7 +927,7 @@ function getDeliveryCfg() {
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(i.name)}</div>
-                    <div class="text-[11px] text-slate-500 font-num">${formatUSD(i.price)} × ${i.qty} = <strong class="text-slate-900">${formatUSD(i.price * i.qty)}</strong></div>
+                    <div class="text-[11px] text-slate-500 font-num">${formatPrice(i.price)} × ${i.qty} = <strong class="text-slate-900">${formatPrice(i.price * i.qty)}</strong></div>
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
                     <button type="button" data-cart-dec="${i.id}" class="c-dec w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">-</button>
@@ -1418,11 +1418,12 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       const prodBalCb = document.getElementById('prodUseBalCb');
       const prodDueTag = document.getElementById('prodCashDueTag');
       if (prodBalCb && prodDueTag) {
-        const maxU = Math.min(Number(state.data.customer?.balance) || 0, Number(p.price) || 0);
         prodBalCb.addEventListener('change', () => {
+          const cp = Number(curPrice()) || 0;
+          const maxU = Math.min(Number(state.data.customer?.balance) || 0, cp);
           prodDueTag.textContent = prodBalCb.checked
-            ? ('متبقي كاش: ' + formatUSDFixed(Math.max(0, (Number(p.price) || 0) - maxU)))
-            : ('كاش عند الاستلام: ' + formatUSDFixed(p.price));
+            ? ('متبقي كاش: ' + formatUSDFixed(Math.max(0, cp - maxU)))
+            : ('كاش عند الاستلام: ' + formatUSDFixed(cp));
         });
       }
       document.querySelectorAll('.prod-var-btn').forEach(vb => vb.addEventListener('click', () => {
@@ -1532,14 +1533,17 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       ];
 
       function isLaptopProd(p) {
-        const t = ((p.category || '') + ' ' + (p.name || '') + ' ' + (p.specs || '')).toLowerCase();
-        return /لابتوب|laptop|macbook|thinkpad|ideapad|pavilion|inspiron|vivobook|zenbook|elitebook|probook|latitude|legion|rog|tuf|omen|victus|nitro|predator|hp\s|dell\s|lenovo|asus|acer|msi/i.test(t);
+        const t = ((p.category || '') + ' ' + (p.subCategory || '') + ' ' + (p.name || '') + ' ' + (p.specs || '')).toLowerCase();
+        if (/لابتوب|كمبيوتر|حاسوب|laptop|notebook|ultrabook|chromebook|macbook|thinkpad|ideapad|pavilion|inspiron|vivobook|zenbook|elitebook|probook|latitude|legion|rog|tuf|omen|victus|nitro|predator|hp\s|dell\s|lenovo|asus|acer|msi/i.test(t)) return true;
+        if (Array.isArray(p.useCases) && p.useCases.some(u => ['programming', 'engineering'].includes(u)) && !/iphone|samsung|galaxy|xiaomi|redmi|poco|pixel|huawei|tecno|infinix|oppo|realme|oneplus|honor|موبايل|هاتف/i.test(t)) return true;
+        return false;
       }
       function isPhoneProd(p) {
-        const t = ((p.category || '') + ' ' + (p.name || '') + ' ' + (p.specs || '')).toLowerCase();
+        const t = ((p.category || '') + ' ' + (p.subCategory || '') + ' ' + (p.name || '') + ' ' + (p.specs || '')).toLowerCase();
         if (isLaptopProd(p)) return false;
         if (/إكسسوار|اكسسوار|شاحن|سماعة|كفر|كابل|تشريج|إنترنت|alfa|touch|ushare|صيانة/i.test(p.category || '')) return false;
-        return /موبايل|مستعمل|iphone|samsung|galaxy|xiaomi|redmi|poco|pixel|huawei|tecno|infinix|oppo|realme|oneplus|honor|phone/i.test(t);
+        if (/موبايل|هاتف|هواتف|أجهزة|مستعمل|iphone|samsung|galaxy|xiaomi|redmi|poco|pixel|huawei|tecno|infinix|oppo|realme|oneplus|honor|phone|ipad|tablet/i.test(t)) return true;
+        return Array.isArray(p.useCases) && p.useCases.length > 0;
       }
       function inferUsesFromSpecs(p) {
         const t = ((p.name || '') + ' ' + (p.specs || '')).toLowerCase();
