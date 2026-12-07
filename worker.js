@@ -1071,6 +1071,37 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           return json({ ok: true, updated, rule: db.settings.cashbackRules[target] });
         }
 
+        // Products: Bulk Price Markup (% or fixed $)
+        if (request.method === 'POST' && path === '/api/admin/products/bulk-price-markup') {
+          const body = await request.json().catch(() => ({}));
+          const mode = body.mode === 'fixed' ? 'fixed' : 'percent';
+          const val = Number(body.value) || 0;
+          const target = String(body.target || '__IMPORTED__');
+          if (val === 0) return json({ error: '\u0623\u062f\u062e\u0644 \u0642\u064a\u0645\u0629 \u0635\u062d\u064a\u062d\u0629 \u0644\u0644\u0632\u064a\u0627\u062f\u0629' }, 400);
+          const matchTarget = (p) => {
+            const isNet = p.category === '\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a' || /ushare|\u064a\u0648\u0634\u064a\u0631|alfa|\u0623\u0644\u0641\u0627|\u0627\u0644\u0641\u0627|touch|\u062a\u0627\u062a\u0634|mtc/i.test((p.name || '') + ' ' + (p.specs || ''));
+            if (target === '__IMPORTED__') return !isNet && /thetechfreaks\.store/i.test(String(p.image || ''));
+            if (target === '__STORE_ONLY__') return !isNet;
+            return p.category === target;
+          };
+          let updated = 0;
+          db.products.forEach(p => {
+            if (matchTarget(p)) {
+              const cur = Number(p.price) || 0;
+              if (cur <= 0) return;
+              if (!(Number(p.costPrice) > 0) && target === '__IMPORTED__') p.costPrice = cur;
+              const nextP = mode === 'fixed' ? (cur + val) : (cur * (1 + val / 100));
+              p.price = Math.max(0.01, Number(nextP.toFixed(2)));
+              updated += 1;
+            }
+          });
+          if (body.saveSupplierRule && target === '__IMPORTED__') {
+            db.settings.supplierMarkup = { mode, value: val };
+          }
+          await saveDB(env, db);
+          return json({ ok: true, updated });
+        }
+
         // Products: Sync Telecom Bundles (Add missing + Update activation codes on existing without touching prices/cashback)
         if (request.method === 'POST' && path === '/api/admin/products/sync-telecom') {
           const body = await request.json().catch(() => ({}));
@@ -1114,7 +1145,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
         }
         if (request.method === 'POST' && path === '/api/admin/products/fix-imported') { let fixed = 0; const catAcc = '\u0625\u0643\u0633\u0633\u0648\u0627\u0631\u0627\u062a', catUsed = '\u0645\u0633\u062a\u0639\u0645\u0644\u0629 \u0646\u0638\u064a\u0641\u0629', stAvail = '\u0645\u062a\u0648\u0641\u0631'; db.products.forEach(p => { let ch = false; if (!p.category || /\?/.test(p.category)) { p.category = /used|open[\s-]*box/i.test((p.specs || '') + ' ' + (p.name || '')) ? catUsed : catAcc; ch = true; } if (!p.status || /\?/.test(p.status)) { p.status = stAvail; ch = true; } if (p.specs && /\?{3,}/.test(p.specs)) { p.specs = ''; ch = true; } if (ch) fixed++; }); if (fixed > 0) await saveDB(env, db); return json({ ok: true, fixed }); }
         if (request.method === 'PATCH' && path.startsWith('/api/admin/transactions/')) { const tid = decodeURIComponent(path.replace('/api/admin/transactions/', '')); const body = await request.json().catch(() => ({})); const tx = (db.transactions || []).find(t => t.id === tid); if (!tx) return json({ error: 'Not found' }, 404); if (body.title !== undefined && String(body.title).trim()) tx.title = String(body.title).trim(); if (body.invoiceAmount !== undefined) tx.invoiceAmount = Math.max(0, Number(body.invoiceAmount) || 0); await saveDB(env, db); return json({ ok: true, tx }); }
-        if (request.method === 'POST' && path === '/api/admin/suppliers/check') { const hdrs = { 'User-Agent': 'Mozilla/5.0' }; const outOfStock = [], newProducts = []; for (let pg = 1; pg <= 4; pg++) { const r = await fetch('https://thetechfreaks.store/wp-json/wc/store/v1/products?per_page=100&page=' + pg, { headers: hdrs }).catch(() => null); if (!r || !r.ok) break; const list = await r.json().catch(() => []); if (!Array.isArray(list) || !list.length) break; list.forEach(sp => { const nm = String(sp.name || '').trim(); const ex = db.products.find(p => String(p.name || '').trim().toLowerCase() === nm.toLowerCase()); if (ex && sp.is_in_stock === false && ex.status !== '\u0646\u0641\u062f') { ex.status = '\u0646\u0641\u062f'; outOfStock.push(nm); } else if (!ex && sp.is_in_stock !== false) { const minor = sp.prices?.currency_minor_unit ? Number(sp.prices.currency_minor_unit) : 2; const pr = Math.round((Number(sp.prices?.price || 0) / Math.pow(10, minor)) * 100) / 100; if (pr > 0) { db.products.unshift({ id: 'PRD-' + Date.now() + '-' + Math.floor(Math.random()*999), name: nm, category: '\u0625\u0643\u0633\u0633\u0648\u0627\u0631\u0627\u062a', price: pr, oldPrice: 0, costPrice: 0, cashback: 0, specs: '', status: '\u0645\u062a\u0648\u0641\u0631', featured: false, image: sp.images?.[0]?.src || '' }); newProducts.push(nm); } } }); if (list.length < 100) break; } db.settings.supplierSync = { checkedAt: new Date().toISOString(), outCount: outOfStock.length, newCount: newProducts.length }; await saveDB(env, db); return json({ ok: true, outCount: outOfStock.length, newCount: newProducts.length, outOfStock, newProducts }); }
+        if (request.method === 'POST' && path === '/api/admin/suppliers/check') { const hdrs = { 'User-Agent': 'Mozilla/5.0' }; const outOfStock = [], newProducts = []; for (let pg = 1; pg <= 4; pg++) { const r = await fetch('https://thetechfreaks.store/wp-json/wc/store/v1/products?per_page=100&page=' + pg, { headers: hdrs }).catch(() => null); if (!r || !r.ok) break; const list = await r.json().catch(() => []); if (!Array.isArray(list) || !list.length) break; list.forEach(sp => { const nm = String(sp.name || '').trim(); const ex = db.products.find(p => String(p.name || '').trim().toLowerCase() === nm.toLowerCase()); if (ex && sp.is_in_stock === false && ex.status !== '\u0646\u0641\u062f') { ex.status = '\u0646\u0641\u062f'; outOfStock.push(nm); } else if (!ex && sp.is_in_stock !== false) { const minor = sp.prices?.currency_minor_unit ? Number(sp.prices.currency_minor_unit) : 2; const pr = Math.round((Number(sp.prices?.price || 0) / Math.pow(10, minor)) * 100) / 100; if (pr > 0) { const mk = db.settings?.supplierMarkup; const finalPr = (mk && Number(mk.value)) ? Math.max(0.01, Number((mk.mode === 'fixed' ? (pr + Number(mk.value)) : (pr * (1 + Number(mk.value) / 100))).toFixed(2))) : pr; db.products.unshift({ id: 'PRD-' + Date.now() + '-' + Math.floor(Math.random()*999), name: nm, category: '\u0625\u0643\u0633\u0633\u0648\u0627\u0631\u0627\u062a', price: finalPr, oldPrice: 0, costPrice: pr, cashback: 0, specs: '', status: '\u0645\u062a\u0648\u0641\u0631', featured: false, image: sp.images?.[0]?.src || '' }); newProducts.push(nm); } } }); if (list.length < 100) break; } db.settings.supplierSync = { checkedAt: new Date().toISOString(), outCount: outOfStock.length, newCount: newProducts.length }; await saveDB(env, db); return json({ ok: true, outCount: outOfStock.length, newCount: newProducts.length, outOfStock, newProducts }); }
         // Products: Bulk Add (1 single KV write — avoids 429 rate limit)
         if (request.method === 'POST' && path === '/api/admin/products/bulk-add') {
           const body = await request.json().catch(() => ({}));
