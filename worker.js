@@ -1095,8 +1095,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           const mode = body.mode === 'fixed' ? 'fixed' : 'percent';
           const val = Number(body.value) || 0;
           const target = String(body.target || '__IMPORTED__');
-          if (val === 0) return json({ error: '\u0623\u062f\u062e\u0644 \u0642\u064a\u0645\u0629 \u0635\u062d\u064a\u062d\u0629 \u0644\u0644\u0632\u064a\u0627\u062f\u0629' }, 400);
-          const matchTarget = (p) => {
+          if (!Number.isFinite(val)) return json({ error: "Invalid value" }, 400);const matchTarget = (p) => {
             const n = String(p?.name || '');
             const txt = n + ' ' + String(p?.specs || '');
             const isUsh = /ushare|\u064a\u0648\u0634\u064a\u0631/i.test(txt);
