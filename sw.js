@@ -1,13 +1,25 @@
-const CACHE_NAME = 'rinawi-pwa-v82';
+const CACHE_NAME = 'rinawi-pwa-v83';
+const STATIC_ASSETS = [
+  './assets/logo.png',
+  './assets/logo-192.png',
+  './assets/logo-512.png',
+  './manifest.json',
+  './admin-manifest.json'
+];
 
-self.addEventListener('install', () => {
+self.addEventListener('install', (event) => {
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(STATIC_ASSETS).catch(() => {}))
+      .catch(() => {})
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       .catch(() => {})
   );
@@ -18,7 +30,26 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  event.respondWith(fetch(req, { cache: 'no-store' }));
+
+  const isDynamic = req.mode === 'navigate' || /\.(html|js|json)$/i.test(url.pathname) || url.pathname.endsWith('/');
+  if (isDynamic) {
+    event.respondWith(
+      fetch(new Request(req, { cache: 'no-store' })).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {

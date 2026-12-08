@@ -348,6 +348,10 @@ function sanitizeProductsForClient(products) {
 }
 
 function pushNotification(db, target, title, body, kind = 'info', url = '') {
+  /* __v83DedupNotif */
+  db.notifications = db.notifications || [];
+  const _cutoff = Date.now() - 12 * 3600 * 1000;
+  if (db.notifications.some(n => n.target === target && n.title === title && n.body === body && new Date(n.createdAt || 0).getTime() > _cutoff)) return;
   db.notifications.unshift({
     id: 'NTF-' + Date.now() + '-' + Math.floor(Math.random() * 999),
     target: target || 'ALL',
