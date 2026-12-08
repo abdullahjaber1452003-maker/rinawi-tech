@@ -52,7 +52,12 @@ async function sendLoyaltyWa(env, db, customer, title, amountSpent, creditAdded,
       + `💵 قيمة الفاتورة: $${Number(amountSpent).toFixed(2)}\n`
       + `💳 رصيدك الحالي: $${bal.toFixed(2)}`;
   }
-  if (msg) await sendWaMessage(env, ph, msg);
+  if (msg) {
+    if (!customer.pin) {
+      msg += `\n📲 فعّل حسابك على موقعنا لمتابعة رصيدك واستخدام الكاش باك (متاح عند $${minRedeem}+ في الإكسسوارات والصيانة والأجهزة، باستثناء الإنترنت):\nhttps://abdullahjaber1452003-maker.github.io/rinawi-tech/`;
+    }
+    await sendWaMessage(env, ph, msg);
+  }
 }
 
 function todayISO() {

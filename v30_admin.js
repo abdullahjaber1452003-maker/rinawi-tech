@@ -250,12 +250,26 @@
           </div>
         </div>
 
-                <div class="space-y-1.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-          <input id="qiProdSearch" type="search" placeholder="\ud83d\udd0d \u0627\u0628\u062d\u062b \u0639\u0646 \u062e\u062f\u0645\u0629 \u0623\u0648 \u0628\u0636\u0627\u0639\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a - \u064a\u0645\u0643\u0646 \u0627\u0644\u062a\u062e\u0637\u064a)..." class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
-          <select id="qiProdSel" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-800">
-            <option value="">\u2014 \u062a\u062e\u0637\u064a (\u0628\u062f\u0648\u0646 \u062a\u062d\u062f\u064a\u062f \u062e\u062f\u0645\u0629/\u0628\u0636\u0627\u0639\u0629) \u2014</option>
-            ${(STATE?.products || []).map(p => `<option value="${esc(p.id)}" data-pname="${esc(p.name)}" data-pprice="${Number(p.price)||0}">${esc(p.name)} ($${Number(p.price)||0})</option>`).join('')}
-          </select>
+        <div class="space-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] font-black text-slate-700">⚡ اختيار سريع للخدمة أو البضاعة:</div>
+          <div class="grid grid-cols-4 gap-1 text-[11px]">
+            <button type="button" data-qcat="ushare" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-purple-600 text-white shadow-sm">📡 يوشير</button>
+            <button type="button" data-qcat="alfa" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-white border border-slate-200 text-slate-700 hover:bg-rose-50">🔴 ألفا</button>
+            <button type="button" data-qcat="touch" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-white border border-slate-200 text-slate-700 hover:bg-sky-50">🔵 تاتش</button>
+            <button type="button" data-qcat="store" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">🛍️ المتجر</button>
+          </div>
+          <div id="qiQuickUsdWrap" class="hidden p-2 rounded-xl bg-white border border-slate-200 space-y-1.5">
+            <div class="text-[11px] font-black text-slate-700" id="qiQuickUsdLbl">💵 تعبئة دولارات رصيد:</div>
+            <div class="flex flex-wrap gap-1.5 items-center">
+              ${[1, 2, 3, 5, 10, 15, 20].map(v => `<button type="button" data-qusd="${v}" class="qi-usd-btn px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 text-emerald-800 font-black text-xs">$${v}</button>`).join('')}
+              <div class="flex items-center gap-1 mr-auto">
+                <input id="qiCustomUsd" type="text" inputmode="decimal" placeholder="مبلغ $" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50" />
+                <button type="button" id="qiCustomUsdGo" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold">تحديد</button>
+              </div>
+            </div>
+          </div>
+          <input id="qiProdSearch" type="search" placeholder="🔍 ابحث داخل القسم..." class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
+          <div id="qiProdList" class="max-h-40 overflow-y-auto space-y-1 pr-0.5"></div>
         </div>
         <input id="qiTtl" type="text" placeholder="وصف الفاتورة (مثال: تبديل شاشة / إكسسوارات)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900" />
         <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer"><input id="qiSt" type="checkbox" checked class="rounded" /> ⭐ إضافة +1 ختم تلقائياً مع الفاتورة</label>
@@ -318,24 +332,94 @@
       document.getElementById('qiNewName').focus();
     };
 
-        const pSearch = document.getElementById('qiProdSearch');
-    const pSel = document.getElementById('qiProdSel');
-    if (pSearch && pSel) {
-      const allP = STATE?.products || [];
-      pSearch.oninput = () => {
-        const pq = pSearch.value.trim().toLowerCase();
-        const fp = allP.filter(p => !pq || (p.name || '').toLowerCase().includes(pq) || (p.category || '').toLowerCase().includes(pq));
-        pSel.innerHTML = '<option value="">\u2014 \u062a\u062e\u0637\u064a (\u0628\u062f\u0648\u0646 \u062a\u062d\u062f\u064a\u062f \u062e\u062f\u0645\u0629/\u0628\u0636\u0627\u0639\u0629) \u2014</option>' + fp.slice(0, 80).map(p => `<option value="${esc(p.id)}" data-pname="${esc(p.name)}" data-pprice="${Number(p.price)||0}">${esc(p.name)} ($${Number(p.price)||0})</option>`).join('');
-      };
-      pSel.onchange = () => {
-        const opt = pSel.selectedOptions?.[0];
-        if (opt && opt.value) {
-          document.getElementById('qiTtl').value = opt.dataset.pname || '';
-          if (!amtIn.value || Number(amtIn.value) === 0) amtIn.value = opt.dataset.pprice || '';
+    const pSearch = document.getElementById('qiProdSearch');
+    const pList = document.getElementById('qiProdList');
+    const usdWrap = document.getElementById('qiQuickUsdWrap');
+    const usdLbl = document.getElementById('qiQuickUsdLbl');
+    const allP = STATE?.products || [];
+    let qCat = 'ushare';
+    const isUsh = p => /ushare|يوشير|1323/i.test((p.name || '') + ' ' + (p.specs || ''));
+    const isAlfa = p => /alfa|ألفا|الفا/i.test((p.name || '') + ' ' + (p.specs || '')) && !isUsh(p);
+    const isTouch = p => /touch|تاتش|mtc/i.test((p.name || '') + ' ' + (p.specs || '')) && !isUsh(p);
+    const renderProdList = () => {
+      if (!pList) return;
+      const pq = (pSearch?.value || '').trim().toLowerCase();
+      let list = allP.filter(p => {
+        if (qCat === 'ushare') return isUsh(p);
+        if (qCat === 'alfa') return isAlfa(p);
+        if (qCat === 'touch') return isTouch(p);
+        return !isUsh(p) && !isAlfa(p) && !isTouch(p);
+      });
+      if (pq) list = list.filter(p => (p.name || '').toLowerCase().includes(pq) || (p.category || '').toLowerCase().includes(pq) || (p.specs || '').toLowerCase().includes(pq));
+      if (!list.length) {
+        pList.innerHTML = '<div class="text-center text-slate-400 py-3 text-[11px] font-bold">لا توجد خدمات مطابقة في هذا القسم</div>';
+        return;
+      }
+      pList.innerHTML = list.slice(0, 60).map(p => {
+        const cb = Number(p.cashback) || 0;
+        return `<button type="button" data-pid="${esc(p.id)}" class="qi-prod-item w-full text-right px-2.5 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-400 flex items-center justify-between gap-2 transition">
+          <span class="font-bold text-slate-800 truncate">${esc(p.name)}</span>
+          <span class="shrink-0 flex items-center gap-1.5">
+            ${cb > 0 ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-black">+$${cb}</span>` : ''}
+            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-900 font-black">$${Number(p.price) || 0}</span>
+          </span>
+        </button>`;
+      }).join('');
+      pList.querySelectorAll('.qi-prod-item').forEach(btn => {
+        btn.onclick = () => {
+          const p = allP.find(x => x.id === btn.dataset.pid);
+          if (!p) return;
+          document.getElementById('qiTtl').value = p.name || '';
+          amtIn.value = Number(p.price) || 0;
+          if (Number(p.cashback) > 0) {
+            modeSel.value = 'fixed';
+            pctIn.classList.add('hidden');
+            fixIn.classList.remove('hidden');
+            fixIn.value = Number(p.cashback);
+          } else {
+            modeSel.value = 'percent';
+            pctIn.classList.remove('hidden');
+            fixIn.classList.add('hidden');
+          }
+          pList.querySelectorAll('.qi-prod-item').forEach(b => b.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50'));
+          btn.classList.add('ring-2', 'ring-blue-500', 'bg-blue-50');
           recalc();
-        }
-      };
-    }
+        };
+      });
+    };
+    const updateCatTabs = () => {
+      document.querySelectorAll('.qi-cat-btn').forEach(b => {
+        const active = b.dataset.qcat === qCat;
+        const colors = { ushare: 'bg-purple-600 text-white shadow-sm', alfa: 'bg-rose-600 text-white shadow-sm', touch: 'bg-sky-600 text-white shadow-sm', store: 'bg-slate-800 text-white shadow-sm' };
+        b.className = 'qi-cat-btn py-1.5 px-1 rounded-lg font-black ' + (active ? colors[b.dataset.qcat] : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100');
+      });
+      if (usdWrap) {
+        const showUsd = qCat === 'alfa' || qCat === 'touch';
+        usdWrap.classList.toggle('hidden', !showUsd);
+        if (showUsd && usdLbl) usdLbl.textContent = qCat === 'alfa' ? '🔴 تعبئة دولارات ألفا (Alfa):' : '🔵 تعبئة دولارات تاتش (Touch):';
+      }
+      renderProdList();
+    };
+    document.querySelectorAll('.qi-cat-btn').forEach(b => {
+      b.onclick = () => { qCat = b.dataset.qcat; updateCatTabs(); };
+    });
+    const applyQuickUsd = (val) => {
+      const v = parseDec(val);
+      if (v <= 0) return;
+      const provName = qCat === 'alfa' ? 'ألفا' : 'تاتش';
+      amtIn.value = v;
+      document.getElementById('qiTtl').value = `تعبئة رصيد ${provName} $${v}`;
+      modeSel.value = 'percent';
+      pctIn.classList.remove('hidden');
+      fixIn.classList.add('hidden');
+      recalc();
+    };
+    document.querySelectorAll('.qi-usd-btn').forEach(b => {
+      b.onclick = () => applyQuickUsd(b.dataset.qusd);
+    });
+    document.getElementById('qiCustomUsdGo')?.addEventListener('click', () => applyQuickUsd(document.getElementById('qiCustomUsd')?.value));
+    if (pSearch) pSearch.oninput = renderProdList;
+    updateCatTabs();
     searchIn.oninput = () => {
       const q = searchIn.value.trim().toLowerCase();
       const filtered = custs.filter(c => !q || (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.id || '').toLowerCase().includes(q));
