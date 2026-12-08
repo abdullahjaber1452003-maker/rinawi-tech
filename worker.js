@@ -605,6 +605,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
         db.orders.unshift(order);
         db.orders = db.orders.slice(0, 100);
         await saveDB(env, db);
+        try { await sendWaMessage(env, customer.phone, `مرحباً ${customer.name}، استلمنا طلبك #${order.id} في Rinawi Tech بقيمة $${order.total} وسنباشر بمراجعته قريباً!`); } catch {}
         return json({ ok: true, order, ...buildCustomerBundle(db, customer) });
       }
 
@@ -1414,6 +1415,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
             if (body.stageIndex !== undefined) {
               const stageNames = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
               pushNotification(db, rep.customerPhone, `تحديث صيانة: ${rep.deviceName}`, `أصبحت حالة جهازك الآن: ${stageNames[rep.stageIndex] || 'قيد العمل'}`, 'repair');
+              try { await sendWaMessage(env, rep.customerPhone, `مرحباً، تحديث من Rinawi Tech بخصوص جهازك (${rep.deviceName}): أصبحت الحالة الآن: ${stageNames[rep.stageIndex] || 'قيد العمل'}.`); } catch {}
             }
             await saveDB(env, db);
             return json({ ok: true, repair: rep });
@@ -1595,8 +1597,10 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
                 }
               }
               pushNotification(db, ord.customerPhone, `تم تنفيذ طلبك #${ord.id} ✓`, creditAdded > 0 ? `تمت إضافة $${creditAdded.toFixed(2)} كاش باك إلى بطاقتك!` : 'شكراً لطلبك من Rinawi Tech', 'promo');
+              try { await sendWaMessage(env, ord.customerPhone, `مرحباً ${ord.customerName}، تم تنفيذ طلبك #${ord.id} في Rinawi Tech بنجاح!${creditAdded > 0 ? ' تمت إضافة $' + creditAdded.toFixed(2) + ' كاش باك إلى بطاقتك.' : ''}`); } catch {}
             } else if (newStatus === 'processing') {
               pushNotification(db, ord.customerPhone, `طلبك #${ord.id} قيد التجهيز`, 'جاري تجهيز طلبك في Rinawi Tech الآن', 'promo');
+              try { await sendWaMessage(env, ord.customerPhone, `مرحباً ${ord.customerName}، طلبك #${ord.id} في Rinawi Tech أصبح الآن قيد التجهيز!`); } catch {}
             }
 
             await saveDB(env, db);
