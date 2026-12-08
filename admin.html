@@ -14,7 +14,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="config.js?v=6"></script>
+  <script src="config.js?v=82"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
@@ -81,6 +81,15 @@
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
   </style>
   <link rel="manifest" href="admin-manifest.json" />
+
+<style id="rinawiAdminThemeV82">
+  body { background: #f1f5f9 !important; -webkit-font-smoothing: antialiased; }
+  aside, nav.sidebar { background: #0f172a !important; }
+  .bg-white.rounded-2xl { border-color: #e2e8f0 !important; box-shadow: 0 4px 16px -8px rgba(15,23,42,0.07) !important; border-radius: 1.15rem !important; }
+  button[data-tab] { border-radius: 0.85rem !important; transition: all .15s ease; }
+  input, select, textarea { border-radius: 0.75rem !important; transition: border-color .15s ease, box-shadow .15s ease; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+</style>
 </head>
 <body class="min-h-screen bg-[#f4f7fb] text-slate-900">
   <div id="appShell" class="min-h-screen"></div>
@@ -97,7 +106,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '81';
+    const APP_VERSION = '82';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4395,8 +4404,8 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=81"></script>
-  <script src="v36_debts.js?v=81"></script>
-  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=81').catch(()=>{});}</script>
+  <script src="v30_admin.js?v=82"></script>
+  <script src="v36_debts.js?v=82"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=82').catch(()=>{});}</script>
 </body>
 </html>

@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;810;900&family=Inter:wght@500;600;700;810&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="config.js?v=6"></script>
+  <script src="config.js?v=82"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
@@ -44,6 +44,18 @@
     header { background: rgba(255, 255, 255, 0.96) !important; border-bottom: 1px solid #e2e8f0 !important; }
     #bottomNav { background: rgba(255, 255, 255, 0.98) !important; border-top: 1px solid #e2e8f0 !important; box-shadow: 0 -4px 18px -10px rgba(15, 23, 42, 0.08) !important; }
   </style>
+
+<style id="rinawiModernThemeV82">
+  body { background: #f4f7fb !important; color: #0f172a; -webkit-font-smoothing: antialiased; }
+  header { background: rgba(255,255,255,0.92) !important; backdrop-filter: blur(14px); border-bottom: 1px solid #e2e8f0 !important; box-shadow: 0 2px 12px -6px rgba(15,23,42,0.08); }
+  #ushareTopTimerWrap > div { border-radius: 1.25rem !important; box-shadow: 0 10px 24px -10px rgba(30,58,138,0.45) !important; }
+  #appMain .rounded-2xl, #appMain .rounded-3xl { transition: transform .16s ease, box-shadow .16s ease; }
+  #appMain .product-card, #appMain [data-prod-id] { border-radius: 1.15rem !important; border: 1px solid #e2e8f0 !important; background: #ffffff !important; box-shadow: 0 4px 16px -8px rgba(15,23,42,0.08) !important; }
+  #appMain [data-prod-id]:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -10px rgba(29,78,216,0.18) !important; }
+  #bottomNav { background: rgba(255,255,255,0.96) !important; backdrop-filter: blur(14px); border-top: 1px solid #e2e8f0 !important; box-shadow: 0 -6px 24px -10px rgba(15,23,42,0.10) !important; }
+  #bottomNav .nav-tab-btn.text-blue-700, #bottomNav .nav-tab-btn.active { color: #1d4ed8 !important; font-weight: 900; }
+  .vip-card-modern, [data-card-theme] { border-radius: 1.4rem !important; box-shadow: 0 14px 30px -12px rgba(15,23,42,0.42) !important; }
+</style>
 </head>
 <body class="min-h-screen bg-[#f4f7fb] text-slate-900">
   <!-- Promo Banner -->
@@ -119,7 +131,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '81';
+    const APP_VERSION = '82';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -2570,7 +2582,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=81').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=82').catch(() => {});
       });
     }
 
@@ -2597,6 +2609,6 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       }
     });
   </script>
-  <script src="v30_customer.js?v=66"></script>
+  <script src="v30_customer.js?v=82"></script>
 </body>
 </html>
