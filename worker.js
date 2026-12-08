@@ -26,6 +26,34 @@ function normalizePhone(phone) {
 }
 function normalizeWaPhone(phone) { let p = normalizePhone(phone); if (p.length === 8) p = p[0] === '0' ? ('961' + p.slice(1)) : ('961' + p); return p; }
 async function sendWaMessage(env, phone, text) { const token = String(env.WASENDER_TOKEN || '').trim(); const to = normalizeWaPhone(phone); const msg = String(text || '').trim(); if (!token) return { ok: false, error: 'WASENDER_TOKEN missing' }; if (!to || !msg) return { ok: false, error: 'Phone/text missing' }; const r = await fetch('https://wasenderapi.com/api/send-message', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, text: msg }) }); const data = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, data }; }
+async function sendLoyaltyWa(env, db, customer, title, amountSpent, creditAdded, isWelcome = false) {
+  const ph = normalizePhone(customer && customer.phone);
+  if (!ph || /^00\d{6}$/.test(ph)) return;
+  const minRedeem = Number((db && db.settings && db.settings.loyalty && db.settings.loyalty.minRedeemUsd) ?? 5);
+  const bal = Number((customer && customer.balance) || 0);
+  const name = (customer && customer.name) || 'عميلنا العزيز';
+  let msg = '';
+  if (isWelcome) {
+    msg = `مرحباً ${name}، أهلاً بك في برنامج ولاء Rinawi Tech!\n`
+      + (bal > 0 ? `🎁 رصيد الكاش باك الحالي في بطاقتك: $${bal.toFixed(2)}\n` : '')
+      + `عند وصول رصيدك إلى $${minRedeem} يمكنك استخدامه في الإكسسوارات والصيانة والأجهزة (باستثناء تشريجات الإنترنت).`;
+  } else if (creditAdded > 0) {
+    msg = `مرحباً ${name}، شكراً لتعاملك مع Rinawi Tech!\n`
+      + (title ? `🧾 الخدمة/المنتج: ${title}\n` : '')
+      + (amountSpent > 0 ? `💵 قيمة الفاتورة: $${Number(amountSpent).toFixed(2)}\n` : '')
+      + `✨ كاش باك مضاف: +$${Number(creditAdded).toFixed(2)}\n`
+      + `💳 رصيدك الحالي: $${bal.toFixed(2)}\n`
+      + (bal >= minRedeem
+          ? `🎉 رصيدك وصل للحد المطلوب ($${minRedeem}+)! يمكنك استخدامه الآن في الإكسسوارات والصيانة والأجهزة (باستثناء تشريجات الإنترنت).`
+          : `📌 عند وصول رصيدك إلى $${minRedeem} يمكنك استخدامه في الإكسسوارات والصيانة والأجهزة (باستثناء تشريجات الإنترنت).`);
+  } else if (amountSpent > 0) {
+    msg = `مرحباً ${name}، شكراً لتعاملك مع Rinawi Tech!\n`
+      + (title ? `🧾 الخدمة/المنتج: ${title}\n` : '')
+      + `💵 قيمة الفاتورة: $${Number(amountSpent).toFixed(2)}\n`
+      + `💳 رصيدك الحالي: $${bal.toFixed(2)}`;
+  }
+  if (msg) await sendWaMessage(env, ph, msg);
+}
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -860,6 +888,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
             });
           }
           await saveDB(env, db);
+          try { await sendLoyaltyWa(env, db, customer, '', 0, welcome, true); } catch {}
           return json({ ok: true, customer: sanitizeCustomerForClient(customer) });
         }
 
@@ -917,6 +946,9 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
               );
             }
             await saveDB(env, db);
+            if (body.bonusDelta !== undefined && Number(body.bonusDelta) > 0) {
+              try { await sendLoyaltyWa(env, db, cust, String(body.bonusTitle || 'مكافأة إضافية من المحل'), 0, Number(Number(body.bonusDelta).toFixed(2)), false); } catch {}
+            }
             return json({ ok: true, customer: sanitizeCustomerForClient(cust) });
           }
 
@@ -1019,6 +1051,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
             'cashback'
           );
           await saveDB(env, db);
+          try { await sendLoyaltyWa(env, db, cust, baseTitle, amount, credit, false); } catch {}
           return json({ ok: true, credit, deducted: deductFromCard, netCash, balance: cust.balance });
         }
 
@@ -1390,6 +1423,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
 
           pushNotification(db, rep.customerPhone, `تم تسليم جهازك: ${rep.deviceName}`, credit > 0 ? `تمت إضافة ${credit}$ كاش باك إلى بطاقتك!` : 'شكراً لتعاملك مع Rinawi Tech', 'repair');
           await saveDB(env, db);
+          if (cust) { try { await sendLoyaltyWa(env, db, cust, `صيانة: ${rep.deviceName}`, finalCost, credit, false); } catch {} }
           return json({ ok: true, repair: rep, credit, balance });
         }
 
@@ -1525,6 +1559,8 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           }
 
           await saveDB(env, db);
+          const _cSale = customerPhone ? db.customers.find(c => c.phone === customerPhone) : null;
+          if (_cSale && credit > 0) { try { await sendLoyaltyWa(env, db, _cSale, `${name} (×${qty})`, totalSale, credit, false); } catch {} }
           return json({ ok: true, sale, credit });
         }
 
