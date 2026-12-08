@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نقطة الكاشير | Rinawi Tech</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="config.js?v=6"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Cairo', 'Inter', sans-serif; background: #f8fafc; color: #0f172a; }
+    .font-num { font-family: 'Inter', 'Cairo', sans-serif; font-variant-numeric: tabular-nums; }
+    .saas-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1.25rem; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#f8fafc] text-slate-900">
+  <div id="toastBox" class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div id="modalContent" class="w-full max-w-lg bg-white rounded-3xl p-5 border border-slate-200 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
+  </div>
+  <div id="app"></div>
+  <script>
+    const APP_VERSION = '76';
+    const API_BASE = (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) || 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
+    const PIN_KEY = 'rinawi_cashier_pin';
+    const state = {
+      pin: sessionStorage.getItem(PIN_KEY) || '',
+      staffName: '', db: null, tab: 'pos', currency: 'USD',
+      selectedCustomer: null, custQuery: '', prodQuery: '',
+      invoiceItems: [], payMethod: 'cash', debtSearch: '', repairSearch: ''
+    };
+    const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const pDec = v => { const n = Number(String(v ?? '').replace(',', '.').trim()); return Number.isFinite(n) ? n : 0; };
+    const rate = () => Number(state.db?.settings?.lbpRate) || 89500;
+    const fUSD = n => '$' + (Number(n) || 0).toFixed(2).replace(/\.00$/, '');
+    const fLBP = u => Math.round((Number(u) || 0) * rate()).toLocaleString('en-US') + ' ل.ل.';
+    const fPr = u => state.currency === 'LBP' ? fLBP(u) : fUSD(u);
+    function toast(msg, type = 'info') {
+      const box = document.getElementById('toastBox'), el = document.createElement('div');
+      const cls = type === 'error' ? 'bg-rose-600' : type === 'success' ? 'bg-emerald-600' : 'bg-slate-900';
+      el.className = `px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-center text-white ${cls}`;
+      el.textContent = msg; box.appendChild(el); setTimeout(() => el.remove(), 3200);
+    }
+    function openModal(h) {
+      document.getElementById('modalContent').innerHTML = h;
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.remove('hidden'); ov.classList.add('flex');
+    }
+    function closeModal() {
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.add('hidden'); ov.classList.remove('flex');
+    }
+    document.getElementById('modalOverlay').addEventListener('click', e => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+    async function api(path, method = 'GET', body = null) {
+      const opts = { method, headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': state.pin } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const r = await fetch(API_BASE + path, opts);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'خطأ بالاتصال');
+      return d;
+    }
+    async function loadState(silent = false) {
+      try {
+        const d = await api('/api/admin/state');
+        state.db = d; state.staffName = d.staffName || state.staffName || 'الكاشير';
+        render();
+      } catch (err) {
+        if (!silent) toast(err.message, 'error');
+        if (String(err.message).includes('غير صحيح')) {
+          state.pin = ''; sessionStorage.removeItem(PIN_KEY); render();
+        }
+      }
+    }
+    function renderLogin() {
+      document.getElementById('app').innerHTML = `
+        <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-sky-50 to-blue-100">
+          <div class="w-full max-w-md bg-white rounded-3xl p-8 border border-slate-200 shadow-2xl text-center">
+            <img src="assets/logo.png" class="w-16 h-16 mx-auto rounded-2xl border border-slate-200 mb-4 object-cover" />
+            <div class="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-black mb-2">🖥️ نقطة الكاشير • v${APP_VERSION}</div>
+            <h1 class="text-xl font-black text-slate-900 mb-1">ريناوي تك — الكاشير</h1>
+            <p class="text-xs text-slate-500 mb-6">أدخل رمز الموظف (PIN) لفتح الفواتير والطلبات والديون</p>
+            <form id="cLoginForm" class="space-y-4">
+              <input id="cPinIn" type="password" inputmode="numeric" required placeholder="••••" class="w-full text-center tracking-[0.4em] text-xl font-num font-black py-3 rounded-2xl bg-slate-50 border border-slate-300" />
+              <button type="submit" class="w-full py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-black text-sm">دخول الكاشير</button>
+            </form>
+          </div>
+        </div>`;
+      document.getElementById('cLoginForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const pin = document.getElementById('cPinIn').value.trim();
+        if (!pin) return;
+        state.pin = pin;
+        try {
+          const v = await api('/api/admin/verify', 'POST', {});
+          sessionStorage.setItem(PIN_KEY, pin);
+          state.staffName = v.staffName || 'الكاشير';
+          await loadState();
+        } catch (err) { state.pin = ''; toast(err.message || 'PIN غير صحيح', 'error'); }
+      });
+    }
+    function renderPos(db) {
+      const custs = db.customers || [];
+      const prods = (db.products || []).filter(p => p.status !== 'نفد');
+      const orders = (db.orders || []).filter(o => o.status === 'new' || o.status === 'processing');
+      const tot = state.invoiceItems.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+      const cq = state.custQuery.trim().toLowerCase();
+      const mCust = cq ? custs.filter(c => (c.name||'').toLowerCase().includes(cq) || (c.phone||'').includes(cq)).slice(0, 6) : [];
+      const pq = state.prodQuery.trim().toLowerCase();
+      const mProd = pq ? prods.filter(p => (p.name||'').toLowerCase().includes(pq) || (p.category||'').toLowerCase().includes(pq)).slice(0, 8) : [];
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-7 saas-card p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-black text-slate-900">🧾 فاتورة سريعة وزبون عابر</h2>
+              <span class="text-[11px] font-bold text-slate-400">بيع / كاش باك / دين</span>
+            </div>
+            <div class="space-y-1.5 relative">
+              <div class="flex gap-2">
+                <input id="posCustSearch" type="search" value="${esc(state.custQuery)}" placeholder="ابحث برقم الهاتف أو اسم الزبون..." class="flex-1 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" />
+                <button type="button" id="posNewCustBtn" class="px-3.5 py-2.5 rounded-xl bg-sky-50 text-blue-700 border border-sky-200 text-xs font-black">+ زبون جديد</button>
+              </div>
+              ${state.selectedCustomer ? `
+                <div class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between text-xs">
+                  <span class="font-black text-blue-900">👤 ${esc(state.selectedCustomer.name)} (${esc(state.selectedCustomer.phone)}) • رصيد: ${fUSD(state.selectedCustomer.balance)}</span>
+                  <button type="button" id="clearPosCustBtn" class="text-rose-600 font-black">✕ إلغاء</button>
+                </div>` : ''}
+              ${mCust.length && !state.selectedCustomer ? `
+                <div class="absolute right-0 left-0 top-11 z-20 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 space-y-1 max-h-48 overflow-y-auto">
+                  ${mCust.map(c => `<button type="button" data-pick-cust="${esc(c.phone)}" class="pick-cust-btn w-full text-right px-3 py-2 rounded-lg hover:bg-slate-50 flex justify-between text-xs"><span class="font-bold">${esc(c.name)} (${esc(c.phone)})</span><span class="font-num font-black text-blue-700">${fUSD(c.balance)}</span></button>`).join('')}
+                </div>` : ''}
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 relative">
+              <div class="text-xs font-black text-slate-700">إضافة منتج من المتجر أو بند وسعر يدوي:</div>
+              <div class="relative">
+                <input id="posProdSearch" type="search" value="${esc(state.prodQuery)}" placeholder="اكتب اسم المنتج من المتجر لإضافته..." class="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+                ${mProd.length ? `
+                  <div class="absolute right-0 left-0 top-11 z-20 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 space-y-1 max-h-56 overflow-y-auto">
+                    ${mProd.map(p => `<button type="button" data-add-prod="${esc(p.id)}" class="pick-prod-btn w-full text-right px-3 py-2 rounded-lg hover:bg-blue-50 flex justify-between gap-2 text-xs"><span class="font-bold truncate">${esc(p.name)}</span><span class="font-num font-black text-blue-700 shrink-0">${fPr(p.price)}</span></button>`).join('')}
+                  </div>` : ''}
+              </div>
+              <div class="grid grid-cols-12 gap-2">
+                <input id="manItemName" type="text" placeholder="أو بند/خدمة يدوية..." class="col-span-6 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+                <input id="manItemPrice" type="number" step="any" min="0.01" placeholder="السعر $" class="col-span-3 px-2 py-2 rounded-xl bg-white border border-slate-200 text-xs font-num font-bold text-center" />
+                <button type="button" id="addManualBtn" class="col-span-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-black">+ إضافة</button>
+              </div>
+            </div>
+            <div class="border border-slate-200 rounded-2xl overflow-hidden">
+              <table class="w-full text-xs text-right">
+                <thead class="bg-slate-50 text-slate-600 font-black border-b border-slate-200">
+                  <tr><th class="py-2.5 px-3">المنتج</th><th class="py-2.5 px-2 text-center">الكمية</th><th class="py-2.5 px-2 text-center">السعر $</th><th class="py-2.5 px-2 text-center">الإجمالي</th><th class="py-2.5 px-2 text-center">حذف</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.invoiceItems.length ? state.invoiceItems.map((it, i) => `
+                    <tr>
+                      <td class="py-2.5 px-3 font-bold">${esc(it.name)}</td>
+                      <td class="py-2.5 px-2 text-center">
+                        <div class="inline-flex items-center gap-1 bg-slate-100 rounded-lg px-1.5 py-0.5">
+                          <button type="button" data-qdec="${i}" class="w-5 h-5 font-black">-</button>
+                          <span class="font-num font-black w-5 text-center">${it.qty}</span>
+                          <button type="button" data-qinc="${i}" class="w-5 h-5 font-black">+</button>
+                        </div>
+                      </td>
+                      <td class="py-2.5 px-2 text-center"><input data-epr="${i}" type="number" step="any" min="0.01" value="${it.price}" class="w-16 px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-num font-bold text-center" /></td>
+                      <td class="py-2.5 px-2 text-center font-num font-black">${fPr(it.price * it.qty)}</td>
+                      <td class="py-2.5 px-2 text-center"><button type="button" data-del="${i}" class="text-rose-600 font-black">✕</button></td>
+                    </tr>`).join('') : `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">اختر منتجاً أو أضف بنداً وسعراً يدوياً</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div>
+                <div class="text-lg font-black">الإجمالي: <span class="font-num text-blue-700">${fPr(tot)}</span></div>
+                <div class="font-num text-[11px] font-bold text-slate-400">${state.currency === 'LBP' ? fUSD(tot) : fLBP(tot)}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" data-pay="cash" class="pay-btn px-4 py-2 rounded-xl border text-xs font-black ${state.payMethod === 'cash' ? 'bg-blue-50 border-blue-600 text-blue-800' : 'bg-white border-slate-200 text-slate-600'}">✓ كاش</button>
+                <button type="button" data-pay="debt" class="pay-btn px-4 py-2 rounded-xl border text-xs font-black ${state.payMethod === 'debt' ? 'bg-amber-50 border-amber-500 text-amber-800' : 'bg-white border-slate-200 text-slate-600'}">📒 دين</button>
+              </div>
+            </div>
+            <button type="button" id="submitInvBtn" class="w-full py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-black text-sm shadow-md">✓ تسجيل الفاتورة</button>
+          </div>
+          <div class="lg:col-span-5 space-y-5">
+            <div class="saas-card p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black">📋 الطلبات الواردة</h3>
+                <button type="button" data-go-tab="orders" class="go-tab-btn text-[11px] font-black text-blue-700">عرض الكل (${orders.length})</button>
+              </div>
+              <div class="space-y-2 max-h-72 overflow-y-auto">
+                ${orders.length ? orders.slice(0, 5).map(o => `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-num text-xs font-black">#${esc(o.id)}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${o.status === 'new' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${o.status === 'new' ? 'جديد' : 'قيد التجهيز'}</span>
+                      </div>
+                      <div class="text-[11px] font-bold text-slate-700 truncate mt-0.5">${esc(o.customerName)} • ${fPr(o.total)}</div>
+                      ${o.delivery?.mode === 'delivery' ? `<div class="text-[10px] font-bold text-blue-700 truncate">🚚 ${esc(o.delivery.zoneLabel || 'ديليفري')}</div>` : ''}
+                    </div>
+                    <div class="flex gap-1 shrink-0">
+                      ${o.status === 'new' ? `<button type="button" data-oproc="${esc(o.id)}" class="px-2.5 py-1.5 rounded-lg bg-white border text-[11px] font-black">تجهيز</button>` : ''}
+                      <button type="button" data-odone="${esc(o.id)}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-black">تم</button>
+                    </div>
+                  </div>`).join('') : '<div class="py-6 text-center text-xs text-slate-400 font-bold">لا توجد طلبات جديدة</div>'}
+              </div>
+            </div>
+            <div class="saas-card p-5 space-y-3">
+              <h3 class="text-sm font-black">📒 إضافة سريعة للديون</h3>
+              <form id="qDebtForm" class="space-y-2.5">
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="qdCust" type="text" required placeholder="اسم الزبون أو رقمه" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" />
+                  <input id="qdAmt" type="number" step="any" min="0.01" required placeholder="المبلغ $" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-num font-bold" />
+                </div>
+                <textarea id="qdTitle" rows="2" required placeholder="تفاصيل الدين..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-700 text-white text-xs font-black">إضافة الدين</button>
+              </form>
+            </div>
+          </div>
+        </div>`;
+    }
+    function renderOrders(db) {
+      const orders = db.orders || [];
+      return `<div class="saas-card p-5 space-y-4"><h2 class="text-base font-black">📋 الطلبات الواردة (${orders.length})</h2><div class="grid grid-cols-1 md:grid-cols-2 gap-3">${orders.length ? orders.map(o => `<div class="p-4 rounded-2xl border ${o.status==='new'?'border-rose-300 bg-rose-50/30':'border-slate-200 bg-white'} space-y-2.5"><div class="flex justify-between gap-2"><div><span class="font-num text-xs font-black px-2 py-0.5 rounded bg-slate-900 text-white">#${esc(o.id)}</span> <span class="text-xs font-black">${esc(o.customerName)} (${esc(o.customerPhone)})</span></div><span class="font-num text-base font-black text-blue-700">${fPr(o.total)}</span></div><div class="bg-slate-50 rounded-xl p-2.5 text-xs space-y-1">${(o.items||[]).map(it=>`<div class="flex justify-between"><span class="font-bold">${esc(it.name)} ×${it.qty}</span><span class="font-num font-bold">${fPr(it.price*it.qty)}</span></div>`).join('')}</div>${o.delivery?.mode==='delivery'?`<div class="px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-blue-900">🚚 ${esc(o.delivery.zoneLabel||'ديليفري')} ${o.delivery.distanceKm!=null?`(${o.delivery.distanceKm} كم)`:''} ${o.delivery.address?'• '+esc(o.delivery.address):''}</div>`:''}<div class="flex gap-2">${o.status==='new'?`<button type="button" data-oproc="${esc(o.id)}" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 text-xs font-black">⏳ قيد التجهيز</button>`:''}${o.status!=='completed'?`<button type="button" data-odone="${esc(o.id)}" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">✓ تم التسليم</button>`:'<span class="text-xs font-black text-emerald-700">✓ مكتمل</span>'}</div></div>`).join('') : '<div class="col-span-2 py-10 text-center text-slate-400 text-sm font-bold">لا توجد طلبات</div>'}</div></div>`;
+    }
+    function renderDebts(db) {
+      const q = state.debtSearch.trim().toLowerCase();
+      const debts = (db.debts || []).filter(d => !q || (d.customerName||'').toLowerCase().includes(q) || (d.customerPhone||'').includes(q) || (d.title||'').toLowerCase().includes(q));
+      return `<div class="saas-card p-5 space-y-4"><div class="flex flex-wrap justify-between gap-2"><h2 class="text-base font-black">📒 سجل الديون</h2><input id="debtSearchIn" type="search" value="${esc(state.debtSearch)}" placeholder="بحث بالاسم أو الرقم..." class="w-full sm:w-64 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" /></div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">${debts.length ? debts.map(d => `<div class="p-4 rounded-2xl border ${d.status==='settled'?'border-slate-200 bg-slate-50':'border-amber-200 bg-amber-50/30'} space-y-2"><div class="flex justify-between gap-2"><div><div class="text-xs font-black">${esc(d.customerName)} ${d.customerPhone?`(${esc(d.customerPhone)})`:''}</div><div class="text-xs font-bold text-slate-600">${esc(d.title)}</div></div><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${d.status==='settled'?'bg-emerald-100 text-emerald-700':'bg-rose-100 text-rose-700'}">${d.status==='settled'?'مسدّد':'متبقي '+fPr(d.remainingAmount)}</span></div><div class="flex justify-between text-[11px] font-bold text-slate-500"><span>الإجمالي: ${fPr(d.totalAmount)} • المدفوع: ${fPr(d.paidAmount)}</span>${d.status!=='settled'?`<button type="button" data-pdebt="${esc(d.id)}" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">💵 دفعة</button>`:''}</div></div>`).join('') : '<div class="col-span-2 py-10 text-center text-slate-400 text-sm font-bold">لا توجد سجلات</div>'}</div></div>`;
+    }
+    function renderRepairs(db) {
+      const q = state.repairSearch.trim().toLowerCase(), stg = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
+      const reps = (db.repairs || []).filter(r => !q || (r.customerPhone||'').includes(q) || (r.deviceName||'').toLowerCase().includes(q) || (r.id||'').toLowerCase().includes(q));
+      return `<div class="saas-card p-5 space-y-4"><div class="flex flex-wrap justify-between gap-2"><h2 class="text-base font-black">🔧 متابعة الصيانة (${reps.length})</h2><input id="repSearchIn" type="search" value="${esc(state.repairSearch)}" placeholder="بحث بالرقم أو الجهاز..." class="w-full sm:w-64 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" /></div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">${reps.length ? reps.map(r => `<div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5"><div class="flex justify-between gap-2"><div><span class="font-num text-[11px] font-black px-2 py-0.5 rounded bg-slate-900 text-white">${esc(r.id)}</span> <span class="text-xs font-black">${esc(r.deviceName)}</span></div>${r.estimatedCost>0?`<span class="font-num text-xs font-black text-blue-700">${fPr(r.estimatedCost)}</span>`:''}</div><div class="text-[11px] font-bold text-slate-500">📱 ${esc(r.customerPhone)} • ${esc(r.issue)}</div><div class="flex flex-wrap gap-1.5">${stg.map((s,si)=>`<button type="button" data-rid="${esc(r.id)}" data-rst="${si}" class="rep-stg-btn px-2.5 py-1 rounded-lg text-[11px] font-black border ${Number(r.stageIndex)===si?'bg-blue-700 text-white border-blue-700':'bg-slate-50 text-slate-600 border-slate-200'}">${s}</button>`).join('')}${!r.delivered?`<button type="button" data-rdeliv="${esc(r.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 text-white mr-auto">✓ تم التسليم</button>`:'<span class="text-[11px] font-black text-emerald-700 mr-auto">✓ مُسلّم</span>'}</div></div>`).join('') : '<div class="col-span-2 py-10 text-center text-slate-400 text-sm font-bold">لا توجد تذاكر صيانة</div>'}</div></div>`;
+    }
+    function render() {
+      if (!state.pin || !state.db) { renderLogin(); return; }
+      const db = state.db, cnt = (db.orders || []).filter(o => o.status === 'new' || o.status === 'processing').length;
+      const body = state.tab === 'pos' ? renderPos(db) : state.tab === 'orders' ? renderOrders(db) : state.tab === 'debts' ? renderDebts(db) : renderRepairs(db);
+      document.getElementById('app').innerHTML = `
+        <header class="sticky top-0 z-30 bg-white/95 border-b border-slate-200">
+          <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <img src="assets/logo.png" class="w-9 h-9 rounded-xl border border-slate-200 object-cover" />
+              <div>
+                <div class="flex items-center gap-1.5"><span class="font-extrabold text-sm sm:text-base">ريناوي تك</span><span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-black">الكاشير</span></div>
+                <div class="text-[10px] font-bold text-emerald-600">● متصل • v${APP_VERSION}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="currBtn" class="px-2.5 py-1.5 rounded-xl bg-sky-50 text-blue-800 border border-sky-200 font-num text-xs font-black">${state.currency==='LBP'?'ل.ل. LBP':'$ USD'}</button>
+              <span class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">👤 ${esc(state.staffName || 'الموظف')}</span>
+              <button type="button" id="lockBtn" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold">🔒 قفل</button>
+              <button type="button" id="logoutBtn" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">خروج</button>
+            </div>
+          </div>
+        </header>
+        <div class="max-w-7xl mx-auto px-4 pt-5 pb-10 space-y-5">
+          <div class="flex justify-center">
+            <div class="inline-flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-white border border-slate-200">
+              <button type="button" data-tab="pos" class="c-tab-btn px-4 py-2 rounded-xl text-xs font-black ${state.tab==='pos'?'bg-blue-700 text-white':'text-slate-600'}">🧾 فاتورة سريعة</button>
+              <button type="button" data-tab="orders" class="c-tab-btn px-4 py-2 rounded-xl text-xs font-black ${state.tab==='orders'?'bg-blue-700 text-white':'text-slate-600'}">📋 الطلبات ${cnt>0?`<span class="font-num px-1.5 py-0.5 rounded-full text-[10px] bg-rose-100 text-rose-700">${cnt}</span>`:''}</button>
+              <button type="button" data-tab="debts" class="c-tab-btn px-4 py-2 rounded-xl text-xs font-black ${state.tab==='debts'?'bg-blue-700 text-white':'text-slate-600'}">📒 الديون</button>
+              <button type="button" data-tab="repairs" class="c-tab-btn px-4 py-2 rounded-xl text-xs font-black ${state.tab==='repairs'?'bg-blue-700 text-white':'text-slate-600'}">🔧 الصيانة</button>
+            </div>
+          </div>
+          ${body}
+        </div>`;
+      if (window.lucide) lucide.createIcons();
+      bindEvents();
+    }
+    function bindEvents() {
+      document.getElementById('currBtn')?.addEventListener('click', () => { state.currency = state.currency === 'USD' ? 'LBP' : 'USD'; render(); });
+      document.getElementById('lockBtn')?.addEventListener('click', () => { state.pin = ''; sessionStorage.removeItem(PIN_KEY); render(); });
+      document.getElementById('logoutBtn')?.addEventListener('click', () => { state.pin = ''; state.db = null; sessionStorage.removeItem(PIN_KEY); render(); });
+      document.querySelectorAll('.c-tab-btn, .go-tab-btn').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab || b.dataset.goTab; render(); }));
+      const cs = document.getElementById('posCustSearch');
+      cs?.addEventListener('input', e => { state.custQuery = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('posCustSearch'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
+      document.querySelectorAll('.pick-cust-btn').forEach(b => b.addEventListener('click', () => { const c = (state.db.customers||[]).find(x => x.phone === b.dataset.pickCust); if (c) { state.selectedCustomer = c; state.custQuery = ''; render(); } }));
+      document.getElementById('clearPosCustBtn')?.addEventListener('click', () => { state.selectedCustomer = null; render(); });
+      document.getElementById('posNewCustBtn')?.addEventListener('click', () => {
+        openModal(`<div class="space-y-3 text-right"><h3 class="text-base font-black">+ زبون جديد</h3><form id="ncForm" class="space-y-3"><input id="ncN" type="text" required placeholder="اسم الزبون" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border text-xs font-bold" /><input id="ncP" type="tel" placeholder="رقم الهاتف (اختياري)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border text-xs font-num" /><button type="submit" class="w-full py-2.5 rounded-xl bg-blue-700 text-white text-xs font-black">حفظ</button></form></div>`);
+        document.getElementById('ncForm').addEventListener('submit', async ev => {
+          ev.preventDefault();
+          try { const r = await api('/api/admin/customers', 'POST', { name: document.getElementById('ncN').value.trim(), phone: document.getElementById('ncP').value.trim() }); closeModal(); state.selectedCustomer = r.customer; toast('✓ تم التسجيل', 'success'); await loadState(true); }
+          catch (err) { toast(err.message, 'error'); }
+        });
+      });
+      const ps = document.getElementById('posProdSearch');
+      ps?.addEventListener('input', e => { state.prodQuery = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('posProdSearch'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
+      document.querySelectorAll('.pick-prod-btn').forEach(b => b.addEventListener('click', () => {
+        const p = (state.db.products||[]).find(x => x.id === b.dataset.addProd); if (!p) return;
+        const ex = state.invoiceItems.find(x => x.productId === p.id);
+        if (ex) ex.qty += 1; else state.invoiceItems.push({ productId: p.id, name: p.name, category: p.category || 'إكسسوارات', price: Number(p.price) || 0, qty: 1 });
+        state.prodQuery = ''; render();
+      }));
+      document.getElementById('addManualBtn')?.addEventListener('click', () => {
+        const nm = document.getElementById('manItemName').value.trim(), pr = pDec(document.getElementById('manItemPrice').value);
+        if (!nm || pr <= 0) return toast('أدخل الاسم والسعر الصحيح', 'error');
+        state.invoiceItems.push({ productId: '', name: nm, category: 'إكسسوارات', price: pr, qty: 1 }); render();
+      });
+      document.querySelectorAll('[data-qinc]').forEach(b => b.addEventListener('click', () => { state.invoiceItems[Number(b.dataset.qinc)].qty += 1; render(); }));
+      document.querySelectorAll('[data-qdec]').forEach(b => b.addEventListener('click', () => { const i = Number(b.dataset.qdec); if (state.invoiceItems[i].qty > 1) state.invoiceItems[i].qty -= 1; else state.invoiceItems.splice(i, 1); render(); }));
+      document.querySelectorAll('[data-epr]').forEach(inp => inp.addEventListener('change', () => { const v = pDec(inp.value); if (v > 0) state.invoiceItems[Number(inp.dataset.epr)].price = v; render(); }));
+      document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { state.invoiceItems.splice(Number(b.dataset.del), 1); render(); }));
+      document.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', () => { state.payMethod = b.dataset.pay; render(); }));
+      document.getElementById('submitInvBtn')?.addEventListener('click', async () => {
+        if (!state.invoiceItems.length) return toast('أضف منتجاً أولاً', 'error');
+        const tot = state.invoiceItems.reduce((s, it) => s + it.price * it.qty, 0);
+        try {
+          if (state.payMethod === 'debt') {
+            if (!state.selectedCustomer && !state.custQuery.trim()) return toast('حدد الزبون لتسجيل الدين', 'error');
+            await api('/api/admin/debts', 'POST', { customerPhone: state.selectedCustomer?.phone || '', customerName: state.selectedCustomer?.name || state.custQuery.trim(), title: state.invoiceItems.map(i => `${i.name} ×${i.qty}`).join(' + '), totalAmount: Number(tot.toFixed(2)), paidAmount: 0, type: 'debt' });
+            toast('✓ تم تسجيل الفاتورة كدين', 'success');
+          } else {
+            for (const it of state.invoiceItems) {
+              await api('/api/admin/sales', 'POST', { productId: it.productId, name: it.name, category: it.category, qty: it.qty, salePrice: it.price, costPrice: 0, customerPhone: state.selectedCustomer?.phone || '', addCashback: Boolean(state.selectedCustomer) });
+            }
+            toast('✓ تم تسجيل الفاتورة', 'success');
+          }
+          state.invoiceItems = []; state.selectedCustomer = null; state.custQuery = ''; await loadState(true);
+        } catch (err) { toast(err.message, 'error'); }
+      });
+      document.getElementById('qDebtForm')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const raw = document.getElementById('qdCust').value.trim(), amt = pDec(document.getElementById('qdAmt').value), title = document.getElementById('qdTitle').value.trim();
+        const m = (state.db.customers||[]).find(c => c.phone === raw || (c.name||'').toLowerCase() === raw.toLowerCase());
+        try { await api('/api/admin/debts', 'POST', { customerPhone: m ? m.phone : (/^\d+$/.test(raw) ? raw : ''), customerName: m ? m.name : raw, title, totalAmount: amt, paidAmount: 0, type: 'debt' }); toast('✓ تم تسجيل الدين', 'success'); await loadState(true); }
+        catch (err) { toast(err.message, 'error'); }
+      });
+      document.querySelectorAll('[data-oproc]').forEach(b => b.addEventListener('click', async () => { await api(`/api/admin/orders/${encodeURIComponent(b.dataset.oproc)}`, 'PATCH', { status: 'processing' }); toast('قيد التجهيز', 'info'); await loadState(true); }));
+      document.querySelectorAll('[data-odone]').forEach(b => b.addEventListener('click', async () => { await api(`/api/admin/orders/${encodeURIComponent(b.dataset.odone)}`, 'PATCH', { status: 'completed', recordSale: true, addCashback: true }); toast('✓ تم الإتمام', 'success'); await loadState(true); }));
+      document.getElementById('debtSearchIn')?.addEventListener('input', e => { state.debtSearch = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('debtSearchIn'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
+      document.querySelectorAll('[data-pdebt]').forEach(b => b.addEventListener('click', async () => {
+        const d = (state.db.debts||[]).find(x => x.id === b.dataset.pdebt); if (!d) return;
+        const v = prompt(`مبلغ الدفعة $ (المتبقي $${d.remainingAmount}):`, d.remainingAmount); if (v === null) return;
+        const amt = pDec(v); if (amt <= 0) return toast('مبلغ غير صحيح', 'error');
+        try { await api(`/api/admin/debts/${encodeURIComponent(d.id)}/pay`, 'POST', { amount: amt }); toast('✓ تم التسديد', 'success'); await loadState(true); } catch (err) { toast(err.message, 'error'); }
+      }));
+      document.getElementById('repSearchIn')?.addEventListener('input', e => { state.repairSearch = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('repSearchIn'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
+      document.querySelectorAll('.rep-stg-btn').forEach(b => b.addEventListener('click', async () => { await api(`/api/admin/repairs/${encodeURIComponent(b.dataset.rid)}`, 'PATCH', { stageIndex: Number(b.dataset.rst) }); toast('✓ تم التحديث', 'success'); await loadState(true); }));
+      document.querySelectorAll('[data-rdeliv]').forEach(b => b.addEventListener('click', async () => { await api(`/api/admin/repairs/${encodeURIComponent(b.dataset.rdeliv)}`, 'PATCH', { stageIndex: 3, delivered: true }); toast('✓ تم التسليم', 'success'); await loadState(true); }));
+    }
+    if (state.pin) loadState(true); else render();
+    setInterval(() => { if (state.pin && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') loadState(true); }, 8000);
+  </script>
+</body>
+</html>
