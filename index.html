@@ -119,7 +119,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '79';
+    const APP_VERSION = '80';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -2328,15 +2328,16 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       const s = subs.slice().sort((a, b) => (Number(a.expiresAtTs) || new Date(a.expiresAt + 'T23:59:59').getTime()) - (Number(b.expiresAtTs) || new Date(b.expiresAt + 'T23:59:59').getTime()))[0];
       const ts = Number(s.expiresAtTs) || new Date(s.expiresAt + 'T23:59:59').getTime();
       const diff = ts - Date.now();
-      const urgent = diff <= 3 * 86400000;
+      const urgent = diff <= 2 * 86400000;
       wrap.innerHTML = `
-        <div class="rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm border ${urgent ? 'bg-rose-600 text-white border-rose-700' : 'bg-gradient-to-l from-blue-900 to-sky-700 text-white border-blue-800'}">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-xs font-black truncate">\ud83d\udce1 ${escapeHtml(s.planName)}</span>
+        <div class="rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm border ${urgent ? 'bg-rose-600 text-white border-rose-700' : 'bg-gradient-to-l from-blue-900 to-sky-700 text-white border-blue-800'}">
+          <div class="flex flex-col min-w-0">
+            <span class="text-[11px] font-bold opacity-90">📡 تجديد خدمة اليوشير</span>
+            <span class="text-xs sm:text-sm font-black truncate">${escapeHtml(s.planName)}</span>
           </div>
-          <div class="flex items-center gap-2">
-            <span id="liveUshareCountdown" data-ts="${ts}" class="font-num text-xs sm:text-sm font-black bg-black/20 px-2.5 py-1 rounded-xl">...</span>
-            ${urgent ? `<button type="button" data-renew-plan="${escapeHtml(s.planName)}" data-renew-price="${Number(s.price) || 0}" class="cust-renew-ushare-btn px-2.5 py-1 rounded-xl bg-white text-rose-700 text-[11px] font-black">\u062a\u062c\u062f\u064a\u062f</button>` : ''}
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="liveUshareCountdown" data-ts="${ts}" class="flex items-center gap-1 font-num text-[11px] sm:text-xs font-black">...</div>
+            <button type="button" data-renew-plan="${escapeHtml(s.planName)}" data-renew-price="${Number(s.price) || 0}" class="cust-renew-ushare-btn px-3 py-1.5 rounded-xl bg-white ${urgent ? 'text-rose-700 animate-pulse' : 'text-blue-900'} text-[11px] font-black shadow-sm">🔄 تجديد</button>
           </div>
         </div>
       `;
@@ -2347,12 +2348,12 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       if (!el) return;
       const ts = Number(el.dataset.ts) || 0;
       const diff = ts - Date.now();
-      if (diff <= 0) { el.textContent = '\u0627\u0646\u062a\u0647\u0649 \u0627\u0644\u0627\u0634\u062a\u0631\u0627\u0643!'; return; }
+      if (diff <= 0) { el.innerHTML = '<span class="bg-black/25 px-2.5 py-1 rounded-xl">انتهى الاشتراك — يرجى التجديد!</span>'; return; }
       const d = Math.floor(diff / 86400000);
       const h = Math.floor((diff % 86400000) / 3600000);
       const m = Math.floor((diff % 3600000) / 60000);
       const sec = Math.floor((diff % 60000) / 1000);
-      el.textContent = `${d} \u064a\u0648\u0645 : ${String(h).padStart(2,'0')} \u0633 : ${String(m).padStart(2,'0')} \u062f : ${String(sec).padStart(2,'0')} \u062b`;
+      el.innerHTML = `<span class="bg-black/20 px-2 py-1 rounded-lg">${d} <span class="opacity-80 font-sans text-[10px]">يوم</span></span><span class="bg-black/20 px-2 py-1 rounded-lg">${String(h).padStart(2,'0')} <span class="opacity-80 font-sans text-[10px]">ساعة</span></span><span class="bg-black/20 px-2 py-1 rounded-lg">${String(m).padStart(2,'0')} <span class="opacity-80 font-sans text-[10px]">دقيقة</span></span><span class="bg-black/20 px-2 py-1 rounded-lg">${String(sec).padStart(2,'0')} <span class="opacity-80 font-sans text-[10px]">ثانية</span></span>`;
     }
     setInterval(tickUshareCountdown, 1000);
     function renderApp() {
@@ -2569,7 +2570,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=66').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=80').catch(() => {});
       });
     }
 

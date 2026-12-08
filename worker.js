@@ -26,6 +26,11 @@ function normalizePhone(phone) {
 }
 function normalizeWaPhone(phone) { let p = normalizePhone(phone); if (p.length === 8) p = p[0] === '0' ? ('961' + p.slice(1)) : ('961' + p); return p; }
 async function sendWaMessage(env, phone, text) { const token = String(env.WASENDER_TOKEN || '').trim(); const to = normalizeWaPhone(phone); const msg = String(text || '').trim(); if (!token) return { ok: false, error: 'WASENDER_TOKEN missing' }; if (!to || !msg) return { ok: false, error: 'Phone/text missing' }; const r = await fetch('https://wasenderapi.com/api/send-message', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, text: msg }) }); const data = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, data }; }
+function getSiteUrl(env, db) {
+  const raw = String((db && db.settings && db.settings.siteUrl) || env.SITE_URL || 'https://abdullahjaber1452003-maker.github.io/rinawi-tech/').trim();
+  return raw.endsWith('/') ? raw : (raw + '/');
+}
+
 async function sendLoyaltyWa(env, db, customer, title, amountSpent, creditAdded, isWelcome = false) {
   const ph = normalizePhone(customer && customer.phone);
   if (!ph || /^00\d{6}$/.test(ph)) return;
@@ -54,7 +59,7 @@ async function sendLoyaltyWa(env, db, customer, title, amountSpent, creditAdded,
   }
   if (msg) {
     if (!customer.pin) {
-      msg += `\n📲 فعّل حسابك على موقعنا لمتابعة رصيدك واستخدام الكاش باك (متاح عند $${minRedeem}+ في الإكسسوارات والصيانة والأجهزة، باستثناء الإنترنت):\nhttps://abdullahjaber1452003-maker.github.io/rinawi-tech/`;
+      msg += `\n📲 فعّل حسابك على موقعنا لمتابعة رصيدك واستخدام الكاش باك (متاح عند $${minRedeem}+ في الإكسسوارات والصيانة والأجهزة، باستثناء الإنترنت):\n${getSiteUrl(env, db)}`;
     }
     await sendWaMessage(env, ph, msg);
   }
@@ -62,6 +67,47 @@ async function sendLoyaltyWa(env, db, customer, title, amountSpent, creditAdded,
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
+}
+
+async function runSubRenewalReminders(env, db, force = false) {
+  const today = todayISO();
+  const siteUrl = getSiteUrl(env, db);
+  const shopName = (db && db.settings && db.settings.shopName) || 'Rinawi Tech';
+  let sentCount = 0;
+  let eligibleCount = 0;
+  let dirty = false;
+  for (const s of (db.subscriptions || [])) {
+    if (s.status === 'cancelled' || s.status === 'inactive') continue;
+    const ts = Number(s.expiresAtTs) || (s.expiresAt ? new Date(s.expiresAt + 'T23:59:59').getTime() : 0);
+    if (!ts || Number.isNaN(ts)) continue;
+    const daysLeft = Math.ceil((ts - Date.now()) / 86400000);
+    if (daysLeft < 0 || daysLeft > 2) continue;
+    eligibleCount++;
+    if (!force && s.lastReminderDate === today) continue;
+    const whenTxt = daysLeft === 0 ? 'اليوم' : daysLeft === 1 ? 'غداً' : 'بعد يومين';
+    const custName = s.customerName || 'عميلنا العزيز';
+    const waMsg = `مرحباً ${custName}، نذكّرك من ${shopName} أن اشتراكك في (${s.planName}) سينتهي ${whenTxt} بتاريخ ${s.expiresAt}.\nلتأكيد التجديد لشهر جديد، أرسل "نعم" أو اطلب التجديد مباشرة عبر موقعنا:\n${siteUrl}`;
+    if (s.customerPhone && !/^00\d{6}$/.test(s.customerPhone)) {
+      try { await sendWaMessage(env, s.customerPhone, waMsg); } catch {}
+    }
+    pushNotification(
+      db,
+      s.customerPhone,
+      `⏳ تذكير تجديد اليوشير (${whenTxt})`,
+      `اشتراكك في ${s.planName} ينتهي بتاريخ ${s.expiresAt}. اضغط للتأكيد والتجديد لشهر جديد.`,
+      'promo',
+      siteUrl
+    );
+    s.lastReminderDate = today;
+    sentCount++;
+    dirty = true;
+  }
+  if (!force && db.settings && db.settings.lastSubReminderDate !== today) {
+    db.settings.lastSubReminderDate = today;
+    dirty = true;
+  }
+  if (dirty) await saveDB(env, db);
+  return { sentCount, eligibleCount };
 }
 
 function randomToken() {
@@ -687,6 +733,9 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
 
         if (request.method === 'GET' && path === '/api/admin/ping') {
           const db = await loadDB(env);
+          if (db.settings && db.settings.lastSubReminderDate !== todayISO()) {
+            try { await runSubRenewalReminders(env, db, false); } catch {}
+          }
           const newOrders = db.orders.filter(o => o.status === 'new');
           const pendingRedeems = db.redeemRequests.filter(r => r.status === 'pending');
           return json({
@@ -754,6 +803,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           }
           if (body.shopName !== undefined && String(body.shopName).trim()) db.settings.shopName = String(body.shopName).trim();
           if (body.shopTagline !== undefined) db.settings.shopTagline = String(body.shopTagline).trim();
+          if (body.siteUrl !== undefined) db.settings.siteUrl = String(body.siteUrl || '').trim();
           if (body.cardTitle !== undefined && String(body.cardTitle).trim()) db.settings.cardTitle = String(body.cardTitle).trim();
           if (body.cardTheme !== undefined) db.settings.cardTheme = String(body.cardTheme).trim() || 'blue';
           if (body.ui && typeof body.ui === 'object') {
@@ -1656,6 +1706,12 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
         }
 
         // Ushare & Monthly Subscriptions (1323 Activation + 30-Day Renewal Tracker)
+        if (request.method === 'POST' && path === '/api/admin/subscriptions/send-reminders') {
+          const body = await request.json().catch(() => ({}));
+          const res = await runSubRenewalReminders(env, db, body.force !== false);
+          return json({ ok: true, ...res });
+        }
+
         if (request.method === 'POST' && path === '/api/admin/subscriptions') {
           const body = await request.json().catch(() => ({}));
           const phone = normalizePhone(body.customerPhone || body.phone);
@@ -1684,6 +1740,9 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
             rawSms: String(body.rawSms || '').trim(),
             startDate,
             expiresAt,
+            expiresAtTs,
+            durationDays,
+            lastReminderDate: '',
             status: 'active',
             createdAt: new Date().toISOString(),
           };
@@ -1720,9 +1779,12 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           const sub = db.subscriptions.find(s => s.id === id);
           if (!sub) return json({ error: 'الاشتراك غير موجود' }, 404);
           const days = Math.max(1, Number(body.durationDays) || 30);
-          const baseMs = Math.max(Date.now(), new Date(sub.expiresAt + 'T00:00:00Z').getTime() || Date.now());
+          const baseMs = Math.max(Date.now(), Number(sub.expiresAtTs) || new Date(sub.expiresAt + 'T23:59:59Z').getTime() || Date.now());
           sub.startDate = todayISO();
-          sub.expiresAt = new Date(baseMs + days * 86400000).toISOString().slice(0, 10);
+          sub.expiresAtTs = baseMs + days * 86400000;
+          sub.expiresAt = new Date(sub.expiresAtTs).toISOString().slice(0, 10);
+          sub.durationDays = days;
+          sub.lastReminderDate = '';
           if (body.activationCode !== undefined && String(body.activationCode).trim()) sub.activationCode = String(body.activationCode).trim();
           if (body.price !== undefined) sub.price = Math.max(0, Number(body.price) || 0);
           if (body.costPrice !== undefined) sub.costPrice = Math.max(0, Number(body.costPrice) || 0);
@@ -1855,7 +1917,7 @@ if (path === '/api/admin/ushare-notify' && request.method === 'POST') {
       ord.usharePhone = uPh;
     }
   }
-  const uUrl = 'https://abdullahjaber1452003-maker.github.io/rinawi-tech/index.html?u1323=' + encodeURIComponent(code);
+  const uUrl = getSiteUrl(env, db) + 'index.html?u1323=' + encodeURIComponent(code);
   pushNotification(
     db,
     cust.phone,
@@ -2305,5 +2367,10 @@ if (_v44IdM && request.method === 'DELETE') {
     } catch (err) {
       return json({ error: err.message || 'Server error' }, 500);
     }
+  },
+  async scheduled(event, env, ctx) {
+    if (!env.RINAWI_KV) return;
+    const db = await loadDB(env);
+    await runSubRenewalReminders(env, db, false);
   },
 };

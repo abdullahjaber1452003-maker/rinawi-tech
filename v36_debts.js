@@ -1225,7 +1225,7 @@
                 b.querySelector('[data-u="copymsg"]').onclick = function(){
           var codeVal = cdIn.value.trim();
           if (!codeVal) { alert('\u0627\u0643\u062a\u0628 \u0631\u0642\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 / \u0627\u0644\u0643\u0648\u062f \u0623\u0648\u0644\u0627\u064b.'); return; }
-          var link1323 = 'https://abdullahjaber1452003-maker.github.io/rinawi-tech/index.html?u1323=' + encodeURIComponent(codeVal);
+          var link1323 = (window.location.origin + window.location.pathname.replace(/[^/]*$/, '')) + 'index.html?u1323=' + encodeURIComponent(codeVal);
           var msg = '\u0645\u0631\u062d\u0628\u0627\u060c \u0644\u062a\u0641\u0639\u064a\u0644 \u062e\u062f\u0645\u0629 \u0627\u0644\u064a\u0648\u0634\u064a\u0631 (' + oId + '):\n'
             + '\ud83d\udce1 \u0631\u0642\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u0639\u0644\u0649 1323: ' + codeVal + '\n'
             + '\ud83d\udc47 \u0627\u0636\u063a\u0637 \u0647\u0627\u0644\u0631\u0627\u0628\u0637 \u0644\u064a\u0646\u0633\u062e \u0627\u0644\u0631\u0642\u0645 \u0648\u064a\u0641\u062a\u062d \u0631\u0633\u0627\u0644\u0629 1323 \u0641\u0648\u0631\u0627\u064b:\n'
@@ -1241,7 +1241,7 @@
           var rawPh = (cPh || phIn.value || '').replace(/[^\d]/g, '');
           if (rawPh.length === 8 && rawPh[0] !== '0') rawPh = '961' + rawPh;
           else if (rawPh.length === 8 && rawPh[0] === '0') rawPh = '961' + rawPh.slice(1);
-          var link1323 = 'https://abdullahjaber1452003-maker.github.io/rinawi-tech/index.html?u1323=' + encodeURIComponent(codeVal);
+          var link1323 = (window.location.origin + window.location.pathname.replace(/[^/]*$/, '')) + 'index.html?u1323=' + encodeURIComponent(codeVal);
           var msg = '\u0645\u0631\u062d\u0628\u0627\u060c \u0644\u062a\u0641\u0639\u064a\u0644 \u062e\u062f\u0645\u0629 \u0627\u0644\u064a\u0648\u0634\u064a\u0631 (' + oId + '):\n'
             + '\ud83d\udce1 \u0631\u0642\u0645 \u0627\u0644\u062a\u062d\u0648\u064a\u0644 \u0639\u0644\u0649 1323: ' + codeVal + '\n'
             + '\ud83d\udc47 \u0627\u0636\u063a\u0637 \u0647\u0627\u0644\u0631\u0627\u0628\u0637 \u0644\u064a\u0646\u0633\u062e \u0627\u0644\u0631\u0642\u0645 \u0648\u064a\u0641\u062a\u062d \u0631\u0633\u0627\u0644\u0629 1323 \u0641\u0648\u0631\u0627\u064b:\n'

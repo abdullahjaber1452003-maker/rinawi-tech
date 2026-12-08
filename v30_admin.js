@@ -1,6 +1,6 @@
 (function () {
   const API = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
-  const SITE_URL = 'https://abdullahjaber1452003-maker.github.io/rinawi-tech/';
+  const getSiteUrl = () => { const u = String((STATE && STATE.settings && STATE.settings.siteUrl) || '').trim() || (window.location.origin + window.location.pathname.replace(/[^/]*$/, '')); return u.endsWith('/') ? u : (u + '/'); };
   const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   let PIN = '';
   let STATE = null;
@@ -626,7 +626,7 @@
   async function openStand() {
     await ensureState();
     const s = STATE?.settings || {};
-    const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' + encodeURIComponent(SITE_URL);
+    const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' + encodeURIComponent(getSiteUrl());
     openBox(`
       <div class="text-center space-y-3 p-4 rounded-3xl bg-gradient-to-b from-slate-900 to-blue-950 text-white">
         <div class="text-xs font-bold text-sky-300">RINAWI TECH VIP</div>
@@ -639,7 +639,7 @@
         <button type="button" id="v30CopyNfc" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-black">\ud83d\udce1 \u0646\u0633\u062e \u0631\u0627\u0628\u0637 NFC</button>
       </div>
     `);
-    document.getElementById('v30CopyNfc').onclick = () => { navigator.clipboard.writeText(SITE_URL); toast('\u062a\u0645 \u0646\u0633\u062e \u0631\u0627\u0628\u0637 NFC \u2713'); };
+    document.getElementById('v30CopyNfc').onclick = () => { navigator.clipboard.writeText(getSiteUrl()); toast('تم نسخ رابط NFC ✓'); };
   }
 
   async function openContent() {
