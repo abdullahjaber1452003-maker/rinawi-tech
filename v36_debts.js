@@ -1079,7 +1079,7 @@
   if (window.__v55UshareLoaded) return;
   window.__v55UshareLoaded = true;
 
-  var USHARE_RE = /ushare|touch|alfa|1323|\d+\s*gb|\u064a\u0648\u0634\u064a\u0631|\u0623\u0644\u0641\u0627|\u0627\u0644\u0641\u0627|\u062a\u0627\u062a\u0634|\u0628\u0627\u0642\u0629|\u0627\u0634\u062a\u0631\u0627\u0643|\u0631\u0635\u064a\u062f/i;
+  var USHARE_RE = /ushare|u-share|1323|\u064a\u0648\u0634\u064a\u0631|\u062a\u0634\u0631\u064a\u062c|\u0623\u0644\u0641\u0627|\u0627\u0644\u0641\u0627|\u062a\u0627\u062a\u0634|\u0628\u0627\u0642\u0629|\balfa\b|\btouch\b(?![\s-]*(?:screen|pad|bar|id))/i; var HARDWARE_RE = /laptop|\u0644\u0627\u0628\u062a\u0648\u0628|omen|thinkpad|latitude|macbook|pavilion|inspiron|vivobook|legion|rog|tuf|victus|ideapad|gaming|rtx|gtx|ryzen|core\s*i[3579]|ddr[45]|nvme|mouse|keyboard|\u0634\u0627\u0634\u0629|\u0633\u0645\u0627\u0639\u0629|\u0634\u0627\u062d\u0646/i;
 
   function getApiBase() {
     if (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) return window.RINAWI_CONFIG.API_BASE.replace(/\/+$/, '');
@@ -1143,7 +1143,7 @@
       var card = findOrderCard(el);
       if (!card || card.getAttribute('data-v55-u')) continue;
       var txt = card.textContent || '';
-      if (!USHARE_RE.test(txt)) continue;
+      if (!USHARE_RE.test(txt)) continue; if (HARDWARE_RE.test(txt) && !/ushare|u-share|1323|\u064a\u0648\u0634\u064a\u0631|\u062a\u0634\u0631\u064a\u062c/i.test(txt)) continue;
 
       card.setAttribute('data-v55-u', '1');
       var ordId = bt.match(/ORD-\d+/)[0];
