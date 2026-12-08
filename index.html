@@ -55,7 +55,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-9 h-9 rounded-xl border border-slate-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v76</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v77</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -119,7 +119,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '76';
+    const APP_VERSION = '77';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -965,10 +965,8 @@ function getDeliveryCfg() {
       <button type="button" data-cdlv-mode="delivery" class="cart-dlv-mode-btn py-1.5 rounded-lg text-[11px] font-black text-slate-600">\u062f\u064a\u0644\u064a\u0641\u0631\u064a \u0644\u0644\u0645\u0646\u0632\u0644</button>
     </div>
     <div id="cartDlvZonesBox" class="hidden space-y-2">
-      ${(dc.shopLat && dc.shopLng) ? `<button type="button" id="cartDlvGpsBtn" class="w-full py-1.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-800 border border-sky-200 text-[11px] font-black">\u062d\u0633\u0627\u0628 \u0627\u0644\u0645\u0633\u0627\u0641\u0629 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0639\u0628\u0631 GPS</button>` : ''}
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-        ${dc.zones.map((z, zi) => `<button type="button" data-cdlv-zi="${zi}" class="cart-dlv-zone-btn p-2 rounded-xl border text-center transition ${zi === 0 ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}"><div class="text-[10px] font-black truncate">${escapeHtml(z.label)}</div><div class="font-num text-[11px] font-extrabold mt-0.5">+${formatPrice(z.feeUsd)}</div></button>`).join('')}
-      </div>
+      <div id="cartDlvGpsStatus" class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900 text-center">⏳ جاري تحديد موقعك عبر GPS لحساب تكلفة التوصيل...</div>
+      <button type="button" id="cartDlvGpsBtn" class="w-full py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black">📍 تحديد / تحديث موقعي (GPS)</button>
       <input id="cartDlvAddrIn" type="text" placeholder="\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0623\u0648 \u0623\u0642\u0631\u0628 \u0646\u0642\u0637\u0629 \u062f\u0627\u0644\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800" />
     </div>
     <div id="cartDlvTotalLine" class="flex items-center justify-between text-xs font-black text-slate-900 pt-1 border-t border-slate-200/80"></div>
@@ -1006,13 +1004,51 @@ function getDeliveryCfg() {
       }
       let cartDlvState = { mode: "pickup", zoneIdx: 0, distanceKm: null };
 const cDlvCfg = getDeliveryCfg();
-const syncCartDlvUI = () => { const z = cDlvCfg.zones[cartDlvState.zoneIdx] || cDlvCfg.zones[0]; const fee = cartDlvState.mode === "delivery" ? (Number(z?.feeUsd) || 0) : 0; const totEl = document.getElementById("cartDlvTotalLine"); if (totEl) totEl.innerHTML = `<span>\u0627\u0644\u0645\u062c\u0645\u0648\u0639 \u0645\u0639 \u0627\u0644\u062f\u064a\u0644\u064a\u0641\u0631\u064a:</span><span class="font-num">${formatPrice(total + fee)}</span>`; };
-document.querySelectorAll(".cart-dlv-mode-btn").forEach(mb => mb.addEventListener("click", () => { cartDlvState.mode = mb.dataset.cdlvMode; document.querySelectorAll(".cart-dlv-mode-btn").forEach(x => x.className = "cart-dlv-mode-btn py-1.5 rounded-lg text-[11px] font-black " + (x.dataset.cdlvMode === cartDlvState.mode ? "bg-slate-900 text-white" : "text-slate-600")); document.getElementById("cartDlvZonesBox")?.classList.toggle("hidden", cartDlvState.mode !== "delivery"); if (cartDlvState.mode === "delivery" && cartDlvState.distanceKm === null) document.getElementById("cartDlvGpsBtn")?.click(); syncCartDlvUI(); }));
-document.querySelectorAll(".cart-dlv-zone-btn").forEach(zb => zb.addEventListener("click", () => { cartDlvState.zoneIdx = Number(zb.dataset.cdlvZi) || 0; document.querySelectorAll(".cart-dlv-zone-btn").forEach(x => x.className = "cart-dlv-zone-btn p-2 rounded-xl border text-center transition " + (Number(x.dataset.cdlvZi) === cartDlvState.zoneIdx ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200")); syncCartDlvUI(); }));
-document.getElementById("cartDlvGpsBtn")?.addEventListener("click", () => { if (!navigator.geolocation) return; navigator.geolocation.getCurrentPosition(pos => { const km = haversineKm(cDlvCfg.shopLat, cDlvCfg.shopLng, pos.coords.latitude, pos.coords.longitude); cartDlvState.distanceKm = Number(km.toFixed(1)); const zi = cDlvCfg.zones.findIndex(z => km <= (Number(z.maxKm) || 999)); cartDlvState.zoneIdx = zi >= 0 ? zi : cDlvCfg.zones.length - 1; document.querySelectorAll(".cart-dlv-zone-btn").forEach(x => x.className = "cart-dlv-zone-btn p-2 rounded-xl border text-center transition " + (Number(x.dataset.cdlvZi) === cartDlvState.zoneIdx ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200")); showToast(`${cartDlvState.distanceKm} km`, "info"); syncCartDlvUI(); }); });
+const syncCartDlvUI = () => {
+  const z = cDlvCfg.zones[cartDlvState.zoneIdx] || cDlvCfg.zones[0];
+  const hasGps = cartDlvState.distanceKm !== null;
+  const fee = cartDlvState.mode === "delivery" && hasGps ? (Number(z?.feeUsd) || 0) : 0;
+  const totEl = document.getElementById("cartDlvTotalLine");
+  if (totEl) totEl.innerHTML = cartDlvState.mode === "delivery" && !hasGps
+    ? `<span class="text-amber-700">بانتظار تحديد موقعك (GPS) لحساب التوصيل</span><span class="font-num">—</span>`
+    : `<span>\u0627\u0644\u0645\u062c\u0645\u0648\u0639 \u0645\u0639 \u0627\u0644\u062f\u064a\u0644\u064a\u0641\u0631\u064a:</span><span class="font-num">${formatPrice(total + fee)}</span>`;
+};
+const runCartGps = () => {
+  const stEl = document.getElementById("cartDlvGpsStatus");
+  if (!cDlvCfg.shopLat || !cDlvCfg.shopLng) {
+    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center"; stEl.textContent = "⚠️ لم يتم تحديد موقع المحل من الإدارة بعد — يرجى الاستلام من المحل"; }
+    return;
+  }
+  if (!navigator.geolocation) {
+    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center"; stEl.textContent = "⚠️ جهازك لا يدعم تحديد الموقع (GPS) — يرجى الاستلام من المحل"; }
+    return;
+  }
+  if (stEl) { stEl.className = "p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-blue-900 text-center"; stEl.textContent = "⏳ جاري تحديد موقعك عبر GPS..."; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    const km = haversineKm(cDlvCfg.shopLat, cDlvCfg.shopLng, pos.coords.latitude, pos.coords.longitude);
+    cartDlvState.distanceKm = Number(km.toFixed(2));
+    const zi = cDlvCfg.zones.findIndex(z => km <= (Number(z.maxKm) || 999));
+    cartDlvState.zoneIdx = zi >= 0 ? zi : cDlvCfg.zones.length - 1;
+    const cz = cDlvCfg.zones[cartDlvState.zoneIdx] || cDlvCfg.zones[0];
+    const distTxt = km < 1 ? (Math.round(km * 1000) + " متر") : (km.toFixed(1) + " كم");
+    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-black text-emerald-900 text-center"; stEl.innerHTML = `📍 المسافة من المحل: <span class="font-num">${distTxt}</span> • ${escapeHtml(cz.label)} (<span class="font-num">+${formatPrice(cz.feeUsd)}</span>)`; }
+    syncCartDlvUI();
+  }, () => {
+    cartDlvState.distanceKm = null;
+    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center"; stEl.textContent = "⚠️ يرجى تشغيل الموقع (GPS) والسماح بالوصول لحساب تكلفة الديليفري بدقة"; }
+    syncCartDlvUI();
+  }, { enableHighAccuracy: true, timeout: 10000 });
+};
+document.querySelectorAll(".cart-dlv-mode-btn").forEach(mb => mb.addEventListener("click", () => { cartDlvState.mode = mb.dataset.cdlvMode; document.querySelectorAll(".cart-dlv-mode-btn").forEach(x => x.className = "cart-dlv-mode-btn py-1.5 rounded-lg text-[11px] font-black " + (x.dataset.cdlvMode === cartDlvState.mode ? "bg-slate-900 text-white" : "text-slate-600")); document.getElementById("cartDlvZonesBox")?.classList.toggle("hidden", cartDlvState.mode !== "delivery"); if (cartDlvState.mode === "delivery" && cartDlvState.distanceKm === null) runCartGps(); syncCartDlvUI(); }));
+document.getElementById("cartDlvGpsBtn")?.addEventListener("click", runCartGps);
 syncCartDlvUI();
 document.getElementById('submitCartOrderBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('submitCartOrderBtn');
+        if (getCartAccTotal() > 0 && cDlvCfg.enabled && cartDlvState.mode === "delivery" && cartDlvState.distanceKm === null) {
+          showToast("يرجى تشغيل الموقع (GPS) لتحديد منطقة وتكلفة التوصيل أولاً", "error");
+          runCartGps();
+          return;
+        }
         if (btn) { btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...'; }
         const items = state.cart.map(i => ({ id: i.id, name: i.name, price: i.price, cashback: i.cashback, qty: i.qty }));
         const useBal = document.getElementById('cartUseBalCb')?.checked ? Math.min(Number(state.data.customer?.balance) || 0, getCartAccTotal()) : 0;
@@ -1390,10 +1426,8 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       <button type="button" data-dlv-mode="delivery" class="dlv-mode-btn py-1.5 rounded-lg text-[11px] font-black text-slate-600">\u062f\u064a\u0644\u064a\u0641\u0631\u064a \u0644\u0644\u0645\u0646\u0632\u0644</button>
     </div>
     <div id="prodDlvZonesBox" class="hidden space-y-2">
-      ${(dc.shopLat && dc.shopLng) ? `<button type="button" id="prodDlvGpsBtn" class="w-full py-1.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-800 border border-sky-200 text-[11px] font-black">\u062d\u0633\u0627\u0628 \u0627\u0644\u0645\u0633\u0627\u0641\u0629 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0639\u0628\u0631 GPS</button>` : ''}
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-        ${dc.zones.map((z, zi) => `<button type="button" data-dlv-zi="${zi}" class="dlv-zone-btn p-2 rounded-xl border text-center transition ${zi === 0 ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'}"><div class="text-[10px] font-black truncate">${escapeHtml(z.label)}</div><div class="font-num text-[11px] font-extrabold mt-0.5">+${formatPrice(z.feeUsd)}</div></button>`).join('')}
-      </div>
+      <div id="prodDlvGpsStatus" class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900 text-center">⏳ جاري تحديد موقعك عبر GPS لحساب تكلفة التوصيل...</div>
+      <button type="button" id="prodDlvGpsBtn" class="w-full py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black">📍 تحديد / تحديث موقعي (GPS)</button>
       <input id="prodDlvAddrIn" type="text" placeholder="\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0623\u0648 \u0623\u0642\u0631\u0628 \u0646\u0642\u0637\u0629 \u062f\u0627\u0644\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800" />
     </div>
     <div id="prodDlvTotalLine" class="flex items-center justify-between text-xs font-black text-slate-900 pt-1 border-t border-slate-200/80"></div>
@@ -1439,41 +1473,56 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       const dCfgM = getDeliveryCfg();
       const syncProdDlvUI = () => {
         const z = dCfgM.zones[prodDlvState.zoneIdx] || dCfgM.zones[0];
-        const fee = prodDlvState.mode === 'delivery' ? (Number(z?.feeUsd) || 0) : 0;
+        const hasGps = prodDlvState.distanceKm !== null;
+        const fee = prodDlvState.mode === 'delivery' && hasGps ? (Number(z?.feeUsd) || 0) : 0;
         const totEl = document.getElementById('prodDlvTotalLine');
-        if (totEl) totEl.innerHTML = `<span>\u0627\u0644\u0645\u062c\u0645\u0648\u0639 \u0645\u0639 \u0627\u0644\u062f\u064a\u0644\u064a\u0641\u0631\u064a:</span><span class="font-num">${formatPrice(curPrice() + fee)}</span>`;
+        if (totEl) totEl.innerHTML = prodDlvState.mode === 'delivery' && !hasGps
+          ? `<span class="text-amber-700">بانتظار تحديد موقعك (GPS) لحساب التوصيل</span><span class="font-num">—</span>`
+          : `<span>\u0627\u0644\u0645\u062c\u0645\u0648\u0639 \u0645\u0639 \u0627\u0644\u062f\u064a\u0644\u064a\u0641\u0631\u064a:</span><span class="font-num">${formatPrice(curPrice() + fee)}</span>`;
       };
-      document.querySelectorAll('.dlv-mode-btn').forEach(mb => mb.addEventListener('click', () => {
-        prodDlvState.mode = mb.dataset.dlvMode;
-        document.querySelectorAll('.dlv-mode-btn').forEach(x => x.className = 'dlv-mode-btn py-1.5 rounded-lg text-[11px] font-black ' + (x.dataset.dlvMode === prodDlvState.mode ? 'bg-blue-700 text-white' : 'text-slate-600'));
-        document.getElementById('prodDlvZonesBox')?.classList.toggle('hidden', prodDlvState.mode !== 'delivery'); if (prodDlvState.mode === 'delivery' && prodDlvState.distanceKm === null && typeof runProdGps === 'function') runProdGps();
-        syncProdDlvUI();
-      }));
-      document.querySelectorAll('.dlv-zone-btn').forEach(zb => zb.addEventListener('click', () => {
-        prodDlvState.zoneIdx = Number(zb.dataset.dlvZi) || 0;
-        document.querySelectorAll('.dlv-zone-btn').forEach(x => x.className = 'dlv-zone-btn p-2 rounded-xl border text-center transition ' + (Number(x.dataset.dlvZi) === prodDlvState.zoneIdx ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-700 border-slate-200'));
-        syncProdDlvUI();
-      }));
       const runProdGps = () => {
-        if (!navigator.geolocation || !dCfgM.shopLat || !dCfgM.shopLng) return;
-        const gb = document.getElementById('prodDlvGpsBtn'); if (gb) gb.textContent = '\u062c\u0627\u0631\u064a \u062d\u0633\u0627\u0628 \u0627\u0644\u0645\u0633\u0627\u0641\u0629...';
+        const stEl = document.getElementById('prodDlvGpsStatus');
+        if (!dCfgM.shopLat || !dCfgM.shopLng) {
+          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center'; stEl.textContent = '⚠️ لم يتم تحديد موقع المحل من الإدارة بعد — يرجى الاستلام من المحل'; }
+          return;
+        }
+        if (!navigator.geolocation) {
+          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center'; stEl.textContent = '⚠️ جهازك لا يدعم تحديد الموقع (GPS) — يرجى الاستلام من المحل'; }
+          return;
+        }
+        if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-blue-900 text-center'; stEl.textContent = '⏳ جاري تحديد موقعك عبر GPS...'; }
         navigator.geolocation.getCurrentPosition(pos => {
           const km = haversineKm(dCfgM.shopLat, dCfgM.shopLng, pos.coords.latitude, pos.coords.longitude);
           prodDlvState.distanceKm = Number(km.toFixed(2));
           const zi = dCfgM.zones.findIndex(z => km <= (Number(z.maxKm) || 999));
           prodDlvState.zoneIdx = zi >= 0 ? zi : dCfgM.zones.length - 1;
-          document.querySelectorAll('.dlv-zone-btn').forEach(x => x.className = 'dlv-zone-btn p-2 rounded-xl border text-center transition ' + (Number(x.dataset.dlvZi) === prodDlvState.zoneIdx ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'));
+          const pz = dCfgM.zones[prodDlvState.zoneIdx] || dCfgM.zones[0];
           const distTxt = km < 1 ? (Math.round(km * 1000) + ' \u0645\u062a\u0631') : (km.toFixed(1) + ' \u0643\u0645');
-          if (gb) gb.textContent = '\u0627\u0644\u0645\u0633\u0627\u0641\u0629 \u0645\u0646 \u0627\u0644\u0645\u062d\u0644: ' + distTxt;
-          showToast('\u0627\u0644\u0645\u0633\u0627\u0641\u0629: ' + distTxt, 'info');
+          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-black text-emerald-900 text-center'; stEl.innerHTML = `📍 المسافة من المحل: <span class="font-num">${distTxt}</span> • ${escapeHtml(pz.label)} (<span class="font-num">+${formatPrice(pz.feeUsd)}</span>)`; }
           syncProdDlvUI();
-        }, () => { if (gb) gb.textContent = '\u062d\u0633\u0627\u0628 \u0627\u0644\u0645\u0633\u0627\u0641\u0629 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0639\u0628\u0631 GPS'; });
+        }, () => {
+          prodDlvState.distanceKm = null;
+          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center'; stEl.textContent = '⚠️ يرجى تشغيل الموقع (GPS) والسماح بالوصول لحساب تكلفة الديليفري بدقة'; }
+          syncProdDlvUI();
+        }, { enableHighAccuracy: true, timeout: 10000 });
       };
+      document.querySelectorAll('.dlv-mode-btn').forEach(mb => mb.addEventListener('click', () => {
+        prodDlvState.mode = mb.dataset.dlvMode;
+        document.querySelectorAll('.dlv-mode-btn').forEach(x => x.className = 'dlv-mode-btn py-1.5 rounded-lg text-[11px] font-black ' + (x.dataset.dlvMode === prodDlvState.mode ? 'bg-blue-700 text-white' : 'text-slate-600'));
+        document.getElementById('prodDlvZonesBox')?.classList.toggle('hidden', prodDlvState.mode !== 'delivery');
+        if (prodDlvState.mode === 'delivery' && prodDlvState.distanceKm === null) runProdGps();
+        syncProdDlvUI();
+      }));
       document.getElementById('prodDlvGpsBtn')?.addEventListener('click', runProdGps);
       syncProdDlvUI();
 
       document.getElementById('modalOrderNowBtn')?.addEventListener('click', async () => {
         const btn = document.getElementById('modalOrderNowBtn');
+        if (isAccessoryItem(p) && dCfgM.enabled && prodDlvState.mode === 'delivery' && prodDlvState.distanceKm === null) {
+          showToast('يرجى تشغيل الموقع (GPS) لتحديد منطقة وتكلفة التوصيل أولاً', 'error');
+          runProdGps();
+          return;
+        }
         const finalPrice = curPrice();
         const finalName = curName();
         const useBal = document.getElementById('prodUseBalCb')?.checked ? Math.min(Number(state.data.customer?.balance) || 0, finalPrice) : 0;
