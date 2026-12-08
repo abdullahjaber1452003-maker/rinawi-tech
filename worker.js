@@ -24,6 +24,8 @@ function json(data, status = 200) {
 function normalizePhone(phone) {
   return String(phone || '').replace(/[^\d]/g, '').trim();
 }
+function normalizeWaPhone(phone) { let p = normalizePhone(phone); if (p.length === 8) p = p[0] === '0' ? ('961' + p.slice(1)) : ('961' + p); return p; }
+async function sendWaMessage(env, phone, text) { const token = String(env.WASENDER_TOKEN || '').trim(); const to = normalizeWaPhone(phone); const msg = String(text || '').trim(); if (!token) return { ok: false, error: 'WASENDER_TOKEN missing' }; if (!to || !msg) return { ok: false, error: 'Phone/text missing' }; const r = await fetch('https://wasenderapi.com/api/send-message', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, text: msg }) }); const data = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, data }; }
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -641,6 +643,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
         const dbAuth = await loadDB(env);
         const auth = getAdminAuth(request, env, dbAuth);
         if (!auth) return json({ error: '\u0631\u0645\u0632 \u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u063a\u064a\u0631 \u0635\u062d\u064a\u062d' }, 401);
+        if (request.method === 'POST' && path === '/api/admin/wa-send') { const body = await request.json().catch(() => ({})); const res = await sendWaMessage(env, body.phone, body.text); if (!res.ok) return json({ ok: false, error: (res.data && res.data.message) || res.error || ('HTTP ' + res.status) }, res.status || 400); return json({ ok: true, result: res.data }); }
         if (request.method === 'POST' && path === '/api/admin/verify') {
           return json({ ok: true, role: auth.role, staffName: auth.name });
         }
