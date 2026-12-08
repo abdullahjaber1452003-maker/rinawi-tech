@@ -258,15 +258,24 @@
             <button type="button" data-qcat="touch" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-white border border-slate-200 text-slate-700 hover:bg-sky-50">🔵 تاتش</button>
             <button type="button" data-qcat="store" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">🛍️ المتجر</button>
           </div>
-          <div id="qiQuickUsdWrap" class="hidden p-2 rounded-xl bg-white border border-slate-200 space-y-1.5">
-            <div class="text-[11px] font-black text-slate-700" id="qiQuickUsdLbl">💵 تعبئة دولارات رصيد:</div>
+          <div id="qiQuickUsdWrap" class="hidden p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-black text-slate-700" id="qiQuickUsdLbl">💵 تعبئة دولارات رصيد:</span>
+              <button type="button" id="qiUsdEditRatesBtn" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">⚙️ تعديل أسعار 1$/2$/3$</button>
+            </div>
+            <div id="qiUsdRatesEdit" class="hidden grid grid-cols-3 gap-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px]">
+              <label class="block font-bold text-slate-700">1$ (ألف ل.ل):<input id="qiR1" type="number" class="w-full mt-0.5 px-2 py-1 rounded border bg-white font-black" /></label>
+              <label class="block font-bold text-slate-700">2$ (ألف ل.ل):<input id="qiR2" type="number" class="w-full mt-0.5 px-2 py-1 rounded border bg-white font-black" /></label>
+              <label class="block font-bold text-slate-700">3$ (ألف ل.ل):<input id="qiR3" type="number" class="w-full mt-0.5 px-2 py-1 rounded border bg-white font-black" /></label>
+            </div>
             <div class="flex flex-wrap gap-1.5 items-center">
-              ${[1, 2, 3, 5, 10, 15, 20].map(v => `<button type="button" data-qusd="${v}" class="qi-usd-btn px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 text-emerald-800 font-black text-xs">$${v}</button>`).join('')}
+              ${[1, 2, 3, 4, 5, 6, 7, 10].map(v => `<button type="button" data-qusd="${v}" class="qi-usd-btn px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 text-emerald-800 font-black text-xs">$${v}</button>`).join('')}
               <div class="flex items-center gap-1 mr-auto">
-                <input id="qiCustomUsd" type="text" inputmode="decimal" placeholder="مبلغ $" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50" />
+                <input id="qiCustomUsd" type="text" inputmode="decimal" placeholder="عدد $" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50" />
                 <button type="button" id="qiCustomUsdGo" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold">تحديد</button>
               </div>
             </div>
+            <div id="qiUsdLbpInfo" class="hidden text-[11px] font-black text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5"></div>
           </div>
           <input id="qiProdSearch" type="search" placeholder="🔍 ابحث داخل القسم..." class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
           <div id="qiProdList" class="max-h-40 overflow-y-auto space-y-1 pr-0.5"></div>
@@ -336,11 +345,54 @@
     const pList = document.getElementById('qiProdList');
     const usdWrap = document.getElementById('qiQuickUsdWrap');
     const usdLbl = document.getElementById('qiQuickUsdLbl');
+    const usdInfo = document.getElementById('qiUsdLbpInfo');
     const allP = STATE?.products || [];
     let qCat = 'ushare';
     const isUsh = p => /ushare|يوشير|1323/i.test((p.name || '') + ' ' + (p.specs || ''));
     const isAlfa = p => /alfa|ألفا|الفا/i.test((p.name || '') + ' ' + (p.specs || '')) && !isUsh(p);
-    const isTouch = p => /touch|تاتش|mtc/i.test((p.name || '') + ' ' + (p.specs || '')) && !isUsh(p);
+    const isHardware = p => /laptop|لابتوب|screen|شاشة|touchscreen|touchpad|touch\s*(?:bar|id|control|panel)|earbuds|airpods|headset|سماعة|watch|ساعة|mouse|keyboard|case|cover|charger|شاحن|كابل|cable/i.test((p.name || '') + ' ' + (p.specs || '') + ' ' + (p.category || ''));
+    const isTouch = p => !isUsh(p) && !isHardware(p) && (p.category === 'تشريجات إنترنت' || /\bmtc\b|\btouch\b(?![\s-]*(?:screen|pad|bar|id|control|panel))|تاتش/i.test((p.name || '') + ' ' + (p.specs || ''))) && /\bmtc\b|\btouch\b|تاتش/i.test((p.name || '') + ' ' + (p.specs || ''));
+
+    const loadUsdRates = () => {
+      try {
+        const s = JSON.parse(localStorage.getItem('rinawi_telecom_usd_lbp') || '{}');
+        return { r1: Number(s.r1) || 120000, r2: Number(s.r2) || 220000, r3: Number(s.r3) || 330000 };
+      } catch { return { r1: 120000, r2: 220000, r3: 330000 }; }
+    };
+    const r1In = document.getElementById('qiR1');
+    const r2In = document.getElementById('qiR2');
+    const r3In = document.getElementById('qiR3');
+    const initR = loadUsdRates();
+    if (r1In) r1In.value = Math.round(initR.r1 / 1000);
+    if (r2In) r2In.value = Math.round(initR.r2 / 1000);
+    if (r3In) r3In.value = Math.round(initR.r3 / 1000);
+    const saveUsdRates = () => {
+      const r1 = Math.max(1000, (parseDec(r1In?.value) || 120) * 1000);
+      const r2 = Math.max(1000, (parseDec(r2In?.value) || 220) * 1000);
+      const r3 = Math.max(1000, (parseDec(r3In?.value) || 330) * 1000);
+      try { localStorage.setItem('rinawi_telecom_usd_lbp', JSON.stringify({ r1, r2, r3 })); } catch {}
+      return { r1, r2, r3 };
+    };
+    [r1In, r2In, r3In].forEach(el => el?.addEventListener('input', saveUsdRates));
+    document.getElementById('qiUsdEditRatesBtn')?.addEventListener('click', () => {
+      document.getElementById('qiUsdRatesEdit')?.classList.toggle('hidden');
+    });
+
+    const calcTelecomLbp = (dollars) => {
+      const { r1, r2, r3 } = saveUsdRates();
+      const whole = Math.floor(dollars);
+      const frac = dollars - whole;
+      const threes = Math.floor(whole / 3);
+      const rem = whole % 3;
+      let totalLbp = threes * r3 + (rem === 1 ? r1 : rem === 2 ? r2 : 0) + Math.round(frac * r1);
+      const parts = [];
+      for (let i = 0; i < threes; i++) parts.push('3$');
+      if (rem === 1) parts.push('1$');
+      if (rem === 2) parts.push('2$');
+      if (frac > 0) parts.push(frac.toFixed(2).replace(/\.?0+$/, '') + '$');
+      return { totalLbp, splitText: parts.join(' + ') };
+    };
+
     const renderProdList = () => {
       if (!pList) return;
       const pq = (pSearch?.value || '').trim().toLowerCase();
@@ -369,6 +421,7 @@
         btn.onclick = () => {
           const p = allP.find(x => x.id === btn.dataset.pid);
           if (!p) return;
+          if (usdInfo) usdInfo.classList.add('hidden');
           document.getElementById('qiTtl').value = p.name || '';
           amtIn.value = Number(p.price) || 0;
           if (Number(p.cashback) > 0) {
@@ -396,6 +449,7 @@
       if (usdWrap) {
         const showUsd = qCat === 'alfa' || qCat === 'touch';
         usdWrap.classList.toggle('hidden', !showUsd);
+        if (usdInfo) usdInfo.classList.add('hidden');
         if (showUsd && usdLbl) usdLbl.textContent = qCat === 'alfa' ? '🔴 تعبئة دولارات ألفا (Alfa):' : '🔵 تعبئة دولارات تاتش (Touch):';
       }
       renderProdList();
@@ -407,8 +461,15 @@
       const v = parseDec(val);
       if (v <= 0) return;
       const provName = qCat === 'alfa' ? 'ألفا' : 'تاتش';
-      amtIn.value = v;
-      document.getElementById('qiTtl').value = `تعبئة رصيد ${provName} $${v}`;
+      const lbpRate = Number(STATE?.settings?.lbpRate) || 89500;
+      const { totalLbp, splitText } = calcTelecomLbp(v);
+      const usdPrice = (totalLbp / lbpRate).toFixed(2);
+      amtIn.value = usdPrice;
+      document.getElementById('qiTtl').value = `تعبئة رصيد ${provName} $${v} (${splitText} = ${totalLbp.toLocaleString('en-US')} ل.ل)`;
+      if (usdInfo) {
+        usdInfo.textContent = `💰 التقسيم: ${splitText} = ${totalLbp.toLocaleString('en-US')} ل.ل (سعر الفاتورة: $${usdPrice} على صرف ${lbpRate.toLocaleString('en-US')})`;
+        usdInfo.classList.remove('hidden');
+      }
       modeSel.value = 'percent';
       pctIn.classList.remove('hidden');
       fixIn.classList.add('hidden');
