@@ -1768,8 +1768,25 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           const msgBody = activationCode
             ? `لتفعيل ${planName} أرسل "${activationCode}" إلى الرقم ${smsTo} — صالحة حتى ${expiresAt}`
             : `تم تفعيل اشتراكك في ${planName} بنجاح — صالح حتى ${expiresAt}`;
-          pushNotification(db, phone, `تم تفعيل اشتراكك: ${planName}`, msgBody, 'promo');
+          /*__v81UshareCashback*/
+          let subCashback = 0;
+          if (cust && price > 0) {
+            const matchedProd = (db.products || []).find(p => String(p.name || '').trim().toLowerCase() === planName.toLowerCase());
+            if (matchedProd && Number(matchedProd.cashback) > 0) {
+              subCashback = Number(Number(matchedProd.cashback).toFixed(2));
+            } else {
+              const tierInfo = computeCustomerTier(db, cust.phone);
+              const pct = Number(db.settings?.loyalty?.cashbackPercent ?? 3) + (Number(tierInfo?.bonusPercent) || 0);
+              subCashback = Math.max(0, Number((price * (pct / 100)).toFixed(2)));
+            }
+            if (subCashback > 0) {
+              cust.balance = Number(((Number(cust.balance) || 0) + subCashback).toFixed(2));
+              db.transactions.unshift({ id: 'TX-' + Date.now(), customerPhone: cust.phone, type: 'earn', title: `اشتراك يوشير: ${planName}`, invoiceAmount: price, creditDelta: subCashback, date: startDate });
+            }
+          }
+          pushNotification(db, phone, `تم تفعيل اشتراكك: ${planName}`, msgBody + (subCashback > 0 ? ` • +${subCashback.toFixed(2)} كاش باك` : ''), 'promo');
           await saveDB(env, db);
+          if (cust) { try { await sendLoyaltyWa(env, db, cust, `اشتراك يوشير: ${planName}` + (activationCode ? ` (كود ${smsTo}: ${activationCode})` : ''), price, subCashback, false); } catch {} }
           return json({ ok: true, subscription: sub });
         }
 
@@ -1807,8 +1824,25 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
               date: todayISO(),
             });
           }
-          pushNotification(db, sub.customerPhone, `تم تجديد اشتراكك: ${sub.planName}`, `تم التجديد لشهر جديد حتى ${sub.expiresAt}`, 'promo');
+          let renCashback = 0;
+          const renCust = db.customers.find(c => c.phone === sub.customerPhone);
+          if (renCust && Number(sub.price) > 0) {
+            const matchedProd = (db.products || []).find(p => String(p.name || '').trim().toLowerCase() === String(sub.planName || '').trim().toLowerCase());
+            if (matchedProd && Number(matchedProd.cashback) > 0) {
+              renCashback = Number(Number(matchedProd.cashback).toFixed(2));
+            } else {
+              const tierInfo = computeCustomerTier(db, renCust.phone);
+              const pct = Number(db.settings?.loyalty?.cashbackPercent ?? 3) + (Number(tierInfo?.bonusPercent) || 0);
+              renCashback = Math.max(0, Number((Number(sub.price) * (pct / 100)).toFixed(2)));
+            }
+            if (renCashback > 0) {
+              renCust.balance = Number(((Number(renCust.balance) || 0) + renCashback).toFixed(2));
+              db.transactions.unshift({ id: 'TX-' + Date.now(), customerPhone: renCust.phone, type: 'earn', title: `تجديد يوشير: ${sub.planName}`, invoiceAmount: Number(sub.price), creditDelta: renCashback, date: todayISO() });
+            }
+          }
+          pushNotification(db, sub.customerPhone, `تم تجديد اشتراكك: ${sub.planName}`, `تم التجديد لشهر جديد حتى ${sub.expiresAt}` + (renCashback > 0 ? ` • +${renCashback.toFixed(2)} كاش باك` : ''), 'promo');
           await saveDB(env, db);
+          if (renCust) { try { await sendLoyaltyWa(env, db, renCust, `تجديد يوشير: ${sub.planName}`, Number(sub.price) || 0, renCashback, false); } catch {} }
           return json({ ok: true, subscription: sub });
         }
 

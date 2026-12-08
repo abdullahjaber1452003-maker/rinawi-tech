@@ -97,7 +97,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '80';
+    const APP_VERSION = '81';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1915,7 +1915,7 @@
                 <p class="text-xs text-slate-500">الصق رسالة المزوّد ليستخرج الكود تلقائياً ويبعثه للزبون، مع إرسال تذكير يومي قبل الانتهاء بيومين</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="sendSubRemindersBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm">🔔 إرسال تذكيرات التجديد (قبل يومين)</button>
+                <button type="button" id="sendSubRemindersBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm">🔔 تذكير (قبل يومين)</button>
                 ${dueSoon.length ? `<span class="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black animate-pulse">⏰ ${dueSoon.length} اشتراك قرب تجديده!</span>` : `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">${subs.length} اشتراك مسجّل</span>`}
               </div>
             </div>
@@ -4395,8 +4395,8 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=80"></script>
-  <script src="v36_debts.js?v=80"></script>
-  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=80').catch(()=>{});}</script>
+  <script src="v30_admin.js?v=81"></script>
+  <script src="v36_debts.js?v=81"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=81').catch(()=>{});}</script>
 </body>
 </html>

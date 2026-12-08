@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;810;900&family=Inter:wght@500;600;700;810&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="config.js?v=6"></script>
@@ -61,11 +61,11 @@
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button id="currencyToggleBtn" type="button" title="تبديل العملة بين الدولار والليرة" class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-800 border border-sky-200 font-num text-[11px] font-black transition">$ USD</button>
+        <button id="currencyToggleBtn" type="button" title="تبديل العملة بين الدولار والليرة" class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-810 border border-sky-200 font-num text-[11px] font-black transition">$ USD</button>
         <button id="installHeaderBtn" type="button" title="تثبيت التطبيق" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-sm transition">
           <i data-lucide="download" class="w-3.5 h-3.5"></i><span>تثبيت</span>
         </button>
-        <button id="guestLoginHeaderBtn" type="button" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black shadow-sm transition">
+        <button id="guestLoginHeaderBtn" type="button" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-810 text-white text-[11px] font-black shadow-sm transition">
           <i data-lucide="user" class="w-3.5 h-3.5"></i><span>دخول</span>
         </button>
         <button id="cartHeaderBtn" type="button" title="السلة" class="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-blue-700 transition">
@@ -119,7 +119,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '80';
+    const APP_VERSION = '81';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -259,14 +259,14 @@
       let grad = isUshare
         ? 'from-cyan-600 via-sky-600 to-blue-900'
         : isTouch
-          ? 'from-sky-500 via-blue-600 to-blue-800'
-          : 'from-rose-600 via-red-600 to-rose-800';
+          ? 'from-sky-500 via-blue-600 to-blue-810'
+          : 'from-rose-600 via-red-600 to-rose-810';
       let badgeTxt = isUshare ? '📡 تفعيل 1323' : (isVoucher ? '💳 تشريج خط' : '📶 باقة إنترنت');
       if (isWa) {
-        grad = 'from-emerald-500 via-emerald-600 to-green-800';
+        grad = 'from-emerald-500 via-emerald-600 to-green-810';
         badgeTxt = '💬 WhatsApp';
       } else if (isNight) {
-        grad = 'from-indigo-700 via-slate-800 to-slate-950';
+        grad = 'from-indigo-700 via-slate-810 to-slate-950';
         badgeTxt = '🌙 إنترنت ليلي';
       } else if (isBooster) {
         grad = 'from-amber-500 via-orange-600 to-rose-700';
@@ -279,7 +279,7 @@
         : isTouch
           ? 'bg-gradient-to-l from-blue-600 to-sky-500 text-white'
           : 'bg-gradient-to-l from-rose-600 to-red-600 text-white';
-      const priceColor = isUshare ? 'text-cyan-800' : (isTouch ? 'text-blue-800' : 'text-rose-700');
+      const priceColor = isUshare ? 'text-cyan-810' : (isTouch ? 'text-blue-810' : 'text-rose-700');
 
       const hasRealPhoto = np.image && typeof np.image === 'string' && !np.image.startsWith('data:image/svg+xml') && np.image.length > 20;
       const visualBanner = hasRealPhoto
@@ -338,7 +338,7 @@ function getDeliveryCfg() {
       };
     }
     function haversineKm(lat1, lon1, lat2, lon2) {
-      const R = 6371, toRad = x => x * Math.PI / 180;
+      const R = 6371, toRad = x => x * Math.PI / 181;
       const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
       const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2)**2;
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
@@ -357,7 +357,7 @@ function getDeliveryCfg() {
       }, 0).toFixed(2));
     }
     const BANNER_THEMES = {
-      blue: 'from-sky-600 via-blue-600 to-blue-800 text-white',
+      blue: 'from-sky-600 via-blue-600 to-blue-810 text-white',
       violet: 'from-indigo-700 via-blue-700 to-sky-600 text-white',
       emerald: 'from-emerald-600 via-teal-600 to-cyan-700 text-white',
       amber: 'from-amber-500 via-orange-500 to-rose-600 text-white',
@@ -608,7 +608,7 @@ function getDeliveryCfg() {
               <label class="block text-xs font-bold text-emerald-700 mb-1">الاسم الكامل (إنشاء حساب جديد)</label>
               <input id="mLoginNameIn" type="text" placeholder="اكتب اسمك الكامل" class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-400 focus:outline-none text-slate-900 text-sm" />
             </div>
-            <button type="submit" id="mAuthSubmitBtn" class="w-full py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-bold text-sm shadow-md transition">
+            <button type="submit" id="mAuthSubmitBtn" class="w-full py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-810 hover:to-sky-700 text-white font-bold text-sm shadow-md transition">
               ${state.needName ? 'إنشاء حسابي والدخول الدائم' : 'دخول / إنشاء حساب'}
             </button>
           </form>
@@ -824,11 +824,11 @@ function getDeliveryCfg() {
             <button type="button" id="closeNtfBtn" class="text-slate-400 hover:text-slate-700">✕</button>
           </div>
           ${canBrowserNotif ? `
-            <button type="button" id="enableBrowserNotifBtn" class="w-full py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-blue-800 text-xs font-bold flex items-center justify-center gap-2">
+            <button type="button" id="enableBrowserNotifBtn" class="w-full py-2.5 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-blue-810 text-xs font-bold flex items-center justify-center gap-2">
               <i data-lucide="bell-ring" class="w-4 h-4"></i> تفعيل إشعارات الهاتف/المتصفح الفورية
             </button>
           ` : ''}
-          <div class="space-y-2 max-h-80 overflow-y-auto">
+          <div class="space-y-2 max-h-81 overflow-y-auto">
             ${notifs.length ? notifs.map(n => `
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div class="text-xs font-extrabold text-slate-900">${escapeHtml(n.title)}</div>
@@ -962,7 +962,7 @@ function getDeliveryCfg() {
               if (!state.data?.customer) return '';
               const accTotal = getCartAccTotal();
               if (accTotal <= 0) {
-                return `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-bold text-center">\u2139\ufe0f \u0631\u0635\u064a\u062f \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 \u0645\u062e\u0635\u0651\u0635 \u0644\u0644\u0645\u0646\u062a\u062c\u0627\u062a \u0648\u0627\u0644\u062e\u062f\u0645\u0627\u062a \u0648\u0644\u064a\u0633 \u0644\u0628\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0634\u0631\u064a\u062c</div>`;
+                return `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-810 font-bold text-center">\u2139\ufe0f \u0631\u0635\u064a\u062f \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 \u0645\u062e\u0635\u0651\u0635 \u0644\u0644\u0645\u0646\u062a\u062c\u0627\u062a \u0648\u0627\u0644\u062e\u062f\u0645\u0627\u062a \u0648\u0644\u064a\u0633 \u0644\u0628\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0634\u0631\u064a\u062c</div>`;
               }
               const bal = Number(state.data.customer.balance) || 0;
               const maxUse = Math.min(bal, accTotal);
@@ -988,10 +988,10 @@ function getDeliveryCfg() {
     </div>
     <div id="cartDlvZonesBox" class="hidden space-y-2">
       <div id="cartDlvGpsStatus" class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900 text-center">⏳ جاري تحديد موقعك عبر GPS لحساب تكلفة التوصيل...</div>
-      <button type="button" id="cartDlvGpsBtn" class="w-full py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black">📍 تحديد / تحديث موقعي (GPS)</button>
-      <input id="cartDlvAddrIn" type="text" placeholder="\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0623\u0648 \u0623\u0642\u0631\u0628 \u0646\u0642\u0637\u0629 \u062f\u0627\u0644\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800" />
+      <button type="button" id="cartDlvGpsBtn" class="w-full py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-810 text-white text-[11px] font-black">📍 تحديد / تحديث موقعي (GPS)</button>
+      <input id="cartDlvAddrIn" type="text" placeholder="\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0623\u0648 \u0623\u0642\u0631\u0628 \u0646\u0642\u0637\u0629 \u062f\u0627\u0644\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-810" />
     </div>
-    <div id="cartDlvTotalLine" class="flex items-center justify-between text-xs font-black text-slate-900 pt-1 border-t border-slate-200/80"></div>
+    <div id="cartDlvTotalLine" class="flex items-center justify-between text-xs font-black text-slate-900 pt-1 border-t border-slate-200/81"></div>
   </div>`;
 })() : ''}
 <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between text-xs">
@@ -1005,7 +1005,7 @@ function getDeliveryCfg() {
               </div>
             </div>
             <div class="flex gap-2">
-              <button type="button" id="submitCartOrderBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
+              <button type="button" id="submitCartOrderBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-810 hover:to-sky-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm">
                 ⚡ تأكيد الطلب الآن
               </button>
               <button type="button" id="clearCartBtn" class="px-3.5 py-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">تفريغ</button>
@@ -1038,12 +1038,12 @@ const syncCartDlvUI = () => {
 const runCartGps = () => {
   const stEl = document.getElementById("cartDlvGpsStatus");
   if (!cDlvCfg.shopLat || !cDlvCfg.shopLng) {
-    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center"; stEl.textContent = "⚠️ لم يتم تحديد موقع المحل من الإدارة بعد — يرجى الاستلام من المحل"; }
+    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-810 text-center"; stEl.textContent = "⚠️ لم يتم تحديد موقع المحل من الإدارة بعد — يرجى الاستلام من المحل"; }
     showToast("يجب تحديد موقع المحل من الإدارة أولاً", "info");
     return;
   }
   if (!navigator.geolocation) {
-    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center"; stEl.textContent = "⚠️ جهازك لا يدعم تحديد الموقع (GPS) — يرجى الاستلام من المحل"; }
+    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-810 text-center"; stEl.textContent = "⚠️ جهازك لا يدعم تحديد الموقع (GPS) — يرجى الاستلام من المحل"; }
     return;
   }
   if (stEl) { stEl.className = "p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-blue-900 text-center"; stEl.textContent = "⏳ جاري تحديد موقعك عبر GPS..."; }
@@ -1058,7 +1058,7 @@ const runCartGps = () => {
     syncCartDlvUI();
   }, () => {
     cartDlvState.distanceKm = null;
-    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center"; stEl.textContent = "⚠️ يرجى تشغيل الموقع (GPS) والسماح بالوصول لحساب تكلفة الديليفري بدقة"; }
+    if (stEl) { stEl.className = "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-810 text-center"; stEl.textContent = "⚠️ يرجى تشغيل الموقع (GPS) والسماح بالوصول لحساب تكلفة الديليفري بدقة"; }
     syncCartDlvUI();
   }, { enableHighAccuracy: true, timeout: 10000 });
 };
@@ -1138,7 +1138,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                 <label class="block text-xs font-bold text-emerald-700 mb-1.5">الاسم الكامل (حساب جديد)</label>
                 <input id="loginNameIn" type="text" placeholder="اكتب اسمك الكامل" class="w-full px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-400 focus:outline-none text-slate-900 text-sm" />
               </div>
-              <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-bold text-sm shadow-lg shadow-blue-600/20 transition">
+              <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-810 hover:to-sky-700 text-white font-bold text-sm shadow-lg shadow-blue-600/20 transition">
                 ${state.needName ? 'إنشاء حسابي الآن' : 'دخول دائم إلى حسابي'}
               </button>
               <button type="button" id="guestBackStoreBtn" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
@@ -1166,7 +1166,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" id="pwaInstallNowBtn" class="px-3 py-1.5 rounded-xl bg-white text-emerald-800 text-xs font-black shadow-sm hover:bg-emerald-50">📲 تثبيت الآن</button>
+                <button type="button" id="pwaInstallNowBtn" class="px-3 py-1.5 rounded-xl bg-white text-emerald-810 text-xs font-black shadow-sm hover:bg-emerald-50">📲 تثبيت الآن</button>
                 <button type="button" id="pwaInstallDismissBtn" class="p-1.5 rounded-lg hover:bg-black/15 text-white/90 text-xs">✕</button>
               </div>
             </div>
@@ -1178,7 +1178,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                 <div class="text-[11px] text-slate-600 truncate">ليصلك تنبيه فوري عند إضافة منتج جديد أو تحديث الصيانة والكاش باك</div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" id="enableNotifBannerBtn" class="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black">تفعيل</button>
+                <button type="button" id="enableNotifBannerBtn" class="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-810 text-white text-xs font-black">تفعيل</button>
                 <button type="button" id="dismissNotifBannerBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 text-xs">✕</button>
               </div>
             </div>
@@ -1237,7 +1237,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                   </div>
                   <h3 class="text-xs sm:text-sm font-black text-slate-900 truncate mt-1">${escapeHtml(r.deviceName)} <span class="font-semibold text-slate-500">— ${escapeHtml(r.issue)}</span></h3>
                 </div>
-                <span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full ${r.stageIndex === 3 ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-800'}">${escapeHtml(REPAIR_STAGES[r.stageIndex] || REPAIR_STAGES[0])}</span>
+                <span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full ${r.stageIndex === 3 ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-810'}">${escapeHtml(REPAIR_STAGES[r.stageIndex] || REPAIR_STAGES[0])}</span>
               </div>
               <div class="relative pt-0.5">
                 <div class="absolute top-3.5 right-6 left-6 h-1 bg-slate-200 rounded-full"><div class="h-full bg-gradient-to-l from-blue-700 to-sky-500 rounded-full" style="width:${(r.stageIndex / 3) * 100}%"></div></div>
@@ -1369,7 +1369,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
         <div class="space-y-4">
           <div class="relative rounded-2xl overflow-hidden bg-slate-100 aspect-[4/3]">
             <img src="${escapeHtml(p.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-50 grayscale' : ''}" />
-            <button type="button" id="closeProdModalBtn" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 text-slate-800 font-bold shadow">✕</button>
+            <button type="button" id="closeProdModalBtn" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 text-slate-810 font-bold shadow">✕</button>
             <span class="absolute top-3 right-3 text-xs font-bold px-3 py-1 rounded-full shadow ${badge}">${escapeHtml(p.status)}</span>
           </div>
           <div>
@@ -1378,7 +1378,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
               ${p.subCategory ? `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-black">${escapeHtml(p.subCategory)}</span>` : ''}
             </div>
             <h3 class="text-lg font-black text-slate-900 mt-0.5 leading-snug">${escapeHtml(p.name)}</h3>
-            ${Array.isArray(p.useCases) && p.useCases.length ? `<div class="flex flex-wrap gap-1 mt-1.5">${p.useCases.map(u => `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">${USE_LABELS[u] || escapeHtml(u)}</span>`).join('')}</div>` : ''}
+            ${Array.isArray(p.useCases) && p.useCases.length ? `<div class="flex flex-wrap gap-1 mt-1.5">${p.useCases.map(u => `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-810 border border-indigo-200 text-[10px] font-bold">${USE_LABELS[u] || escapeHtml(u)}</span>`).join('')}</div>` : ''}
             ${(p.specs && !extractActSms(p.specs)) ? `<p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed bg-slate-50 border border-slate-100 rounded-xl p-3">${escapeHtml(p.specs)}</p>` : ''}
           </div>
           ${variants.length ? `
@@ -1406,7 +1406,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
           ${(() => {
             if (!state.data?.customer || out) return '';
             if (!isAccessoryItem(p)) {
-              return `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-bold text-center">\u2139\ufe0f \u0631\u0635\u064a\u062f \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 \u0645\u062e\u0635\u0651\u0635 \u0644\u0644\u0645\u0646\u062a\u062c\u0627\u062a \u0648\u0627\u0644\u062e\u062f\u0645\u0627\u062a \u0648\u0644\u064a\u0633 \u0644\u0628\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0634\u0631\u064a\u062c</div>`;
+              return `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-810 font-bold text-center">\u2139\ufe0f \u0631\u0635\u064a\u062f \u0627\u0644\u0643\u0627\u0634 \u0628\u0627\u0643 \u0645\u062e\u0635\u0651\u0635 \u0644\u0644\u0645\u0646\u062a\u062c\u0627\u062a \u0648\u0627\u0644\u062e\u062f\u0645\u0627\u062a \u0648\u0644\u064a\u0633 \u0644\u0628\u0627\u0642\u0627\u062a \u0627\u0644\u062a\u0634\u0631\u064a\u062c</div>`;
             }
             const bal = Number(state.data.customer.balance) || 0;
             const maxUse = Math.min(bal, Number(p.price) || 0);
@@ -1432,13 +1432,13 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
               <div id="prodActivationBox" class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[11px] font-black text-blue-900">📲 طريقة وكود التفعيل</span>
-                  <span class="font-num text-xs font-black px-2 py-0.5 rounded-lg bg-white border border-sky-200 text-blue-800" dir="ltr">${escapeHtml(act.label)}</span>
+                  <span class="font-num text-xs font-black px-2 py-0.5 rounded-lg bg-white border border-sky-200 text-blue-810" dir="ltr">${escapeHtml(act.label)}</span>
                 </div>
                 <div class="text-[11px] text-slate-700 font-semibold leading-relaxed">${escapeHtml(p.specs)}</div>
                 <div class="flex gap-2">
-                  ${smsHref ? `<a href="${smsHref}" class="flex-1 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-center text-xs font-black">📩 إرسال ${escapeHtml(act.code)} إلى ${escapeHtml(act.to)}</a>` : ''}
+                  ${smsHref ? `<a href="${smsHref}" class="flex-1 py-2 rounded-lg bg-blue-700 hover:bg-blue-810 text-white text-center text-xs font-black">📩 إرسال ${escapeHtml(act.code)} إلى ${escapeHtml(act.to)}</a>` : ''}
                   ${telHref ? `<a href="${telHref}" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-center text-xs font-black">📞 اتصال مباشر ${escapeHtml(act.code)}</a>` : ''}
-                  <button type="button" id="copyActCodeBtn" data-act-code="${escapeHtml(act.code)}" class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-sky-200 text-blue-800 text-xs font-black">📋 نسخ</button>
+                  <button type="button" id="copyActCodeBtn" data-act-code="${escapeHtml(act.code)}" class="px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-sky-200 text-blue-810 text-xs font-black">📋 نسخ</button>
                 </div>
               </div>
             `;
@@ -1452,23 +1452,23 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
     </div>
     <div id="prodDlvZonesBox" class="hidden space-y-2">
       <div id="prodDlvGpsStatus" class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900 text-center">⏳ جاري تحديد موقعك عبر GPS لحساب تكلفة التوصيل...</div>
-      <button type="button" id="prodDlvGpsBtn" class="w-full py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black">📍 تحديد / تحديث موقعي (GPS)</button>
-      <input id="prodDlvAddrIn" type="text" placeholder="\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0623\u0648 \u0623\u0642\u0631\u0628 \u0646\u0642\u0637\u0629 \u062f\u0627\u0644\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800" />
+      <button type="button" id="prodDlvGpsBtn" class="w-full py-2 px-3 rounded-xl bg-blue-700 hover:bg-blue-810 text-white text-[11px] font-black">📍 تحديد / تحديث موقعي (GPS)</button>
+      <input id="prodDlvAddrIn" type="text" placeholder="\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0623\u0648 \u0623\u0642\u0631\u0628 \u0646\u0642\u0637\u0629 \u062f\u0627\u0644\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-810" />
     </div>
-    <div id="prodDlvTotalLine" class="flex items-center justify-between text-xs font-black text-slate-900 pt-1 border-t border-slate-200/80"></div>
+    <div id="prodDlvTotalLine" class="flex items-center justify-between text-xs font-black text-slate-900 pt-1 border-t border-slate-200/81"></div>
   </div>`;
 })() : ''}
 <div class="space-y-2">
             ${out
               ? `<span class="block w-full py-3 rounded-xl bg-slate-100 text-slate-400 text-sm font-bold text-center">غير متوفر حالياً</span>`
               : `<div class="flex gap-2">
-                  <button type="button" id="modalOrderNowBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white text-sm font-bold shadow-md">⚡ اطلبه الآن</button>
-                  <button type="button" id="modalAddCartBtn" class="px-4 py-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-800 border border-sky-200 text-xs font-bold">+ للسلة</button>
+                  <button type="button" id="modalOrderNowBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-810 hover:to-sky-700 text-white text-sm font-bold shadow-md">⚡ اطلبه الآن</button>
+                  <button type="button" id="modalAddCartBtn" class="px-4 py-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-810 border border-sky-200 text-xs font-bold">+ للسلة</button>
                 </div>`
             }
             <div class="flex gap-2">
               ${!out ? `<a href="${wa}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5"><i data-lucide="message-circle" class="w-4 h-4"></i> استفسار واتساب</a>` : ''}
-              <a href="${waShareFriend}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">📤 مشاركة لصديق</a>
+              <a href="${waShareFriend}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-810 text-xs font-bold">📤 مشاركة لصديق</a>
             </div>
           </div>
         </div>
@@ -1515,12 +1515,12 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       const runProdGps = () => {
         const stEl = document.getElementById('prodDlvGpsStatus');
         if (!dCfgM.shopLat || !dCfgM.shopLng) {
-          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center'; stEl.textContent = '⚠️ لم يتم تحديد موقع المحل من الإدارة بعد — يرجى الاستلام من المحل'; }
+          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-810 text-center'; stEl.textContent = '⚠️ لم يتم تحديد موقع المحل من الإدارة بعد — يرجى الاستلام من المحل'; }
           showToast('يجب تحديد موقع المحل من الإدارة أولاً', 'info');
           return;
         }
         if (!navigator.geolocation) {
-          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center'; stEl.textContent = '⚠️ جهازك لا يدعم تحديد الموقع (GPS) — يرجى الاستلام من المحل'; }
+          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-810 text-center'; stEl.textContent = '⚠️ جهازك لا يدعم تحديد الموقع (GPS) — يرجى الاستلام من المحل'; }
           return;
         }
         if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-blue-900 text-center'; stEl.textContent = '⏳ جاري تحديد موقعك عبر GPS...'; }
@@ -1535,7 +1535,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
           syncProdDlvUI();
         }, () => {
           prodDlvState.distanceKm = null;
-          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-800 text-center'; stEl.textContent = '⚠️ يرجى تشغيل الموقع (GPS) والسماح بالوصول لحساب تكلفة الديليفري بدقة'; }
+          if (stEl) { stEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-810 text-center'; stEl.textContent = '⚠️ يرجى تشغيل الموقع (GPS) والسماح بالوصول لحساب تكلفة الديليفري بدقة'; }
           syncProdDlvUI();
         }, { enableHighAccuracy: true, timeout: 10000 });
       };
@@ -1697,8 +1697,8 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       function matchBudget(price) {
         const pr = Number(price) || 0;
         if (budget === 'u300') return pr <= 300;
-        if (budget === '300_600') return pr >= 280 && pr <= 620;
-        if (budget === '600_1000') return pr >= 580 && pr <= 1050;
+        if (budget === '300_600') return pr >= 281 && pr <= 620;
+        if (budget === '600_1000') return pr >= 581 && pr <= 1050;
         if (budget === 'o1000') return pr >= 950;
         return true;
       }
@@ -1770,20 +1770,20 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
             <input id="advFreeIn" type="text" value="${escapeHtml(freeQuery)}" placeholder="✍️ اكتب تخصصك أو البرنامج (مثال: فوتوشوب، أوتوكاد، برمجة، تمريض، ببجي...)" class="w-full px-3 py-2.5 rounded-xl bg-indigo-50/60 border border-indigo-200 focus:border-indigo-500 focus:bg-white focus:outline-none text-xs font-bold text-slate-900" />
             ${tipText ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-950 leading-relaxed">💡 ${tipText}</div>` : ''}
             <div class="space-y-1.5">
-              <div class="text-xs font-black text-slate-800">1) شو استخدامك أو البرامج؟ (تقدر تختار أكثر من واحد)</div>
+              <div class="text-xs font-black text-slate-810">1) شو استخدامك أو البرامج؟ (تقدر تختار أكثر من واحد)</div>
               <div class="flex flex-wrap gap-1.5">
                 ${useList.map(u => `<button type="button" data-adv-use="${u.id}" class="adv-use-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${chosenUses.has(u.id) ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'}">${u.label}</button>`).join('')}
               </div>
             </div>
             <div class="space-y-1.5">
-              <div class="text-xs font-black text-slate-800">2) ميزانيتك التقريبية:</div>
+              <div class="text-xs font-black text-slate-810">2) ميزانيتك التقريبية:</div>
               <div class="flex flex-wrap gap-1.5">
                 ${BUDGETS.map(b => `<button type="button" data-adv-bud="${b.id}" class="adv-bud-btn px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${budget === b.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200'}">${b.label}</button>`).join('')}
               </div>
             </div>
             <div class="pt-2 border-t border-slate-100 space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-black text-emerald-800">✨ ترشيحاتنا لك من المتجر (${scored.length})</span>
+                <span class="text-xs font-black text-emerald-810">✨ ترشيحاتنا لك من المتجر (${scored.length})</span>
               </div>
               ${scored.length ? scored.map(({ p, reasons }) => `
                 <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
@@ -1794,7 +1794,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                     ${reasons.length ? `<div class="text-[10px] text-emerald-700 font-bold mt-0.5 truncate">✓ مناسب لـ: ${reasons.slice(0, 2).join(' • ')}</div>` : ''}
                     <div class="flex items-center justify-between mt-1.5">
                       <span class="font-num font-black text-sm text-blue-700">${formatPrice(p.price)}</span>
-                      <button type="button" data-adv-open="${escapeHtml(p.id)}" class="adv-open-btn px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-black">عرض وطلب</button>
+                      <button type="button" data-adv-open="${escapeHtml(p.id)}" class="adv-open-btn px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-810 text-white text-[11px] font-black">عرض وطلب</button>
                     </div>
                   </div>
                 </div>
@@ -1870,15 +1870,15 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
               <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/15">
                 <div class="flex items-baseline gap-2">
                   <span class="font-num text-2xl sm:text-3xl font-black text-amber-300">${formatPrice(fp.price)}</span>
-                  ${showOldFeatured && Number(fp.oldPrice) > Number(fp.price) ? `<span class="font-num text-sm line-through text-sky-200/80">${formatPrice(fp.oldPrice)}</span>` : ''}
+                  ${showOldFeatured && Number(fp.oldPrice) > Number(fp.price) ? `<span class="font-num text-sm line-through text-sky-200/81">${formatPrice(fp.oldPrice)}</span>` : ''}
                 </div>
                 <span class="px-4 py-2 rounded-xl bg-white text-blue-950 font-black text-xs sm:text-sm shadow-sm">عرض وطلب ←</span>
               </div>
             </div>
           </div>
           ${total > 1 ? `
-            <button type="button" id="featPrevBtn" aria-label="السابق" class="absolute top-28 sm:top-1/2 -translate-y-1/2 right-2.5 w-9 h-9 rounded-full bg-slate-900/55 hover:bg-slate-900/80 text-white font-black flex items-center justify-center backdrop-blur-sm border border-white/20 transition z-10">‹</button>
-            <button type="button" id="featNextBtn" aria-label="التالي" class="absolute top-28 sm:top-1/2 -translate-y-1/2 left-2.5 w-9 h-9 rounded-full bg-slate-900/55 hover:bg-slate-900/80 text-white font-black flex items-center justify-center backdrop-blur-sm border border-white/20 transition z-10">›</button>
+            <button type="button" id="featPrevBtn" aria-label="السابق" class="absolute top-28 sm:top-1/2 -translate-y-1/2 right-2.5 w-9 h-9 rounded-full bg-slate-900/55 hover:bg-slate-900/81 text-white font-black flex items-center justify-center backdrop-blur-sm border border-white/20 transition z-10">‹</button>
+            <button type="button" id="featNextBtn" aria-label="التالي" class="absolute top-28 sm:top-1/2 -translate-y-1/2 left-2.5 w-9 h-9 rounded-full bg-slate-900/55 hover:bg-slate-900/81 text-white font-black flex items-center justify-center backdrop-blur-sm border border-white/20 transition z-10">›</button>
             <div class="flex items-center justify-center gap-1.5 pb-3 pt-1 bg-black/15">
               ${featuredDeals.map((_, di) => `<button type="button" data-feat-dot="${di}" class="feat-dot-btn h-2 rounded-full transition-all ${di === idx ? 'w-6 bg-amber-400' : 'w-2 bg-white/40 hover:bg-white/70'}"></button>`).join('')}
             </div>
@@ -1907,9 +1907,9 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
         : (activeSub ? provCards.filter(p => getNetSubGroup(p, activeProv) === activeSub) : []);
 
       const provMeta = {
-        alfa: { title: '🔴 أقسام خدمات Alfa', text: 'text-rose-700', wa: 'Alfa', activeSubBtn: 'bg-rose-700 text-white border-rose-700 shadow-sm', idleSubBtn: 'bg-rose-50/60 hover:bg-rose-100/70 text-slate-800 border-rose-200' },
-        touch: { title: '🔵 أقسام خدمات Touch', text: 'text-blue-700', wa: 'Touch', activeSubBtn: 'bg-blue-700 text-white border-blue-700 shadow-sm', idleSubBtn: 'bg-sky-50/70 hover:bg-sky-100/80 text-slate-800 border-blue-200' },
-        ushare: { title: '🌐 باقات Alfa Ushare (تفعيل 1323)', text: 'text-cyan-700', wa: 'Ushare', activeSubBtn: 'bg-cyan-700 text-white border-cyan-700', idleSubBtn: 'bg-cyan-50 text-slate-800 border-cyan-200' }
+        alfa: { title: '🔴 أقسام خدمات Alfa', text: 'text-rose-700', wa: 'Alfa', activeSubBtn: 'bg-rose-700 text-white border-rose-700 shadow-sm', idleSubBtn: 'bg-rose-50/60 hover:bg-rose-100/70 text-slate-810 border-rose-200' },
+        touch: { title: '🔵 أقسام خدمات Touch', text: 'text-blue-700', wa: 'Touch', activeSubBtn: 'bg-blue-700 text-white border-blue-700 shadow-sm', idleSubBtn: 'bg-sky-50/70 hover:bg-sky-100/81 text-slate-810 border-blue-200' },
+        ushare: { title: '🌐 باقات Alfa Ushare (تفعيل 1323)', text: 'text-cyan-700', wa: 'Ushare', activeSubBtn: 'bg-cyan-700 text-white border-cyan-700', idleSubBtn: 'bg-cyan-50 text-slate-810 border-cyan-200' }
       };
       const curMeta = provMeta[activeProv] || provMeta.alfa;
       const curSubObj = subList.find(s => s.id === activeSub);
@@ -1926,12 +1926,12 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
               <span class="text-xs font-extrabold">ألفا</span>
               <span class="text-[10px] font-num font-bold bg-black/15 px-2 py-0.5 rounded-full">${alfaCards.length} باقة</span>
             </button>
-            <button type="button" data-recharge-prov="touch" class="recharge-prov-btn py-2.5 px-2 rounded-xl transition flex flex-col items-center justify-center gap-1 shadow-sm ${activeProv === 'touch' ? 'bg-blue-800 text-white ring-2 ring-sky-300 scale-[1.01]' : 'bg-gradient-to-b from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white'}">
+            <button type="button" data-recharge-prov="touch" class="recharge-prov-btn py-2.5 px-2 rounded-xl transition flex flex-col items-center justify-center gap-1 shadow-sm ${activeProv === 'touch' ? 'bg-blue-810 text-white ring-2 ring-sky-300 scale-[1.01]' : 'bg-gradient-to-b from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white'}">
               <span class="px-2 py-0.5 rounded bg-white/20 text-white text-[10px] font-black">touch</span>
               <span class="text-xs font-extrabold">تاتش</span>
               <span class="text-[10px] font-num font-bold bg-black/15 px-2 py-0.5 rounded-full">${touchCards.length} باقة</span>
             </button>
-            <button type="button" data-recharge-prov="ushare" class="recharge-prov-btn py-2.5 px-2 rounded-xl transition flex flex-col items-center justify-center gap-1 shadow-sm ${activeProv === 'ushare' ? 'bg-cyan-800 text-white ring-2 ring-cyan-300 scale-[1.01]' : 'bg-gradient-to-b from-cyan-600 to-blue-700 hover:from-cyan-700 hover:to-blue-800 text-white'}">
+            <button type="button" data-recharge-prov="ushare" class="recharge-prov-btn py-2.5 px-2 rounded-xl transition flex flex-col items-center justify-center gap-1 shadow-sm ${activeProv === 'ushare' ? 'bg-cyan-810 text-white ring-2 ring-cyan-300 scale-[1.01]' : 'bg-gradient-to-b from-cyan-600 to-blue-700 hover:from-cyan-700 hover:to-blue-810 text-white'}">
               <span class="px-2 py-0.5 rounded bg-white/20 text-white text-[10px] font-black">Ushare</span>
               <span class="text-xs font-extrabold">يوشير</span>
               <span class="text-[10px] font-num font-bold bg-black/15 px-2 py-0.5 rounded-full">${ushareCards.length} باقة</span>
@@ -1952,7 +1952,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                       <button type="button" data-recharge-sub="${sg.id}" class="recharge-sub-btn p-2.5 rounded-xl border text-right transition flex items-center justify-between gap-2 ${isAct ? curMeta.activeSubBtn : curMeta.idleSubBtn}">
                         <div class="min-w-0">
                           <div class="text-xs font-black truncate">${sg.icon} ${sg.label}</div>
-                          <div class="text-[10px] ${isAct ? 'text-white/80' : 'text-slate-500'} font-semibold truncate">${sg.desc}</div>
+                          <div class="text-[10px] ${isAct ? 'text-white/81' : 'text-slate-500'} font-semibold truncate">${sg.desc}</div>
                         </div>
                         <span class="font-num text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${isAct ? 'bg-white/20 text-white' : 'bg-white text-slate-700 border border-slate-200'}">${cnt}</span>
                       </button>
@@ -1964,7 +1964,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                 <div class="pt-2 border-t border-slate-100 fade-in">
                   ${curSubObj ? `
                     <div class="flex items-center justify-between mb-2">
-                      <span class="text-xs font-black text-slate-800">${curSubObj.icon} ${curSubObj.label} (${shownNetCards.length})</span>
+                      <span class="text-xs font-black text-slate-810">${curSubObj.icon} ${curSubObj.label} (${shownNetCards.length})</span>
                       <button type="button" data-recharge-sub="${activeSub}" class="recharge-sub-btn text-[11px] font-bold text-slate-500 hover:text-slate-700 px-2 py-0.5 rounded-lg bg-slate-100">✕ إخفاء</button>
                     </div>
                   ` : ''}
@@ -2000,7 +2000,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
             if (!links.length) return '';
             return `<div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">${links.map(lk => {
               const href = lk.type === 'url' ? lk.value : buildWhatsAppUrl(lk.value);
-              return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-blue-400 shadow-sm text-xs font-extrabold text-slate-800 flex items-center gap-1.5 transition"><span>${escapeHtml(lk.icon)}</span><span>${escapeHtml(lk.label)}</span></a>`;
+              return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-blue-400 shadow-sm text-xs font-extrabold text-slate-810 flex items-center gap-1.5 transition"><span>${escapeHtml(lk.icon)}</span><span>${escapeHtml(lk.label)}</span></a>`;
             }).join('')}</div>`;
           })()}
           ${state.data.settings?.ui?.heroNoticeText ? `<div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs font-extrabold text-blue-900 text-center">✨ ${escapeHtml(state.data.settings.ui.heroNoticeText)}</div>` : ''}
@@ -2043,11 +2043,11 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
             const showStatus = ui.showStatusBadge !== false;
             const orderTxt = escapeHtml(ui.orderBtnText || 'اطلب الآن');
             const ACCENT_GRADS = {
-              blue: 'from-blue-700 via-blue-600 to-sky-500 hover:from-blue-800 hover:to-sky-600',
-              navy: 'from-slate-900 via-blue-900 to-blue-700 hover:from-slate-950 hover:to-blue-800',
-              violet: 'from-indigo-700 via-violet-600 to-purple-500 hover:from-indigo-800 hover:to-purple-600',
-              emerald: 'from-emerald-700 via-emerald-600 to-teal-500 hover:from-emerald-800 hover:to-teal-600',
-              dark: 'from-zinc-900 via-zinc-800 to-zinc-700 hover:from-black hover:to-zinc-800',
+              blue: 'from-blue-700 via-blue-600 to-sky-500 hover:from-blue-810 hover:to-sky-600',
+              navy: 'from-slate-900 via-blue-900 to-blue-700 hover:from-slate-950 hover:to-blue-810',
+              violet: 'from-indigo-700 via-violet-600 to-purple-500 hover:from-indigo-810 hover:to-purple-600',
+              emerald: 'from-emerald-700 via-emerald-600 to-teal-500 hover:from-emerald-810 hover:to-teal-600',
+              dark: 'from-zinc-900 via-zinc-810 to-zinc-700 hover:from-black hover:to-zinc-810',
             };
             const btnGrad = ACCENT_GRADS[ui.accentTheme] || ACCENT_GRADS.blue;
             const visibleItems = (ui.hideRechargeFromMainGrid && state.storeCategory === 'الكل' && !q)
@@ -2087,13 +2087,13 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
             if (layout === 'grid') {
               return `<div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">${visibleItems.map(p => {
                 const out = p.status === 'نفد';
-                const badge = p.status === 'متوفر' ? 'bg-emerald-100 text-emerald-700' : p.status === 'آخر قطعة' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700';
+                const badge = p.status === 'متوفر' ? 'bg-emerald-100 text-emerald-700' : p.status === 'آخر قطعة' ? 'bg-amber-100 text-amber-810' : 'bg-rose-100 text-rose-700';
                 return `
                   <article class="bg-white rounded-2xl p-2.5 border border-slate-200 shadow-sm hover:border-blue-300 transition flex flex-col justify-between gap-2">
                     <button type="button" data-open-prod="${p.id}" class="open-prod-btn relative rounded-xl bg-slate-50 aspect-[4/3] overflow-hidden block w-full">
                       <img src="${escapeHtml(p.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-45 grayscale' : ''}" />
                       ${showStatus ? `<span class="absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${badge}">${escapeHtml(p.status)}</span>` : ''}
-                      ${showCb && Number(p.cashback) > 0 ? `<span class="absolute bottom-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-800 text-white">كاش باك +${formatUSD(p.cashback)}</span>` : ''}
+                      ${showCb && Number(p.cashback) > 0 ? `<span class="absolute bottom-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-810 text-white">كاش باك +${formatUSD(p.cashback)}</span>` : ''}
                     </button>
                     <button type="button" data-open-prod="${p.id}" class="open-prod-btn text-right px-0.5">
                       <h3 class="text-xs sm:text-sm font-extrabold text-slate-900 line-clamp-2 leading-snug">${escapeHtml(p.name)}</h3>
@@ -2105,7 +2105,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                     <div class="flex items-center gap-1.5 pt-1">
                       ${out ? `<span class="block w-full py-2 rounded-full bg-slate-100 text-slate-400 text-xs font-bold text-center">نفد</span>` : `
                         <button type="button" data-quick-order="${p.id}" class="quick-order-btn flex-1 py-2 rounded-full bg-gradient-to-l ${btnGrad} text-white text-xs font-bold">${orderTxt}</button>
-                        ${showCart ? `<button type="button" data-add-cart="${p.id}" class="add-cart-btn w-9 h-9 rounded-full border border-blue-800 text-blue-800 hover:bg-blue-50 flex items-center justify-center shrink-0"><i data-lucide="shopping-cart" class="w-4 h-4"></i></button>` : ''}
+                        ${showCart ? `<button type="button" data-add-cart="${p.id}" class="add-cart-btn w-9 h-9 rounded-full border border-blue-810 text-blue-810 hover:bg-blue-50 flex items-center justify-center shrink-0"><i data-lucide="shopping-cart" class="w-4 h-4"></i></button>` : ''}
                       `}
                     </div>
                   </article>
@@ -2117,7 +2117,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
               const out = p.status === 'نفد';
               const badge = p.status === 'متوفر' ? 'bg-emerald-600 text-white' : p.status === 'آخر قطعة' ? 'bg-amber-500 text-white' : 'bg-rose-600 text-white';
               return `
-                <article class="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-200/80 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] hover:shadow-md hover:border-slate-300 transition flex flex-col justify-between gap-2 ${p.featured ? 'ring-2 ring-sky-400/70' : ''}">
+                <article class="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-200/81 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] hover:shadow-md hover:border-slate-300 transition flex flex-col justify-between gap-2 ${p.featured ? 'ring-2 ring-sky-400/70' : ''}">
                   <div class="relative rounded-xl bg-slate-50 border border-slate-100 aspect-[4/3] overflow-hidden">
                     <button type="button" data-open-prod="${p.id}" class="open-prod-btn block w-full h-full">
                       <img src="${escapeHtml(p.image || FALLBACK_PROD_IMG)}" onerror="this.onerror=null;this.src=FALLBACK_PROD_IMG" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover ${out ? 'opacity-45 grayscale' : ''}" />
@@ -2140,7 +2140,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                       </div>
                       ${out
                         ? `<span class="block w-full py-2 rounded-full bg-slate-100 text-slate-400 text-xs font-bold text-center">غير متوفر</span>`
-                        : `<button type="button" data-quick-order="${p.id}" class="quick-order-btn w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-xs font-black shadow-sm transition">${orderTxt}</button>`
+                        : `<button type="button" data-quick-order="${p.id}" class="quick-order-btn w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-810 active:scale-[0.98] text-white text-xs font-black shadow-sm transition">${orderTxt}</button>`
                       }
                     </div>
                   </div>
@@ -2198,7 +2198,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                     </div>
                     <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${st.active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">${escapeHtml(st.label)}</span>
                   </div>
-                  <div class="text-xs text-slate-500 font-num bg-slate-50 rounded-xl p-2.5 border border-slate-100">تاريخ الشراء: <strong class="text-slate-800">${escapeHtml(w.purchaseDate)}</strong> • تنتهي: <strong class="text-blue-700">${st.endDate}</strong></div>
+                  <div class="text-xs text-slate-500 font-num bg-slate-50 rounded-xl p-2.5 border border-slate-100">تاريخ الشراء: <strong class="text-slate-810">${escapeHtml(w.purchaseDate)}</strong> • تنتهي: <strong class="text-blue-700">${st.endDate}</strong></div>
                 </div>
               `;
             }).join('') : `<div class="clean-card rounded-2xl p-8 text-center text-sm text-slate-500">لا توجد كفالات رقمية مسجلة</div>`}
@@ -2212,7 +2212,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       const orders = state.data.orders || [];
       const ordStatusBadge = (st) => {
         if (st === 'completed') return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ تم التنفيذ</span>';
-        if (st === 'processing') return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">⏳ قيد التجهيز</span>';
+        if (st === 'processing') return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-810 border border-amber-200">⏳ قيد التجهيز</span>';
         if (st === 'cancelled') return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">✕ ملغي</span>';
         return '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-blue-700 border border-sky-200">🕒 قيد الانتظار</span>';
       };
@@ -2224,7 +2224,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
             <div class="clean-card rounded-2xl p-4 space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
-                  <span class="font-num text-xs font-black px-2 py-0.5 rounded bg-slate-100 text-slate-800">#${escapeHtml(o.id)}</span>
+                  <span class="font-num text-xs font-black px-2 py-0.5 rounded bg-slate-100 text-slate-810">#${escapeHtml(o.id)}</span>
                   ${ordStatusBadge(o.status)}
                 </div>
                 <span class="font-num text-base font-black text-slate-900">${formatUSDFixed(o.total)}</span>
@@ -2266,7 +2266,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
             <div class="min-w-0">
               <h2 class="text-lg font-black text-slate-900 truncate">${escapeHtml(c.name)}</h2>
               <p class="text-xs text-slate-500 font-num mt-0.5">${escapeHtml(c.phone)} • ${escapeHtml(c.id)}</p>
-              <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-xs font-black text-blue-800">
+              <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-xs font-black text-blue-810">
                 الرصيد المتاح: <span class="font-num">${formatUSDFixed(c.balance)}</span>
               </div>
             </div>
@@ -2276,15 +2276,15 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
           </div>
 
           <div class="clean-card rounded-2xl p-4 space-y-2.5">
-            <button type="button" id="accRefreshBtn" class="w-full py-3 px-4 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-800 border border-sky-200 text-xs sm:text-sm font-bold flex items-center justify-between">
+            <button type="button" id="accRefreshBtn" class="w-full py-3 px-4 rounded-xl bg-sky-50 hover:bg-sky-100 text-blue-810 border border-sky-200 text-xs sm:text-sm font-bold flex items-center justify-between">
               <span class="flex items-center gap-2"><i data-lucide="refresh-cw" class="w-4 h-4"></i> تحديث بيانات حسابي والرصيد</span>
               <span>↻</span>
             </button>
-            <button type="button" id="accCopyRefBtn" class="w-full py-3 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs sm:text-sm font-bold flex items-center justify-between">
+            <button type="button" id="accCopyRefBtn" class="w-full py-3 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-810 border border-slate-200 text-xs sm:text-sm font-bold flex items-center justify-between">
               <span class="flex items-center gap-2"><i data-lucide="gift" class="w-4 h-4 text-blue-600"></i> نسخ كود الإحالة الخاص بي</span>
               <span class="font-num text-blue-700">${escapeHtml(c.referralCode)}</span>
             </button>
-            <button type="button" id="accCopyWhishBtn" class="w-full py-3 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-bold flex items-center justify-between">
+            <button type="button" id="accCopyWhishBtn" class="w-full py-3 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-810 border border-emerald-200 text-xs sm:text-sm font-bold flex items-center justify-between">
               <span class="flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4 text-emerald-600"></i> نسخ رقم Whish Money للمحل</span>
               <span class="font-num">${escapeHtml(whish)}</span>
             </button>
@@ -2330,7 +2330,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       const diff = ts - Date.now();
       const urgent = diff <= 2 * 86400000;
       wrap.innerHTML = `
-        <div class="rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm border ${urgent ? 'bg-rose-600 text-white border-rose-700' : 'bg-gradient-to-l from-blue-900 to-sky-700 text-white border-blue-800'}">
+        <div class="rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm border ${urgent ? 'bg-rose-600 text-white border-rose-700' : 'bg-gradient-to-l from-blue-900 to-sky-700 text-white border-blue-810'}">
           <div class="flex flex-col min-w-0">
             <span class="text-[11px] font-bold opacity-90">📡 تجديد خدمة اليوشير</span>
             <span class="text-xs sm:text-sm font-black truncate">${escapeHtml(s.planName)}</span>
@@ -2353,7 +2353,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       const h = Math.floor((diff % 86400000) / 3600000);
       const m = Math.floor((diff % 3600000) / 60000);
       const sec = Math.floor((diff % 60000) / 1000);
-      el.innerHTML = `<span class="bg-black/20 px-2 py-1 rounded-lg">${d} <span class="opacity-80 font-sans text-[10px]">يوم</span></span><span class="bg-black/20 px-2 py-1 rounded-lg">${String(h).padStart(2,'0')} <span class="opacity-80 font-sans text-[10px]">ساعة</span></span><span class="bg-black/20 px-2 py-1 rounded-lg">${String(m).padStart(2,'0')} <span class="opacity-80 font-sans text-[10px]">دقيقة</span></span><span class="bg-black/20 px-2 py-1 rounded-lg">${String(sec).padStart(2,'0')} <span class="opacity-80 font-sans text-[10px]">ثانية</span></span>`;
+      el.innerHTML = `<span class="bg-black/20 px-2 py-1 rounded-lg">${d} <span class="opacity-81 font-sans text-[10px]">يوم</span></span><span class="bg-black/20 px-2 py-1 rounded-lg">${String(h).padStart(2,'0')} <span class="opacity-81 font-sans text-[10px]">ساعة</span></span><span class="bg-black/20 px-2 py-1 rounded-lg">${String(m).padStart(2,'0')} <span class="opacity-81 font-sans text-[10px]">دقيقة</span></span><span class="bg-black/20 px-2 py-1 rounded-lg">${String(sec).padStart(2,'0')} <span class="opacity-81 font-sans text-[10px]">ثانية</span></span>`;
     }
     setInterval(tickUshareCountdown, 1000);
     function renderApp() {
@@ -2419,7 +2419,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
               <button type="button" id="closeWhishBtn" class="text-slate-400 hover:text-slate-700">✕</button>
             </div>
             <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center mb-4">
-              <span class="text-xs font-bold text-emerald-800 block mb-1">رقم Whish Money الخاص بمحل Rinawi Tech</span>
+              <span class="text-xs font-bold text-emerald-810 block mb-1">رقم Whish Money الخاص بمحل Rinawi Tech</span>
               <div class="font-num text-2xl font-black text-slate-900 tracking-wider">${escapeHtml(whish)}</div>
               <button type="button" id="copyWhishNumBtn" class="mt-2.5 px-4 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-700 text-xs font-bold hover:bg-emerald-100">نسخ الرقم</button>
             </div>
@@ -2570,7 +2570,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=80').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=81').catch(() => {});
       });
     }
 
