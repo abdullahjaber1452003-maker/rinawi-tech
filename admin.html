@@ -105,21 +105,24 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '85';
+    const APP_VERSION = '86';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
         if (!r.ok) return;
         const j = await r.json();
-        if (j && j.v && Number(j.v) > Number(APP_VERSION) && sessionStorage.getItem('rinawi_reloaded_v') !== String(j.v)) { sessionStorage.setItem('rinawi_reloaded_v', String(j.v));
-          if ('serviceWorker' in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.update().catch(() => {}))); }
+        if (j && j.v && String(j.v) !== APP_VERSION) {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(reg => reg.unregister().catch(() => {})));
+          }
           if ('caches' in window) {
             const ks = await caches.keys();
-            await Promise.all(ks.map(k => caches.delete(k)));
+            await Promise.all(ks.map(k => caches.delete(k).catch(() => {})));
           }
+          try { await fetch(window.location.pathname + '?v=' + j.v + '&t=' + Date.now(), { cache: 'reload' }); } catch {}
           const u = new URL(window.location.href);
           u.searchParams.set('v', j.v);
-          u.searchParams.set('t', Date.now());
           u.searchParams.set('t', Date.now());
           window.location.replace(u.toString());
         }
