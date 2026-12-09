@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '101';
+    const APP_VERSION = '102';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -5275,6 +5275,125 @@
   });
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(simplifyRepairForm, 400);
+})();
+</script>
+<script id="rinawiV102PerCatPricing">
+(function() {
+  if (window.__v102Loaded) return;
+  window.__v102Loaded = true;
+
+  window.__v102CatPricing = window.__v102CatPricing || {};
+
+  function findMainCostInput(card) {
+    return [...card.querySelectorAll('input')].find(i =>
+      (i.placeholder || '').includes('التكلفة') &&
+      !['v89PartCost','v89DeliveryCost','v89ExtraIssuePrice'].includes(i.id) &&
+      !i.dataset.v102Cat
+    );
+  }
+
+  function syncTotalsFromPerCat(card) {
+    const list = window.__v94PendingRepairCats || [];
+    let totCust = 0, totPart = 0, totDeliv = 0;
+    const issues = [];
+
+    list.forEach(c => {
+      const row = window.__v102CatPricing[c] || { cust: 0, part: 0, deliv: 0 };
+      const cu = Math.max(0, Number(row.cust || 0));
+      const pa = Math.max(0, Number(row.part || 0));
+      const de = Math.max(0, Number(row.deliv || 0));
+      totCust += cu;
+      totPart += pa;
+      totDeliv += de;
+      issues.push({ title: c, price: cu, partCost: pa, deliveryCost: de });
+    });
+
+    window.__v94PendingRepairIssues = issues;
+
+    const mainCost = findMainCostInput(card);
+    if (mainCost) {
+      mainCost.value = totCust > 0 ? totCust.toFixed(2) : '';
+      mainCost.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const pcIn = document.getElementById('v89PartCost');
+    const dcIn = document.getElementById('v89DeliveryCost');
+    if (pcIn) { pcIn.value = totPart > 0 ? totPart.toFixed(2) : ''; pcIn.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (dcIn) { dcIn.value = totDeliv > 0 ? totDeliv.toFixed(2) : ''; dcIn.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
+
+  function renderPerCatRows() {
+    const chipsWrap = document.getElementById('v101CatChipsWrap');
+    if (!chipsWrap) return;
+    const card = chipsWrap.closest('.saas-card, .clean-card, form, div[class*="rounded-"]') || chipsWrap.parentElement;
+    if (!card) return;
+
+    let rowsBox = document.getElementById('v102PerCatRows');
+    if (!rowsBox) {
+      rowsBox = document.createElement('div');
+      rowsBox.id = 'v102PerCatRows';
+      rowsBox.className = 'col-span-full space-y-2 my-1.5';
+      chipsWrap.parentElement.insertBefore(rowsBox, chipsWrap.nextSibling);
+
+      // Re-render rows whenever a category chip is clicked
+      chipsWrap.addEventListener('click', () => setTimeout(renderPerCatRows, 30));
+    }
+
+    const list = window.__v94PendingRepairCats || [];
+    const sig = list.join('|');
+    if (rowsBox.dataset.sig === sig) return;
+    rowsBox.dataset.sig = sig;
+
+    // Hide manual v89PartCost/v89DeliveryCost inputs since each category now has its own
+    const extraBox = document.getElementById('v89RepairExtraBox');
+    if (extraBox) {
+      const grid = extraBox.querySelector('.grid.grid-cols-2');
+      if (grid) grid.style.display = 'none';
+    }
+
+    rowsBox.innerHTML = list.map(c => {
+      const cur = window.__v102CatPricing[c] || { cust: '', part: '', deliv: '' };
+      return `
+        <div class="p-2.5 rounded-xl bg-blue-50/60 border border-blue-200 grid grid-cols-12 gap-1.5 items-center text-right">
+          <div class="col-span-12 sm:col-span-3 text-xs font-black text-blue-900">🔧 ${c}</div>
+          <div class="col-span-4 sm:col-span-3">
+            <label class="block text-[10px] font-bold text-slate-600">على الزبون ($)</label>
+            <input type="number" step="0.01" min="0" data-v102-cat="${c}" data-v102-field="cust" value="${cur.cust}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-blue-200 text-xs font-num" />
+          </div>
+          <div class="col-span-4 sm:col-span-3">
+            <label class="block text-[10px] font-bold text-rose-700">علينا / قطعة ($)</label>
+            <input type="number" step="0.01" min="0" data-v102-cat="${c}" data-v102-field="part" value="${cur.part}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
+          </div>
+          <div class="col-span-4 sm:col-span-3">
+            <label class="block text-[10px] font-bold text-rose-700">ديليفري ($)</label>
+            <input type="number" step="0.01" min="0" data-v102-cat="${c}" data-v102-field="deliv" value="${cur.deliv}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    rowsBox.querySelectorAll('input[data-v102-cat]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const c = inp.getAttribute('data-v102-cat');
+        const f = inp.getAttribute('data-v102-field');
+        window.__v102CatPricing[c] = window.__v102CatPricing[c] || { cust: '', part: '', deliv: '' };
+        window.__v102CatPricing[c][f] = inp.value;
+        syncTotalsFromPerCat(card);
+      });
+    });
+
+    syncTotalsFromPerCat(card);
+  }
+
+  let __v102T = null;
+  const obs = new MutationObserver(() => {
+    clearTimeout(__v102T);
+    __v102T = setTimeout(() => {
+      obs.disconnect();
+      try { renderPerCatRows(); } finally { obs.observe(document.body, { childList: true, subtree: true }); }
+    }, 200);
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(renderPerCatRows, 450);
 })();
 </script>
 </body>
