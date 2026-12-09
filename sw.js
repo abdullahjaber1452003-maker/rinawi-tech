@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rinawi-pwa-v83';
+const CACHE_NAME = 'rinawi-pwa-v84';
 const STATIC_ASSETS = [
   './assets/logo.png',
   './assets/logo-192.png',

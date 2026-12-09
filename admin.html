@@ -82,26 +82,12 @@
   </style>
   <link rel="manifest" href="admin-manifest.json" />
 
-<style id="rinawiAdminThemeV83">
+<style id="rinawiAdminThemeV84">
   body { background-color: #f3f7fc !important; }
-  .brand-sidebar {
-    background: linear-gradient(180deg, #0b1f54 0%, #07143a 100%) !important;
-    box-shadow: -6px 0 28px -12px rgba(9, 26, 84, 0.45);
-  }
-  .saas-card {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 20px !important;
-    box-shadow: 0 8px 24px -14px rgba(15, 23, 42, 0.12) !important;
-  }
-  .brand-hero {
-    border-radius: 22px !important;
-    box-shadow: 0 18px 36px -16px rgba(11, 99, 214, 0.45) !important;
-  }
-  #modalContent {
-    border-radius: 24px !important;
-    border: 1px solid #dbeafe !important;
-  }
+  .brand-sidebar { background: linear-gradient(180deg, #0b1f54 0%, #07143a 100%) !important; }
+  .saas-card { background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-radius: 20px !important; box-shadow: 0 8px 24px -14px rgba(15, 23, 42, 0.12) !important; }
+  .brand-hero { border-radius: 22px !important; }
+  #modalContent { border-radius: 24px !important; border: 1px solid #dbeafe !important; }
 </style>
 </head>
 <body class="min-h-screen bg-[#f4f7fb] text-slate-900">
@@ -119,7 +105,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '83';
+    const APP_VERSION = '84';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4420,5 +4406,25 @@
   <script src="v30_admin.js?v=82"></script>
   <script src="v36_debts.js?v=82"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=82').catch(()=>{});}</script>
+<script id="rinawiRepairWaV84">
+  /* __v84RepairWaOpen */
+  window.openRepairDirectWa = function(phone) {
+    let p = String(phone || '').replace(/[^0-9]/g, '');
+    if (!p) return;
+    if (p.startsWith('0')) p = '961' + p.slice(1);
+    else if (p.length <= 8 && !p.startsWith('961')) p = '961' + p;
+    window.open('https://wa.me/' + p, '_blank', 'noopener');
+  };
+  document.addEventListener('click', function(e) {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-repair-wa-phone], .repair-wa-btn') : null;
+    if (!btn) return;
+    const phone = btn.getAttribute('data-repair-wa-phone') || btn.getAttribute('data-phone');
+    if (phone) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.openRepairDirectWa(phone);
+    }
+  }, true);
+</script>
 </body>
 </html>
