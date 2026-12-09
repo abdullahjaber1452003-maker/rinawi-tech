@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '99';
+    const APP_VERSION = '100';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -5074,21 +5074,36 @@
 </script>
 <script id="rinawiV99ChartFix">
 (function() {
-  if (window.__v99ChartLoaded) return;
-  window.__v99ChartLoaded = true;
+  if (window.__v100ChartLoaded) return;
+  window.__v100ChartLoaded = true;
 
-  function drawClearRepairChart() {
+  window.__v99DrawRepairChart = function drawClearRepairChart() {
     const main = document.getElementById('appShell') || document.body;
     if (!main.textContent.includes('أجهزة الصيانة')) return;
+
+    const reps = (window.__v94State && window.__v94State.repairs && window.__v94State.repairs.length)
+      ? window.__v94State.repairs
+      : ((typeof state !== 'undefined' && Array.isArray(state.repairs)) ? state.repairs : []);
+
     const oldCard = document.getElementById('v98RepairChartCard');
-    const reps = (window.__v94State && window.__v94State.repairs) || [];
-    const sig = reps.length + ':' + reps.reduce((s, r) => s + Number(r.cost || r.price || 0) + Number(r.partCost || 0) + Number(r.deliveryCost || 0), 0);
+    const sig = reps.length + ':' + reps.reduce((s, r) => s + Number(r.cost || r.price || r.total || 0) + Number(r.partCost || 0) + Number(r.deliveryCost || 0), 0);
     if (oldCard && oldCard.dataset.sig === sig) return;
     if (oldCard) oldCard.remove();
 
-    const header = [...main.querySelectorAll('h2, h3')].find(h => h.textContent.includes('أجهزة الصيانة'));
-    const anchor = header ? header.closest('.saas-card, .clean-card, div[class*="rounded-"]') : null;
-    if (!anchor || !anchor.parentElement) return;
+    // Place FULL-WIDTH above the 2-column grid (right below the filter bar)
+    const addHeader = [...main.querySelectorAll('h2, h3')].find(h => h.textContent.includes('إضافة جهاز للصيانة'));
+    const rightCol = addHeader ? addHeader.closest('.saas-card, .clean-card, div[class*="rounded-"]') : null;
+    const gridWrap = rightCol && rightCol.parentElement ? rightCol.parentElement.parentElement : null;
+    let insertParent = null, insertBeforeEl = null;
+
+    if (gridWrap && (gridWrap.className || '').includes('grid')) {
+      insertParent = gridWrap.parentElement;
+      insertBeforeEl = gridWrap;
+    } else if (rightCol && rightCol.parentElement) {
+      insertParent = rightCol.parentElement;
+      insertBeforeEl = rightCol;
+    }
+    if (!insertParent) return;
 
     const now = new Date();
     const labels = [], profits = [], costs = [];
@@ -5099,10 +5114,13 @@
       labels.push(d.toLocaleDateString('ar-LB', { month: 'long' }));
       let pft = 0, cst = 0;
       reps.forEach(r => {
-        const rd = new Date(r.deliveredAt || r.createdAt || r.date || 0);
-        if (rd.getFullYear() === d.getFullYear() && rd.getMonth() === d.getMonth()) {
+        const rawDt = r.deliveredAt || r.createdAt || r.updatedAt || r.date;
+        const rd = rawDt ? new Date(rawDt) : now;
+        const valid = !isNaN(rd.getTime());
+        const sameMonth = valid ? (rd.getFullYear() === d.getFullYear() && rd.getMonth() === d.getMonth()) : (i === 0);
+        if (sameMonth) {
           const c = Math.max(0, Number(r.partCost || 0)) + Math.max(0, Number(r.deliveryCost || 0));
-          const rev = Math.max(0, Number(r.cost || r.price || 0));
+          const rev = Math.max(0, Number(r.cost ?? r.price ?? r.total ?? 0));
           cst += c;
           pft += (rev - c);
           totRev += rev; totCost += c; totProfit += (rev - c);
@@ -5115,22 +5133,23 @@
     const card = document.createElement('div');
     card.id = 'v98RepairChartCard';
     card.dataset.sig = sig;
-    card.className = 'saas-card p-4 mb-4 border border-emerald-200 text-right space-y-3';
+    card.className = 'saas-card w-full p-4 my-4 border border-emerald-200 text-right space-y-3';
+    card.style.gridColumn = '1 / -1';
     card.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 class="text-sm font-black text-slate-900">📊 أرباح الصيانة (آخر 6 أشهر)</h3>
           <p class="text-[11px] text-slate-500">مقارنة واضحة بين صافي الربح وتكلفة القطع والديليفري</p>
         </div>
-        <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
-          <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200">المقبوض: <b class="font-num">$${totRev.toFixed(2)}</b></span>
-          <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">التكاليف: <b class="font-num">$${totCost.toFixed(2)}</b></span>
-          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">صافي الربح: <b class="font-num">$${totProfit.toFixed(2)}</b></span>
+        <div class="flex flex-wrap gap-2 text-xs font-bold">
+          <span class="px-3 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200">المقبوض: <b class="font-num">$${totRev.toFixed(2)}</b></span>
+          <span class="px-3 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">التكاليف: <b class="font-num">$${totCost.toFixed(2)}</b></span>
+          <span class="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">صافي الربح: <b class="font-num">$${totProfit.toFixed(2)}</b></span>
         </div>
       </div>
-      <div class="h-60 w-full"><canvas id="v98RepairChartCanvas"></canvas></div>
+      <div class="h-64 w-full"><canvas id="v98RepairChartCanvas"></canvas></div>
     `;
-    anchor.parentElement.insertBefore(card, anchor);
+    insertParent.insertBefore(card, insertBeforeEl);
 
     if (typeof Chart !== 'undefined') {
       if (window.__v99RepairChartInst) { try { window.__v99RepairChartInst.destroy(); } catch {} }
@@ -5140,8 +5159,8 @@
         data: {
           labels,
           datasets: [
-            { label: 'صافي الربح ($)', data: profits, backgroundColor: '#059669', borderRadius: 8, barPercentage: 0.6 },
-            { label: 'تكلفة القطع والديليفري ($)', data: costs, backgroundColor: '#e11d48', borderRadius: 8, barPercentage: 0.6 }
+            { label: 'صافي الربح ($)', data: profits, backgroundColor: '#059669', borderRadius: 8, barPercentage: 0.55 },
+            { label: 'تكلفة القطع والديليفري ($)', data: costs, backgroundColor: '#e11d48', borderRadius: 8, barPercentage: 0.55 }
           ]
         },
         options: {
@@ -5153,23 +5172,24 @@
           },
           scales: {
             y: { beginAtZero: true, ticks: { callback: (v) => '$' + v, font: { family: 'Inter', weight: 'bold' } } },
-            x: { ticks: { font: { family: 'Cairo', weight: 'bold', size: 11 } } }
+            x: { ticks: { font: { family: 'Cairo', weight: 'bold', size: 12 } } }
           }
         }
       });
     }
-  }
+  };
 
-  let __v99T = null;
+  let __v100T = null;
   const obs = new MutationObserver(() => {
-    clearTimeout(__v99T);
-    __v99T = setTimeout(() => {
+    clearTimeout(__v100T);
+    __v100T = setTimeout(() => {
       obs.disconnect();
-      try { drawClearRepairChart(); } finally { obs.observe(document.body, { childList: true, subtree: true }); }
+      try { window.__v99DrawRepairChart(); } finally { obs.observe(document.body, { childList: true, subtree: true }); }
     }, 300);
   });
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(drawClearRepairChart, 500);
+  setInterval(() => { if (document.getElementById('appShell')?.textContent.includes('أجهزة الصيانة')) window.__v99DrawRepairChart(); }, 1500);
+  setTimeout(window.__v99DrawRepairChart, 500);
 })();
 </script>
 </body>
