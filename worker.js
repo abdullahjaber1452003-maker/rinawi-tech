@@ -1438,7 +1438,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
             notes: String(body.notes || '').trim(),
           };
           if (!rep.customerPhone || !rep.deviceName) return json({ error: 'بيانات الصيانة غير مكتملة' }, 400);
-          db.repairs.unshift(rep); /* __v85RepairCreateWa */ if (rep && rep.customerPhone) { try { await sendWaMessage(env, rep.customerPhone, `مرحباً ${rep.customerName || ""}, تم استلام جهازك (${rep.deviceName || ""}) للصيانة في Rinawi Tech. سنبلغك بكل تحديث خطوة بخطوة.`); } catch {} }
+          { /* __v89RepairFields */ if (rep && typeof body === "object") { rep.partCost = Math.max(0, Number(body.partCost) || 0); rep.deliveryCost = Math.max(0, Number(body.deliveryCost) || 0); if (Array.isArray(body.categories) && body.categories.length) rep.categories = body.categories; if (Array.isArray(body.issues) && body.issues.length) rep.issues = body.issues; } } db.repairs.unshift(rep); /* __v85RepairCreateWa */ if (rep && rep.customerPhone) { try { await sendWaMessage(env, rep.customerPhone, `مرحباً ${rep.customerName || ""}, تم استلام جهازك (${rep.deviceName || ""}) للصيانة في Rinawi Tech. سنبلغك بكل تحديث خطوة بخطوة.`); } catch {} }
           pushNotification(
             db,
             rep.customerPhone,

@@ -105,7 +105,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '88';
+    const APP_VERSION = '89';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4487,6 +4487,304 @@
       }
     }, true);
   })();
+</script>
+<script id="rinawiV89Features">
+(function() {
+  if (window.__v89Loaded) return;
+  window.__v89Loaded = true;
+
+  window.__v89State = window.__v89State || { customers: [], debts: [], repairs: [], products: [], transactions: [] };
+  window.__v89PendingRepairIssues = [];
+  window.__v89PendingRepairCats = [];
+  window.__v89InvoiceItems = [];
+
+  const origFetch = window.fetch;
+  if (origFetch && !origFetch.__v89Wrapped) {
+    window.fetch = function(input, init) {
+      const url = String(input && input.url ? input.url : input);
+      let nextInit = init;
+
+      // Inject partCost, deliveryCost, categories, issues into POST /api/admin/repairs
+      if (url.includes('/api/admin/repairs') && init && String(init.method || 'GET').toUpperCase() === 'POST' && typeof init.body === 'string') {
+        try {
+          const b = JSON.parse(init.body);
+          const pc = Number(document.getElementById('v89PartCost')?.value || 0);
+          const dc = Number(document.getElementById('v89DeliveryCost')?.value || 0);
+          b.partCost = Math.max(0, pc);
+          b.deliveryCost = Math.max(0, dc);
+          if (window.__v89PendingRepairCats.length) {
+            b.categories = [...new Set(window.__v89PendingRepairCats)];
+            b.category = b.categories[0];
+          }
+          if (window.__v89PendingRepairIssues.length) {
+            b.issues = [...window.__v89PendingRepairIssues];
+            const extraTxt = b.issues.map(x => x.title).filter(Boolean).join(' + ');
+            if (extraTxt && !String(b.issue || '').includes(extraTxt)) {
+              b.issue = b.issue ? (b.issue + ' + ' + extraTxt) : extraTxt;
+            }
+            const extraCost = b.issues.reduce((s, x) => s + Number(x.price || 0), 0);
+            if (extraCost > 0 && (!b.cost || Number(b.cost) === 0)) b.cost = extraCost;
+          }
+          nextInit = Object.assign({}, init, { body: JSON.stringify(b) });
+          window.__v89PendingRepairIssues = [];
+          window.__v89PendingRepairCats = [];
+        } catch (e) {}
+      }
+
+      // Inject multi-items into invoice earn/purchase requests
+      if ((url.includes('/api/admin/earn') || url.includes('/api/admin/invoice')) && init && String(init.method || 'GET').toUpperCase() === 'POST' && typeof init.body === 'string') {
+        try {
+          if (window.__v89InvoiceItems.length > 0) {
+            const b = JSON.parse(init.body);
+            b.items = [...window.__v89InvoiceItems];
+            nextInit = Object.assign({}, init, { body: JSON.stringify(b) });
+            window.__v89InvoiceItems = [];
+          }
+        } catch (e) {}
+      }
+
+      return origFetch.call(this, input, nextInit).then(function(res) {
+        try {
+          if (url.includes('/api/admin/state') || url.includes('/api/admin/repairs') || url.includes('/api/admin/debts')) {
+            res.clone().json().then(function(d) {
+              if (!d) return;
+              if (Array.isArray(d.customers)) window.__v89State.customers = d.customers;
+              if (Array.isArray(d.debts)) window.__v89State.debts = d.debts;
+              if (Array.isArray(d.repairs)) window.__v89State.repairs = d.repairs;
+              if (Array.isArray(d.products)) window.__v89State.products = d.products;
+              if (Array.isArray(d.transactions)) window.__v89State.transactions = d.transactions;
+              setTimeout(enhanceAdminUI, 80);
+            }).catch(function(){});
+          }
+        } catch(e) {}
+        return res;
+      });
+    };
+    window.fetch.__v89Wrapped = true;
+  }
+
+  function normPhone(p) {
+    let s = String(p || '').replace(/[^0-9]/g, '');
+    if (s.startsWith('961')) s = s.slice(3);
+    if (s.startsWith('0')) s = s.slice(1);
+    return s;
+  }
+
+  function enhanceRepairForm() {
+    const addBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'إضافة للصيانة');
+    if (!addBtn || document.getElementById('v89RepairExtraBox')) return;
+    const form = addBtn.closest('form') || addBtn.parentElement;
+    if (!form) return;
+
+    const box = document.createElement('div');
+    box.id = 'v89RepairExtraBox';
+    box.className = 'mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-right';
+    box.innerHTML = `
+      <div class="text-[11px] font-black text-slate-700">أقسام وأعطال إضافية لنفس الجهاز (اختياري):</div>
+      <div id="v89CatChips" class="flex flex-wrap gap-1.5">
+        ${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c =>
+          `<button type="button" data-v89-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
+        ).join('')}
+      </div>
+      <div class="flex gap-1.5 items-center">
+        <input id="v89ExtraIssueTitle" type="text" placeholder="عطل إضافي (مثال: تبديل بطارية)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
+        <input id="v89ExtraIssuePrice" type="number" step="0.01" min="0" placeholder="$ للزبون" class="w-24 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num" />
+        <button type="button" id="v89AddIssueBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold">+ عطل</button>
+      </div>
+      <div id="v89IssuesList" class="flex flex-wrap gap-1.5"></div>
+      <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200">
+        <div>
+          <label class="block text-[10px] font-bold text-rose-700 mb-0.5">🔒 تكلفة القطعة ($) [مخفي عن الزبون]</label>
+          <input id="v89PartCost" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-rose-700 mb-0.5">🚚 تكلفة الديليفري ($) [مخفي عن الزبون]</label>
+          <input id="v89DeliveryCost" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" />
+        </div>
+      </div>
+      <div id="v89ProfitPreview" class="text-[11px] font-bold text-emerald-700"></div>
+    `;
+    addBtn.parentElement.insertBefore(box, addBtn);
+
+    box.querySelectorAll('[data-v89-cat]').forEach(ch => {
+      ch.addEventListener('click', () => {
+        const c = ch.getAttribute('data-v89-cat');
+        const idx = window.__v89PendingRepairCats.indexOf(c);
+        if (idx >= 0) {
+          window.__v89PendingRepairCats.splice(idx, 1);
+          ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700';
+        } else {
+          window.__v89PendingRepairCats.push(c);
+          ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-600 bg-blue-600 text-white';
+        }
+      });
+    });
+
+    const renderIssues = () => {
+      const wrap = document.getElementById('v89IssuesList');
+      if (!wrap) return;
+      wrap.innerHTML = window.__v89PendingRepairIssues.map((it, i) =>
+        `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[11px] font-bold">${it.title} ($${it.price}) <button type="button" data-rm-issue="${i}" class="text-rose-600 font-black">×</button></span>`
+      ).join('');
+      wrap.querySelectorAll('[data-rm-issue]').forEach(b => {
+        b.onclick = () => { window.__v89PendingRepairIssues.splice(Number(b.getAttribute('data-rm-issue')), 1); renderIssues(); };
+      });
+    };
+
+    document.getElementById('v89AddIssueBtn').onclick = () => {
+      const t = document.getElementById('v89ExtraIssueTitle').value.trim();
+      const p = Number(document.getElementById('v89ExtraIssuePrice').value || 0);
+      if (!t) return;
+      window.__v89PendingRepairIssues.push({ title: t, price: p });
+      document.getElementById('v89ExtraIssueTitle').value = '';
+      document.getElementById('v89ExtraIssuePrice').value = '';
+      renderIssues();
+    };
+  }
+
+  function enhanceInvoiceModal() {
+    const modal = document.getElementById('modalContent');
+    if (!modal || !modal.textContent.includes('تسجيل فاتورة') || document.getElementById('v89InvoiceCartBox')) return;
+    const selects = modal.querySelectorAll('select');
+    const prodSelect = selects[selects.length - 1];
+    if (!prodSelect) return;
+
+    const amountInput = [...modal.querySelectorAll('input')].find(i => (i.placeholder || '').includes('قيمة الفاتورة'));
+    const descInput = [...modal.querySelectorAll('input')].find(i => (i.placeholder || '').includes('وصف الفاتورة'));
+
+    const cartBox = document.createElement('div');
+    cartBox.id = 'v89InvoiceCartBox';
+    cartBox.className = 'p-2.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2 text-right my-2';
+    cartBox.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-black text-blue-900">🛒 فاتورة متعددة الأصناف (تشريج + إكسسوار + بضاعة)</span>
+        <button type="button" id="v89AddInvItemBtn" class="px-2.5 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-bold">+ أضف الصنف للفاتورة</button>
+      </div>
+      <div id="v89InvItemsList" class="space-y-1"></div>
+    `;
+    prodSelect.parentElement.appendChild(cartBox);
+
+    function syncInvTotals() {
+      const listEl = document.getElementById('v89InvItemsList');
+      if (!listEl) return;
+      listEl.innerHTML = window.__v89InvoiceItems.map((it, idx) =>
+        `<div class="flex items-center justify-between bg-white px-2.5 py-1 rounded-lg border border-sky-100 text-xs">
+          <span class="font-bold text-slate-800">${it.name}</span>
+          <div class="flex items-center gap-2">
+            <span class="font-num font-bold text-emerald-700">$${Number(it.price).toFixed(2)}</span>
+            <button type="button" data-v89-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
+          </div>
+        </div>`
+      ).join('');
+      listEl.querySelectorAll('[data-v89-rm-inv]').forEach(b => {
+        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v89-rm-inv')), 1); syncInvTotals(); };
+      });
+      if (window.__v89InvoiceItems.length > 0) {
+        const sum = window.__v89InvoiceItems.reduce((s, x) => s + Number(x.price || 0), 0);
+        if (amountInput) { amountInput.value = sum.toFixed(2); amountInput.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (descInput) { descInput.value = window.__v89InvoiceItems.map(x => x.name).join(' + '); descInput.dispatchEvent(new Event('input', { bubbles: true })); }
+      }
+    }
+
+    document.getElementById('v89AddInvItemBtn').onclick = () => {
+      const opt = prodSelect.options[prodSelect.selectedIndex];
+      const val = prodSelect.value;
+      const customAmt = Number(amountInput?.value || 0);
+      let name = opt ? opt.textContent.trim() : '';
+      let price = 0;
+      if (val && window.__v89State.products) {
+        const p = window.__v89State.products.find(x => String(x.id) === String(val) || x.name === val);
+        if (p) { name = p.name; price = Number(p.price || 0); }
+      }
+      if (!price && customAmt > 0) price = customAmt;
+      if (!name || name.includes('تخطي')) {
+        name = (descInput?.value || '').trim() || 'خدمة / منتج';
+      }
+      if (price <= 0) {
+        if (typeof showToast === 'function') showToast('اختر خدمة أو أدخل السعر لإضافته للفاتورة', 'info');
+        return;
+      }
+      window.__v89InvoiceItems.push({ id: val || '', name, price });
+      syncInvTotals();
+    };
+  }
+
+  function enhanceCustomer360() {
+    const modal = document.getElementById('modalContent');
+    if (!modal || document.getElementById('v89Debt360Box')) return;
+    const txt = modal.textContent || '';
+    if (!txt.includes('360') && !txt.includes('تحليلات') && !txt.includes('ملف الزبون')) return;
+
+    const cust = (window.__v89State.customers || []).find(c =>
+      (c.phone && txt.includes(normPhone(c.phone))) || (c.name && txt.includes(c.name))
+    );
+    const debts = (window.__v89State.debts || []).filter(d => {
+      if (cust) {
+        const cp = normPhone(cust.phone);
+        return (cp && normPhone(d.customerPhone) === cp) || (cust.name && d.customerName === cust.name);
+      }
+      return (d.customerPhone && txt.includes(normPhone(d.customerPhone))) || (d.customerName && txt.includes(d.customerName));
+    });
+
+    const paidTotal = debts.reduce((s, d) => {
+      const paid = d.settled || d.paid ? Number(d.amount || 0) : Number(d.paidAmount || 0);
+      return s + paid;
+    }, 0);
+    const remainTotal = debts.reduce((s, d) => {
+      if (d.settled || d.paid) return s;
+      return s + Math.max(0, Number(d.amount || 0) - Number(d.paidAmount || 0));
+    }, 0);
+
+    const card = document.createElement('div');
+    card.id = 'v89Debt360Box';
+    card.className = 'mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-right space-y-1.5';
+    card.innerHTML = `
+      <div class="text-xs font-black text-amber-900">📒 الديون والدفعات (360°)</div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-white p-2 rounded-lg border border-emerald-200"><span class="text-slate-500">ديون مدفوعة:</span> <b class="font-num text-emerald-700">$${paidTotal.toFixed(2)}</b></div>
+        <div class="bg-white p-2 rounded-lg border border-rose-200"><span class="text-slate-500">ديون متبقية:</span> <b class="font-num text-rose-700">$${remainTotal.toFixed(2)}</b></div>
+      </div>
+      ${debts.length ? `<div class="text-[11px] text-slate-700 max-h-28 overflow-y-auto space-y-1">${debts.slice(0, 8).map(d =>
+        `<div class="flex justify-between bg-white/80 px-2 py-1 rounded border border-amber-100"><span>${d.note || d.item || 'دين'}</span><span class="font-num font-bold ${(d.settled || d.paid) ? 'text-emerald-700' : 'text-rose-700'}">$${Number(d.amount || 0).toFixed(2)} (${(d.settled || d.paid) ? 'مدفوع' : 'متبقي'})</span></div>`
+      ).join('')}</div>` : '<div class="text-[11px] text-slate-500">لا توجد ديون مسجلة على هذا الزبون</div>'}
+    `;
+    modal.appendChild(card);
+  }
+
+  function enhanceRepairCardsProfit() {
+    const reps = window.__v89State.repairs || [];
+    if (!reps.length) return;
+    document.querySelectorAll('button').forEach(btn => {
+      if (!btn.textContent.includes('تسليم + كاش باك')) return;
+      const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
+      if (!card || card.querySelector('.v89-repair-profit-badge')) return;
+      const txt = card.textContent || '';
+      const rep = reps.find(r => r.deviceName && txt.includes(r.deviceName) && (!r.customerName || txt.includes(r.customerName)));
+      if (!rep) return;
+      const pc = Number(rep.partCost || 0);
+      const dc = Number(rep.deliveryCost || 0);
+      const price = Number(rep.cost || rep.price || 0);
+      if (pc > 0 || dc > 0) {
+        const profit = price - pc - dc;
+        const badge = document.createElement('div');
+        badge.className = 'v89-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+        badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
+        card.appendChild(badge);
+      }
+    });
+  }
+
+  function enhanceAdminUI() {
+    enhanceRepairForm();
+    enhanceInvoiceModal();
+    enhanceCustomer360();
+    enhanceRepairCardsProfit();
+  }
+
+  const obs = new MutationObserver(() => enhanceAdminUI());
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(enhanceAdminUI, 300);
+})();
 </script>
 </body>
 </html>
