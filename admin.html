@@ -89,6 +89,95 @@
   .brand-hero { border-radius: 22px !important; }
   #modalContent { border-radius: 24px !important; border: 1px solid #dbeafe !important; }
 </style>
+<script id="rinawiHeadInterceptorV94">
+(function() {
+  window.__v94State = window.__v94State || { customers: [], debts: [], repairs: [], products: [], transactions: [], orders: [], subscriptions: [] };
+  window.__v94AdminHeaders = window.__v94AdminHeaders || {};
+  window.__v94PendingRepairIssues = [];
+  window.__v94PendingRepairCats = [];
+  window.__v94InvoiceItems = [];
+
+  const origFetch = window.fetch;
+  window.fetch = function(input, init) {
+    const url = String(input && input.url ? input.url : input);
+    let nextInit = init;
+
+    try {
+      if (url.includes('/api/admin/') && init && init.headers) {
+        window.__v94AdminHeaders = Object.assign({}, window.__v94AdminHeaders, init.headers);
+      }
+
+      // Attach partCost, deliveryCost, categories, issues on POST /api/admin/repairs
+      if (url.endsWith('/api/admin/repairs') && init && String(init.method || 'GET').toUpperCase() === 'POST' && typeof init.body === 'string') {
+        const b = JSON.parse(init.body);
+        const pc = Number(document.getElementById('v89PartCost')?.value || 0);
+        const dc = Number(document.getElementById('v89DeliveryCost')?.value || 0);
+        b.partCost = Math.max(0, pc);
+        b.deliveryCost = Math.max(0, dc);
+        if (window.__v94PendingRepairCats.length) {
+          b.categories = [...new Set(window.__v94PendingRepairCats)];
+          b.category = b.categories[0];
+        }
+        if (window.__v94PendingRepairIssues.length) {
+          b.issues = [...window.__v94PendingRepairIssues];
+          const extraTxt = b.issues.map(x => x.title).filter(Boolean).join(' + ');
+          if (extraTxt && !String(b.issue || '').includes(extraTxt)) {
+            b.issue = b.issue ? (b.issue + ' + ' + extraTxt) : extraTxt;
+          }
+        }
+        nextInit = Object.assign({}, init, { body: JSON.stringify(b) });
+        window.__v94PendingRepairIssues = [];
+        window.__v94PendingRepairCats = [];
+      }
+
+      // Attach partCost & deliveryCost on PUT/PATCH /api/admin/repairs/:id
+      if (url.includes('/api/admin/repairs/') && init && ['PUT','PATCH'].includes(String(init.method || '').toUpperCase()) && typeof init.body === 'string') {
+        const pcEl = document.getElementById('v93EditPartCost');
+        const dcEl = document.getElementById('v93EditDeliveryCost');
+        if (pcEl || dcEl) {
+          const b = JSON.parse(init.body);
+          if (pcEl) b.partCost = Math.max(0, Number(pcEl.value || 0));
+          if (dcEl) b.deliveryCost = Math.max(0, Number(dcEl.value || 0));
+          nextInit = Object.assign({}, init, { body: JSON.stringify(b) });
+        }
+      }
+
+      // Attach multi-items on invoice earn
+      if ((url.includes('/api/admin/earn') || url.includes('/api/admin/invoice')) && init && String(init.method || 'GET').toUpperCase() === 'POST' && typeof init.body === 'string') {
+        if (window.__v94InvoiceItems.length > 0) {
+          const b = JSON.parse(init.body);
+          b.items = [...window.__v94InvoiceItems];
+          nextInit = Object.assign({}, init, { body: JSON.stringify(b) });
+          window.__v94InvoiceItems = [];
+        }
+      }
+    } catch(e) {}
+
+    return origFetch.call(this, input, nextInit).then(function(res) {
+      try {
+        if (url.includes('/api/admin/state') || url.includes('/api/admin/repairs') || url.includes('/api/admin/debts') || url.includes('/api/admin/products')) {
+          res.clone().json().then(function(d) {
+            if (!d) return;
+            if (Array.isArray(d.customers)) window.__v94State.customers = d.customers;
+            if (Array.isArray(d.debts)) window.__v94State.debts = d.debts;
+            if (Array.isArray(d.repairs)) window.__v94State.repairs = d.repairs;
+            if (Array.isArray(d.products)) window.__v94State.products = d.products;
+            if (Array.isArray(d.transactions)) window.__v94State.transactions = d.transactions;
+            if (Array.isArray(d.orders)) window.__v94State.orders = d.orders;
+            if (Array.isArray(d.subscriptions)) window.__v94State.subscriptions = d.subscriptions;
+            if (typeof window.__v94RefreshUI === 'function') {
+              const old = document.getElementById('v91MonthlyCompareCard');
+              if (old) old.remove();
+              setTimeout(window.__v94RefreshUI, 60);
+            }
+          }).catch(function(){});
+        }
+      } catch(e) {}
+      return res;
+    });
+  };
+})();
+</script>
 </head>
 <body class="min-h-screen bg-[#f4f7fb] text-slate-900">
   <div id="appShell" class="min-h-screen"></div>
@@ -105,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '93';
+    const APP_VERSION = '94';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4409,160 +4498,8 @@
   <script src="v30_admin.js?v=82"></script>
   <script src="v36_debts.js?v=82"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=82').catch(()=>{});}</script>
-<script id="rinawiRepairWaV88">
-  /* __v88RepairWaOpen */
-  (function() {
-    window.__v88Repairs = window.__v88Repairs || [];
-    window.__v88Customers = window.__v88Customers || [];
-
-    const origFetch = window.fetch;
-    if (origFetch && !origFetch.__v88Wrapped) {
-      window.fetch = function() {
-        return origFetch.apply(this, arguments).then(function(res) {
-          try {
-            const url = String(arguments[0] && arguments[0].url ? arguments[0].url : arguments[0]);
-            if (url.includes('/api/admin/state') || url.includes('/api/admin/repairs')) {
-              res.clone().json().then(function(d) {
-                if (d && Array.isArray(d.repairs)) window.__v88Repairs = d.repairs;
-                if (d && Array.isArray(d.customers)) window.__v88Customers = d.customers;
-              }).catch(function(){});
-            }
-          } catch(e) {}
-          return res;
-        });
-      };
-      window.fetch.__v88Wrapped = true;
-    }
-
-    window.openRepairDirectWa = function(phone) {
-      let p = String(phone || '').replace(/[^0-9]/g, '');
-      if (!p) return false;
-      if (p.startsWith('0')) p = '961' + p.slice(1);
-      else if (p.length <= 8 && !p.startsWith('961')) p = '961' + p;
-      window.open('https://wa.me/' + p, '_blank', 'noopener');
-      return true;
-    };
-
-    document.addEventListener('click', function(e) {
-      const btn = e.target && e.target.closest ? e.target.closest('button, a') : null;
-      if (!btn) return;
-      const txt = (btn.textContent || '').trim();
-      if (!txt.includes('واتساب')) return;
-
-      let p1 = btn.parentElement;
-      let p2 = p1 ? p1.parentElement : null;
-      let p3 = p2 ? p2.parentElement : null;
-      const box = p3 || p2 || p1 || btn;
-      const boxTxt = (box.textContent || '') + ' ' + ((p3 && p3.parentElement ? p3.parentElement.textContent : '') || '');
-      const isRepairCard = boxTxt.includes('قيد الفحص') || boxTxt.includes('قيد التصليح') || boxTxt.includes('جاهز للتسليم') || boxTxt.includes('تسليم + كاش باك');
-      if (!isRepairCard) return;
-
-      // Stop auto-send immediately
-      e.preventDefault();
-      e.stopImmediatePropagation();
-
-      let phone = btn.getAttribute('data-repair-wa-phone') || btn.getAttribute('data-phone') || '';
-      if (!phone) {
-        const oc = btn.getAttribute('onclick') || '';
-        const m = oc.match(/['"]([A-Za-z0-9_+-]{4,})['"]/);
-        const rid = btn.getAttribute('data-id') || (p2 && p2.getAttribute('data-id')) || (p3 && p3.getAttribute('data-id')) || (m ? m[1] : '');
-        const reps = window.__v88Repairs || [];
-        let rep = rid ? reps.find(r => String(r.id) === String(rid) || String(r.customerPhone) === String(rid)) : null;
-        if (!rep) {
-          rep = reps.find(r => r.deviceName && boxTxt.includes(r.deviceName) && (!r.customerName || boxTxt.includes(r.customerName)));
-        }
-        if (rep && rep.customerPhone) phone = rep.customerPhone;
-        if (!phone) {
-          const cust = (window.__v88Customers || []).find(c => c.name && boxTxt.includes(c.name));
-          if (cust && cust.phone) phone = cust.phone;
-        }
-      }
-      if (!phone) {
-        const mPhone = boxTxt.match(/(?:961)?(?:0?[3789]\d{6,7})/);
-        if (mPhone) phone = mPhone[0];
-      }
-
-      if (!window.openRepairDirectWa(phone)) {
-        if (typeof showToast === 'function') showToast('لم يتم العثور على رقم الزبون لفتح الواتساب', 'error');
-      }
-    }, true);
-  })();
-</script>
-<script id="rinawiV89Features">
+<script id="rinawiUiV94">
 (function() {
-  if (window.__v89Loaded) return;
-  window.__v89Loaded = true;
-
-  window.__v89State = window.__v89State || { customers: [], debts: [], repairs: [], products: [], transactions: [] };
-  window.__v89PendingRepairIssues = [];
-  window.__v89PendingRepairCats = [];
-  window.__v89InvoiceItems = [];
-
-  const origFetch = window.fetch;
-  if (origFetch && !origFetch.__v89Wrapped) {
-    window.fetch = function(input, init) {
-      const url = String(input && input.url ? input.url : input);
-      let nextInit = init;
-
-      // Inject partCost, deliveryCost, categories, issues into POST /api/admin/repairs
-      if (url.includes('/api/admin/repairs') && init && String(init.method || 'GET').toUpperCase() === 'POST' && typeof init.body === 'string') {
-        try {
-          const b = JSON.parse(init.body);
-          const pc = Number(document.getElementById('v89PartCost')?.value || 0);
-          const dc = Number(document.getElementById('v89DeliveryCost')?.value || 0);
-          b.partCost = Math.max(0, pc);
-          b.deliveryCost = Math.max(0, dc);
-          if (window.__v89PendingRepairCats.length) {
-            b.categories = [...new Set(window.__v89PendingRepairCats)];
-            b.category = b.categories[0];
-          }
-          if (window.__v89PendingRepairIssues.length) {
-            b.issues = [...window.__v89PendingRepairIssues];
-            const extraTxt = b.issues.map(x => x.title).filter(Boolean).join(' + ');
-            if (extraTxt && !String(b.issue || '').includes(extraTxt)) {
-              b.issue = b.issue ? (b.issue + ' + ' + extraTxt) : extraTxt;
-            }
-            const extraCost = b.issues.reduce((s, x) => s + Number(x.price || 0), 0);
-            if (extraCost > 0 && (!b.cost || Number(b.cost) === 0)) b.cost = extraCost;
-          }
-          nextInit = Object.assign({}, init, { body: JSON.stringify(b) });
-          window.__v89PendingRepairIssues = [];
-          window.__v89PendingRepairCats = [];
-        } catch (e) {}
-      }
-
-      // Inject multi-items into invoice earn/purchase requests
-      if ((url.includes('/api/admin/earn') || url.includes('/api/admin/invoice')) && init && String(init.method || 'GET').toUpperCase() === 'POST' && typeof init.body === 'string') {
-        try {
-          if (window.__v89InvoiceItems.length > 0) {
-            const b = JSON.parse(init.body);
-            b.items = [...window.__v89InvoiceItems];
-            nextInit = Object.assign({}, init, { body: JSON.stringify(b) });
-            window.__v89InvoiceItems = [];
-          }
-        } catch (e) {}
-      }
-
-      return origFetch.call(this, input, nextInit).then(function(res) {
-        try {
-          if (url.includes('/api/admin/state') || url.includes('/api/admin/repairs') || url.includes('/api/admin/debts')) {
-            res.clone().json().then(function(d) {
-              if (!d) return;
-              if (Array.isArray(d.customers)) window.__v89State.customers = d.customers;
-              if (Array.isArray(d.debts)) window.__v89State.debts = d.debts;
-              if (Array.isArray(d.repairs)) window.__v89State.repairs = d.repairs;
-              if (Array.isArray(d.products)) window.__v89State.products = d.products;
-              if (Array.isArray(d.transactions)) window.__v89State.transactions = d.transactions;
-              setTimeout(enhanceAdminUI, 80);
-            }).catch(function(){});
-          }
-        } catch(e) {}
-        return res;
-      });
-    };
-    window.fetch.__v89Wrapped = true;
-  }
-
   function normPhone(p) {
     let s = String(p || '').replace(/[^0-9]/g, '');
     if (s.startsWith('961')) s = s.slice(3);
@@ -4570,686 +4507,301 @@
     return s;
   }
 
-  function enhanceRepairForm() {
-    const addBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'إضافة للصيانة');
-    if (!addBtn || document.getElementById('v89RepairExtraBox')) return;
-    const form = addBtn.closest('form') || addBtn.parentElement;
-    if (!form) return;
-
-    const box = document.createElement('div');
-    box.id = 'v89RepairExtraBox';
-    box.className = 'mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-right';
-    box.innerHTML = `
-      <div class="text-[11px] font-black text-slate-700">أقسام وأعطال إضافية لنفس الجهاز (اختياري):</div>
-      <div id="v89CatChips" class="flex flex-wrap gap-1.5">
-        ${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c =>
-          `<button type="button" data-v89-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
-        ).join('')}
-      </div>
-      <div class="flex gap-1.5 items-center">
-        <input id="v89ExtraIssueTitle" type="text" placeholder="عطل إضافي (مثال: تبديل بطارية)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
-        <input id="v89ExtraIssuePrice" type="number" step="0.01" min="0" placeholder="$ للزبون" class="w-24 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num" />
-        <button type="button" id="v89AddIssueBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold">+ عطل</button>
-      </div>
-      <div id="v89IssuesList" class="flex flex-wrap gap-1.5"></div>
-      <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200">
-        <div>
-          <label class="block text-[10px] font-bold text-rose-700 mb-0.5">🔒 تكلفة القطعة ($) [مخفي عن الزبون]</label>
-          <input id="v89PartCost" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" />
-        </div>
-        <div>
-          <label class="block text-[10px] font-bold text-rose-700 mb-0.5">🚚 تكلفة الديليفري ($) [مخفي عن الزبون]</label>
-          <input id="v89DeliveryCost" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" />
-        </div>
-      </div>
-      <div id="v89ProfitPreview" class="text-[11px] font-bold text-emerald-700"></div>
-    `;
-    addBtn.parentElement.insertBefore(box, addBtn);
-
-    box.querySelectorAll('[data-v89-cat]').forEach(ch => {
-      ch.addEventListener('click', () => {
-        const c = ch.getAttribute('data-v89-cat');
-        const idx = window.__v89PendingRepairCats.indexOf(c);
-        if (idx >= 0) {
-          window.__v89PendingRepairCats.splice(idx, 1);
-          ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700';
-        } else {
-          window.__v89PendingRepairCats.push(c);
-          ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-600 bg-blue-600 text-white';
-        }
-      });
-    });
-
-    const renderIssues = () => {
-      const wrap = document.getElementById('v89IssuesList');
-      if (!wrap) return;
-      wrap.innerHTML = window.__v89PendingRepairIssues.map((it, i) =>
-        `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[11px] font-bold">${it.title} ($${it.price}) <button type="button" data-rm-issue="${i}" class="text-rose-600 font-black">×</button></span>`
-      ).join('');
-      wrap.querySelectorAll('[data-rm-issue]').forEach(b => {
-        b.onclick = () => { window.__v89PendingRepairIssues.splice(Number(b.getAttribute('data-rm-issue')), 1); renderIssues(); };
-      });
-    };
-
-    document.getElementById('v89AddIssueBtn').onclick = () => {
-      const t = document.getElementById('v89ExtraIssueTitle').value.trim();
-      const p = Number(document.getElementById('v89ExtraIssuePrice').value || 0);
-      if (!t) return;
-      window.__v89PendingRepairIssues.push({ title: t, price: p });
-      document.getElementById('v89ExtraIssueTitle').value = '';
-      document.getElementById('v89ExtraIssuePrice').value = '';
-      renderIssues();
-    };
-  }
-
-  function enhanceInvoiceModal() {
-    const modal = document.getElementById('modalContent');
-    if (!modal || !modal.textContent.includes('تسجيل فاتورة') || document.getElementById('v89InvoiceCartBox')) return;
-    const selects = modal.querySelectorAll('select');
-    const prodSelect = selects[selects.length - 1];
-    if (!prodSelect) return;
-
-    const amountInput = [...modal.querySelectorAll('input')].find(i => (i.placeholder || '').includes('قيمة الفاتورة'));
-    const descInput = [...modal.querySelectorAll('input')].find(i => (i.placeholder || '').includes('وصف الفاتورة'));
-
-    const cartBox = document.createElement('div');
-    cartBox.id = 'v89InvoiceCartBox';
-    cartBox.className = 'p-2.5 rounded-xl bg-sky-50 border border-sky-200 space-y-2 text-right my-2';
-    cartBox.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-[11px] font-black text-blue-900">🛒 فاتورة متعددة الأصناف (تشريج + إكسسوار + بضاعة)</span>
-        <button type="button" id="v89AddInvItemBtn" class="px-2.5 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-bold">+ أضف الصنف للفاتورة</button>
-      </div>
-      <div id="v89InvItemsList" class="space-y-1"></div>
-    `;
-    prodSelect.parentElement.appendChild(cartBox);
-
-    function syncInvTotals() {
-      const listEl = document.getElementById('v89InvItemsList');
-      if (!listEl) return;
-      listEl.innerHTML = window.__v89InvoiceItems.map((it, idx) =>
-        `<div class="flex items-center justify-between bg-white px-2.5 py-1 rounded-lg border border-sky-100 text-xs">
-          <span class="font-bold text-slate-800">${it.name}</span>
-          <div class="flex items-center gap-2">
-            <span class="font-num font-bold text-emerald-700">$${Number(it.price).toFixed(2)}</span>
-            <button type="button" data-v89-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
-          </div>
-        </div>`
-      ).join('');
-      listEl.querySelectorAll('[data-v89-rm-inv]').forEach(b => {
-        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v89-rm-inv')), 1); syncInvTotals(); };
-      });
-      if (window.__v89InvoiceItems.length > 0) {
-        const sum = window.__v89InvoiceItems.reduce((s, x) => s + Number(x.price || 0), 0);
-        if (amountInput) { amountInput.value = sum.toFixed(2); amountInput.dispatchEvent(new Event('input', { bubbles: true })); }
-        if (descInput) { descInput.value = window.__v89InvoiceItems.map(x => x.name).join(' + '); descInput.dispatchEvent(new Event('input', { bubbles: true })); }
+  // A. Direct WhatsApp button in Repairs
+  window.openRepairDirectWa = function(phone) {
+    let p = String(phone || '').replace(/[^0-9]/g, '');
+    if (!p) return false;
+    if (p.startsWith('0')) p = '961' + p.slice(1);
+    else if (p.length <= 8 && !p.startsWith('961')) p = '961' + p;
+    window.open('https://wa.me/' + p, '_blank', 'noopener');
+    return true;
+  };
+  document.addEventListener('click', function(e) {
+    const btn = e.target && e.target.closest ? e.target.closest('button, a') : null;
+    if (!btn) return;
+    if (!(btn.textContent || '').trim().includes('واتساب')) return;
+    let p1 = btn.parentElement, p2 = p1?.parentElement, p3 = p2?.parentElement;
+    const boxTxt = (p3?.textContent || p2?.textContent || '') + ' ' + (p3?.parentElement?.textContent || '');
+    if (!(boxTxt.includes('قيد الفحص') || boxTxt.includes('قيد التصليح') || boxTxt.includes('جاهز للتسليم') || boxTxt.includes('تسليم + كاش باك'))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    let phone = btn.getAttribute('data-repair-wa-phone') || btn.getAttribute('data-phone') || '';
+    if (!phone) {
+      const reps = window.__v94State.repairs || [];
+      const rep = reps.find(r => r.deviceName && boxTxt.includes(r.deviceName) && (!r.customerName || boxTxt.includes(r.customerName)));
+      if (rep?.customerPhone) phone = rep.customerPhone;
+      if (!phone) {
+        const cust = (window.__v94State.customers || []).find(c => c.name && boxTxt.includes(c.name));
+        if (cust?.phone) phone = cust.phone;
       }
     }
-
-    document.getElementById('v89AddInvItemBtn').onclick = () => {
-      const opt = prodSelect.options[prodSelect.selectedIndex];
-      const val = prodSelect.value;
-      const customAmt = Number(amountInput?.value || 0);
-      let name = opt ? opt.textContent.trim() : '';
-      let price = 0;
-      if (val && window.__v89State.products) {
-        const p = window.__v89State.products.find(x => String(x.id) === String(val) || x.name === val);
-        if (p) { name = p.name; price = Number(p.price || 0); }
-      }
-      if (!price && customAmt > 0) price = customAmt;
-      if (!name || name.includes('تخطي')) {
-        name = (descInput?.value || '').trim() || 'خدمة / منتج';
-      }
-      if (price <= 0) {
-        if (typeof showToast === 'function') showToast('اختر خدمة أو أدخل السعر لإضافته للفاتورة', 'info');
-        return;
-      }
-      window.__v89InvoiceItems.push({ id: val || '', name, price });
-      syncInvTotals();
-    };
-  }
-
-  function enhanceCustomer360() {
-    const modal = document.getElementById('modalContent');
-    if (!modal || document.getElementById('v89Debt360Box')) return;
-    const txt = modal.textContent || '';
-    if (!txt.includes('360') && !txt.includes('تحليلات') && !txt.includes('ملف الزبون')) return;
-
-    const cust = (window.__v89State.customers || []).find(c =>
-      (c.phone && txt.includes(normPhone(c.phone))) || (c.name && txt.includes(c.name))
-    );
-    const debts = (window.__v89State.debts || []).filter(d => {
-      if (cust) {
-        const cp = normPhone(cust.phone);
-        return (cp && normPhone(d.customerPhone) === cp) || (cust.name && d.customerName === cust.name);
-      }
-      return (d.customerPhone && txt.includes(normPhone(d.customerPhone))) || (d.customerName && txt.includes(d.customerName));
-    });
-
-    const paidTotal = debts.reduce((s, d) => {
-      const paid = d.settled || d.paid ? Number(d.amount || 0) : Number(d.paidAmount || 0);
-      return s + paid;
-    }, 0);
-    const remainTotal = debts.reduce((s, d) => {
-      if (d.settled || d.paid) return s;
-      return s + Math.max(0, Number(d.amount || 0) - Number(d.paidAmount || 0));
-    }, 0);
-
-    const card = document.createElement('div');
-    card.id = 'v89Debt360Box';
-    card.className = 'mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-right space-y-1.5';
-    card.innerHTML = `
-      <div class="text-xs font-black text-amber-900">📒 الديون والدفعات (360°)</div>
-      <div class="grid grid-cols-2 gap-2 text-xs">
-        <div class="bg-white p-2 rounded-lg border border-emerald-200"><span class="text-slate-500">ديون مدفوعة:</span> <b class="font-num text-emerald-700">$${paidTotal.toFixed(2)}</b></div>
-        <div class="bg-white p-2 rounded-lg border border-rose-200"><span class="text-slate-500">ديون متبقية:</span> <b class="font-num text-rose-700">$${remainTotal.toFixed(2)}</b></div>
-      </div>
-      ${debts.length ? `<div class="text-[11px] text-slate-700 max-h-28 overflow-y-auto space-y-1">${debts.slice(0, 8).map(d =>
-        `<div class="flex justify-between bg-white/80 px-2 py-1 rounded border border-amber-100"><span>${d.note || d.item || 'دين'}</span><span class="font-num font-bold ${(d.settled || d.paid) ? 'text-emerald-700' : 'text-rose-700'}">$${Number(d.amount || 0).toFixed(2)} (${(d.settled || d.paid) ? 'مدفوع' : 'متبقي'})</span></div>`
-      ).join('')}</div>` : '<div class="text-[11px] text-slate-500">لا توجد ديون مسجلة على هذا الزبون</div>'}
-    `;
-    modal.appendChild(card);
-  }
-
-  function enhanceRepairCardsProfit() {
-    const reps = window.__v89State.repairs || [];
-    if (!reps.length) return;
-    document.querySelectorAll('button').forEach(btn => {
-      if (!btn.textContent.includes('تسليم + كاش باك')) return;
-      const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
-      if (!card || card.querySelector('.v89-repair-profit-badge')) return;
-      const txt = card.textContent || '';
-      const rep = reps.find(r => r.deviceName && txt.includes(r.deviceName) && (!r.customerName || txt.includes(r.customerName)));
-      if (!rep) return;
-      const pc = Number(rep.partCost || 0);
-      const dc = Number(rep.deliveryCost || 0);
-      const price = Number(rep.cost || rep.price || 0);
-      if (pc > 0 || dc > 0) {
-        const profit = price - pc - dc;
-        const badge = document.createElement('div');
-        badge.className = 'v89-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
-        badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
-        card.appendChild(badge);
-      }
-    });
-  }
-
-  function enhanceAdminUI() {
-    enhanceRepairForm();
-    enhanceInvoiceModal();
-    enhanceCustomer360();
-    enhanceRepairCardsProfit();
-  }
-
-  const obs = new MutationObserver(() => enhanceAdminUI());
-  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(enhanceAdminUI, 300);
-})();
-</script>
-<script id="rinawiV91ProfitAndRepairFix">
-(function() {
-  if (window.__v91Loaded) return;
-  window.__v91Loaded = true;
-
-  function findRepairCostInput() {
-    const box = document.getElementById('v89RepairExtraBox');
-    if (!box || !box.parentElement) return null;
-    return [...box.parentElement.querySelectorAll('input')].find(i =>
-      (i.placeholder || '').includes('التكلفة') && i.id !== 'v89PartCost' && i.id !== 'v89DeliveryCost' && i.id !== 'v89ExtraIssuePrice'
-    );
-  }
-
-  function updateRepairProfitPreview() {
-    const prev = document.getElementById('v89ProfitPreview');
-    if (!prev) return;
-    const costIn = findRepairCostInput();
-    const total = Number(costIn?.value || 0);
-    const pc = Number(document.getElementById('v89PartCost')?.value || 0);
-    const dc = Number(document.getElementById('v89DeliveryCost')?.value || 0);
-    const net = total - pc - dc;
-    prev.innerHTML = `إجمالي السعر للزبون: <b class="font-num text-blue-800">$${total.toFixed(2)}</b> • التكلفة المخفية: <b class="font-num text-rose-700">$${(pc + dc).toFixed(2)}</b> • صافي الربح: <b class="font-num ${net >= 0 ? 'text-emerald-700' : 'text-rose-700'}">$${net.toFixed(2)}</b>`;
-  }
-
-  function bindRepairExtraPriceSync() {
-    const addIssueBtn = document.getElementById('v89AddIssueBtn');
-    if (!addIssueBtn || addIssueBtn.__v91Bound) return;
-    addIssueBtn.__v91Bound = true;
-
-    addIssueBtn.addEventListener('click', function() {
-      const priceIn = document.getElementById('v89ExtraIssuePrice');
-      const titleIn = document.getElementById('v89ExtraIssueTitle');
-      const p = Number(priceIn?.value || 0);
-      const t = (titleIn?.value || '').trim();
-      if (!t) return;
-      const costIn = findRepairCostInput();
-      if (costIn && p > 0) {
-        const cur = Number(costIn.value || 0);
-        costIn.value = (cur + p).toFixed(2);
-        costIn.dispatchEvent(new Event('input', { bubbles: true }));
-        costIn.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-      setTimeout(updateRepairProfitPreview, 50);
-    }, true);
-
-    ['v89PartCost', 'v89DeliveryCost'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el && !el.__v91Bound) {
-        el.__v91Bound = true;
-        el.addEventListener('input', updateRepairProfitPreview);
-      }
-    });
-    const costIn = findRepairCostInput();
-    if (costIn && !costIn.__v91Bound) {
-      costIn.__v91Bound = true;
-      costIn.addEventListener('input', updateRepairProfitPreview);
+    if (!phone) {
+      const m = boxTxt.match(/(?:961)?(?:0?[3789]\d{6,7})/);
+      if (m) phone = m[0];
     }
-    const issuesWrap = document.getElementById('v89IssuesList');
-    if (issuesWrap && !issuesWrap.__v91Bound) {
-      issuesWrap.__v91Bound = true;
-      issuesWrap.addEventListener('click', function(e) {
-        const rm = e.target && e.target.closest ? e.target.closest('[data-rm-issue]') : null;
-        if (!rm) return;
-        const idx = Number(rm.getAttribute('data-rm-issue'));
-        const item = (window.__v89PendingRepairIssues || [])[idx];
-        const costIn2 = findRepairCostInput();
-        if (item && Number(item.price) > 0 && costIn2) {
-          costIn2.value = Math.max(0, Number(costIn2.value || 0) - Number(item.price)).toFixed(2);
-          costIn2.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        setTimeout(updateRepairProfitPreview, 50);
-      }, true);
-    }
-    updateRepairProfitPreview();
-  }
+    window.openRepairDirectWa(phone);
+  }, true);
 
+  // B. Monthly Profit Compare Card
   function calcMonthlyStats() {
-    const st = window.__v89State || {};
+    const st = window.__v94State || {};
     const now = new Date();
     const curY = now.getFullYear(), curM = now.getMonth();
-    const prevDate = new Date(curY, curM - 1, 1);
-    const prevY = prevDate.getFullYear(), prevM = prevDate.getMonth();
-
-    const getYM = (dt) => {
-      if (!dt) return null;
-      const d = new Date(dt);
-      return isNaN(d.getTime()) ? null : { y: d.getFullYear(), m: d.getMonth() };
-    };
+    const prevD = new Date(curY, curM - 1, 1);
+    const prevY = prevD.getFullYear(), prevM = prevD.getMonth();
+    const getYM = (dt) => { if (!dt) return null; const d = new Date(dt); return isNaN(d) ? null : { y: d.getFullYear(), m: d.getMonth() }; };
     const isCur = (dt) => { const x = getYM(dt); return x && x.y === curY && x.m === curM; };
     const isPrev = (dt) => { const x = getYM(dt); return x && x.y === prevY && x.m === prevM; };
 
-    let repCur = 0, repPrev = 0; (st.orders || []).forEach(o => { if (o.status === "cancelled") return; const dt = o.createdAt || o.date; const tot = Number(o.total || 0); const pft = Number(o.profit || (tot * 0.2)); if (isCur(dt)) salesCur += pft; else if (isPrev(dt)) salesPrev += pft; });
+    let repCur = 0, repPrev = 0;
     (st.repairs || []).forEach(r => {
       const net = Math.max(0, Number(r.cost || r.price || 0)) - Math.max(0, Number(r.partCost || 0)) - Math.max(0, Number(r.deliveryCost || 0));
       const dt = r.deliveredAt || r.createdAt || r.date;
-      if (isCur(dt)) repCur += net;
-      else if (isPrev(dt)) repPrev += net;
+      if (isCur(dt)) repCur += net; else if (isPrev(dt)) repPrev += net;
     });
 
-    const prods = st.products || [];
     let salesCur = 0, salesPrev = 0;
+    const prods = st.products || [];
     (st.transactions || []).forEach(t => {
-      if (t.type !== 'earn' && t.type !== 'purchase' && t.type !== 'sale') return;
+      if (!['earn','purchase','sale'].includes(t.type)) return;
       const dt = t.createdAt || t.date;
+      const amt = Number(t.amount || t.total || 0);
       let pft = Number(t.profit || 0);
-      if (!pft && Number(t.amount || 0) > 0) {
-        const matched = prods.find(p => p.name && String(t.note || '').includes(p.name));
-        if (matched && Number(matched.cost || matched.buyPrice || 0) > 0) {
-          pft = Math.max(0, Number(t.amount) - Number(matched.cost || matched.buyPrice));
-        } else {
-          pft = Number(t.amount) * 0.2; // fallback estimate if cost not set
-        }
+      if (!pft && amt > 0) {
+        const m = prods.find(p => p.name && String(t.note || '').includes(p.name));
+        const c = m ? Number(m.costPrice ?? m.cost ?? m.buyPrice ?? 0) : 0;
+        pft = c > 0 ? Math.max(0, amt - c) : amt * 0.2;
       }
-      if (isCur(dt)) salesCur += pft;
-      else if (isPrev(dt)) salesPrev += pft;
+      if (isCur(dt)) salesCur += pft; else if (isPrev(dt)) salesPrev += pft;
     });
-
-    return {
-      repCur, repPrev,
-      salesCur, salesPrev,
-      totCur: repCur + salesCur,
-      totPrev: repPrev + salesPrev
-    };
+    (st.orders || []).forEach(o => {
+      if (o.status === 'cancelled') return;
+      const dt = o.createdAt || o.date;
+      const pft = Number(o.profit || (Number(o.total || 0) * 0.2));
+      if (isCur(dt)) salesCur += pft; else if (isPrev(dt)) salesPrev += pft;
+    });
+    return { repCur, repPrev, salesCur, salesPrev, totCur: repCur + salesCur, totPrev: repPrev + salesPrev };
   }
 
   function pctBadge(cur, prev) {
     if (prev <= 0 && cur <= 0) return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">لا توجد بيانات سابقة</span>';
     if (prev <= 0 && cur > 0) return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">▲ جديد هذا الشهر</span>';
     const pct = ((cur - prev) / prev) * 100;
-    const up = pct >= 0;
-    return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${up ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${up ? '▲ تحسن' : '▼ تراجع'} ${Math.abs(pct).toFixed(0)}%</span>`;
+    return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pct >= 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${pct >= 0 ? '▲ تحسن' : '▼ تراجع'} ${Math.abs(pct).toFixed(0)}%</span>`;
   }
 
-  function renderMonthlyCompareWidget() {
+  function renderMonthlyCompare() {
     if (document.getElementById('v91MonthlyCompareCard')) return;
     const hero = document.querySelector('.brand-hero');
-    const isDashboard = hero && (document.body.textContent.includes('إجمالي الزبائن') || document.body.textContent.includes('قيمة البضاعة'));
-    const isSales = document.body.textContent.includes('المبيعات والأرباح') && document.querySelector('canvas');
-    const targetAnchor = isDashboard ? hero : (isSales ? document.querySelector('canvas')?.closest('.saas-card') : null);
-    if (!targetAnchor || !targetAnchor.parentElement) return;
-
+    const isDash = hero && document.body.textContent.includes('إجمالي الزبائن');
+    if (!isDash || !hero.parentElement) return;
     const s = calcMonthlyStats();
-    const maxVal = Math.max(1, s.totCur, s.totPrev, s.repCur, s.repPrev, s.salesCur, s.salesPrev);
-    const bar = (v, color) => `<div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${color}" style="width:${Math.min(100, Math.round((Math.max(0, v) / maxVal) * 100))}%"></div></div>`;
-
+    const maxV = Math.max(1, s.totCur, s.totPrev, s.repCur, s.repPrev, s.salesCur, s.salesPrev);
+    const bar = (v, c) => `<div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full ${c}" style="width:${Math.min(100, Math.round((Math.max(0, v)/maxV)*100))}%"></div></div>`;
     const card = document.createElement('div');
     card.id = 'v91MonthlyCompareCard';
     card.className = 'saas-card p-4 my-4 border border-blue-100 text-right space-y-3';
     card.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-black text-slate-900">📊 مقارنة الأرباح الشهرية (هذا الشهر مقابل الشهر الماضي)</h3>
-          <p class="text-[11px] text-slate-500">تحديث تلقائي لصافي ربح الصيانة وأرباح المبيعات ومؤشر التحسن الشهري</p>
-        </div>
+        <div><h3 class="text-sm font-black text-slate-900">📊 مقارنة الأرباح الشهرية (هذا الشهر مقابل الشهر الماضي)</h3><p class="text-[11px] text-slate-500">صافي ربح الصيانة والمبيعات ومؤشر التحسن</p></div>
         ${pctBadge(s.totCur, s.totPrev)}
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
           <div class="flex items-center justify-between"><span class="text-xs font-black text-blue-900">💰 إجمالي الربح</span>${pctBadge(s.totCur, s.totPrev)}</div>
           <div class="flex justify-between text-xs"><span>هذا الشهر: <b class="font-num text-blue-800">$${s.totCur.toFixed(2)}</b></span><span class="text-slate-500">الماضي: <b class="font-num">$${s.totPrev.toFixed(2)}</b></span></div>
-          ${bar(s.totCur, 'bg-blue-600')}
-          ${bar(s.totPrev, 'bg-slate-400')}
+          ${bar(s.totCur,'bg-blue-600')}${bar(s.totPrev,'bg-slate-400')}
         </div>
         <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
           <div class="flex items-center justify-between"><span class="text-xs font-black text-emerald-900">🔧 صافي ربح الصيانة</span>${pctBadge(s.repCur, s.repPrev)}</div>
           <div class="flex justify-between text-xs"><span>هذا الشهر: <b class="font-num text-emerald-700">$${s.repCur.toFixed(2)}</b></span><span class="text-slate-500">الماضي: <b class="font-num">$${s.repPrev.toFixed(2)}</b></span></div>
-          ${bar(s.repCur, 'bg-emerald-600')}
-          ${bar(s.repPrev, 'bg-slate-400')}
+          ${bar(s.repCur,'bg-emerald-600')}${bar(s.repPrev,'bg-slate-400')}
         </div>
         <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2">
-          <div class="flex items-center justify-between"><span class="text-xs font-black text-sky-900">🛒 أرباح المبيعات والباقات</span>${pctBadge(s.salesCur, s.salesPrev)}</div>
+          <div class="flex items-center justify-between"><span class="text-xs font-black text-sky-900">🛒 أرباح المبيعات</span>${pctBadge(s.salesCur, s.salesPrev)}</div>
           <div class="flex justify-between text-xs"><span>هذا الشهر: <b class="font-num text-sky-700">$${s.salesCur.toFixed(2)}</b></span><span class="text-slate-500">الماضي: <b class="font-num">$${s.salesPrev.toFixed(2)}</b></span></div>
-          ${bar(s.salesCur, 'bg-sky-600')}
-          ${bar(s.salesPrev, 'bg-slate-400')}
+          ${bar(s.salesCur,'bg-sky-600')}${bar(s.salesPrev,'bg-slate-400')}
         </div>
-      </div>
-    `;
-    targetAnchor.parentElement.insertBefore(card, targetAnchor.nextSibling);
+      </div>`;
+    hero.parentElement.insertBefore(card, hero.nextSibling);
   }
 
-  function tickV91() {
-    bindRepairExtraPriceSync();
-    renderMonthlyCompareWidget();
-  }
-
-  const obs = new MutationObserver(() => setTimeout(tickV91, 80));
-  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(tickV91, 450);
-})();
-</script>
-<script id="rinawiV90DollarProducts">
-(function() {
-  if (window.__v92Loaded) return;
-  window.__v92Loaded = true;
-
-  const origFetch = window.fetch;
-  if (origFetch && !origFetch.__v92Wrapped) {
-    window.fetch = function(input, init) {
-      try {
-        const url = String(input && input.url ? input.url : input);
-        if (url.includes('/api/admin/') && init && init.headers) {
-          window.__v90AdminHeaders = init.headers;
-        }
-      } catch(e) {}
-      return origFetch.apply(this, arguments);
-    };
-    window.fetch.__v92Wrapped = true;
-  }
-
-  const ALFA_DOLLARS = [
-    { name: 'رصيد ألفا $1', category: 'ألفا', defaultPrice: 1.34, defaultCost: 1.00 },
-    { name: 'رصيد ألفا $2', category: 'ألفا', defaultPrice: 2.46, defaultCost: 2.00 },
-    { name: 'رصيد ألفا $3', category: 'ألفا', defaultPrice: 3.69, defaultCost: 3.00 }
-  ];
-  const TOUCH_DOLLARS = [
-    { name: 'رصيد تاتش $1', category: 'تاتش', defaultPrice: 1.34, defaultCost: 1.00 },
-    { name: 'رصيد تاتش $2', category: 'تاتش', defaultPrice: 2.46, defaultCost: 2.00 },
-    { name: 'رصيد تاتش $3', category: 'تاتش', defaultPrice: 3.69, defaultCost: 3.00 }
-  ];
-
-  function detectActiveInvProvider() {
-    const main = document.getElementById('appShell') || document.body;
-    if (!main.textContent.includes('إضافة منتج')) return null;
-    const btns = [...main.querySelectorAll('button')];
-    const activeBtn = btns.find(b => {
-      const t = (b.textContent || '').trim();
-      const cls = b.className || '';
-      const isActive = cls.includes('text-white') || cls.includes('bg-blue-700') || cls.includes('bg-blue-600') || cls.includes('bg-rose-600') || cls.includes('bg-red-600') || cls.includes('bg-sky-600');
-      return isActive && (t === 'ألفا' || t.includes('🔴 ألفا') || t === 'تاتش' || t.includes('🔵 تاتش'));
-    });
-    if (!activeBtn) return null;
-    const txt = activeBtn.textContent.trim();
-    if (txt.includes('ألفا')) return 'ألفا';
-    if (txt.includes('تاتش')) return 'تاتش';
-    return null;
-  }
-
-  function renderDollarProductsBox() {
-    const provider = detectActiveInvProvider();
-    const existingBox = document.getElementById('v90DollarBox');
-    if (!provider) {
-      if (existingBox) existingBox.remove();
-      return;
-    }
-    if (existingBox && existingBox.getAttribute('data-provider') === provider) return;
-    if (existingBox) existingBox.remove();
-
-    const main = document.getElementById('appShell') || document.body;
-    const tabBtn = [...main.querySelectorAll('button')].find(b => (b.textContent || '').includes(provider) && (b.className || '').includes('text-white'));
-    const anchorCard = tabBtn ? tabBtn.closest('.saas-card, .clean-card, .bg-white, div[class*="rounded-"]') : null;
-    if (!anchorCard || !anchorCard.parentElement) return;
-
-    const list = provider === 'ألفا' ? ALFA_DOLLARS : TOUCH_DOLLARS;
-    const prods = (window.__v89State && window.__v89State.products) ? window.__v89State.products : [];
-
+  // C. Add Repair Form (Multi-issue + hidden costs + live sum)
+  function enhanceRepairForm() {
+    const addBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'إضافة للصيانة');
+    if (!addBtn || document.getElementById('v89RepairExtraBox')) return;
+    const costIn = [...addBtn.parentElement.querySelectorAll('input')].find(i => (i.placeholder || '').includes('التكلفة'));
     const box = document.createElement('div');
-    box.id = 'v90DollarBox';
-    box.setAttribute('data-provider', provider);
-    box.className = 'saas-card p-4 my-3 border border-sky-200 bg-sky-50/40 text-right space-y-3';
+    box.id = 'v89RepairExtraBox';
+    box.className = 'mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-right';
     box.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-black text-slate-900">${provider === 'ألفا' ? '🔴 دولارات ألفا ($1 / $2 / $3)' : '🔵 دولارات تاتش ($1 / $2 / $3)'} — رأس المال وسعر المبيع</h3>
-          <p class="text-[11px] text-slate-500">تعديل رأس المال وسعر المبيع لقسم ${provider} فقط</p>
-        </div>
-        <button type="button" id="v90SaveDollarsBtn" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-sm">
-          💾 حفظ ${provider} في البضاعة
-        </button>
+      <div class="text-[11px] font-black text-slate-700">أقسام وأعطال إضافية لنفس الجهاز:</div>
+      <div class="flex flex-wrap gap-1.5">${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c => `<button type="button" data-v94-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700">${c}</button>`).join('')}</div>
+      <div class="flex gap-1.5">
+        <input id="v89ExtraIssueTitle" type="text" placeholder="عطل إضافي (مثال: تبديل بطارية)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
+        <input id="v89ExtraIssuePrice" type="number" step="0.01" min="0" placeholder="$" class="w-20 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num" />
+        <button type="button" id="v89AddIssueBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold">+ عطل</button>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        ${list.map((d, i) => {
-          const ex = prods.find(p => String(p.name || '').trim() === d.name);
-          const curPrice = ex ? Number(ex.price ?? d.defaultPrice) : d.defaultPrice;
-          const curCost = ex ? Number(ex.costPrice ?? ex.cost ?? ex.buyPrice ?? d.defaultCost) : d.defaultCost;
-          return `
-            <div class="p-2.5 rounded-xl bg-white border ${ex ? 'border-emerald-200' : 'border-slate-200'} space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-black text-slate-800">${d.name}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${ex ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${ex ? 'مضاف' : 'جديد'}</span>
-              </div>
-              <div class="grid grid-cols-2 gap-1.5">
-                <div>
-                  <label class="block text-[10px] text-slate-500 font-bold">رأس المال ($)</label>
-                  <input id="v90Cost_${i}" type="number" step="0.01" min="0" value="${curCost}" class="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs font-num bg-slate-50" />
-                </div>
-                <div>
-                  <label class="block text-[10px] text-slate-500 font-bold">سعر المبيع ($)</label>
-                  <input id="v90Price_${i}" type="number" step="0.01" min="0" value="${curPrice}" class="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs font-num bg-white" />
-                </div>
-              </div>
-            </div>
-          `;
-        }).join('')}
+      <div id="v89IssuesList" class="flex flex-wrap gap-1.5"></div>
+      <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200">
+        <div><label class="block text-[10px] font-bold text-rose-700 mb-0.5">🔒 تكلفة القطعة ($)</label><input id="v89PartCost" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" /></div>
+        <div><label class="block text-[10px] font-bold text-rose-700 mb-0.5">🚚 الديليفري ($)</label><input id="v89DeliveryCost" type="number" step="0.01" min="0" placeholder="0.00" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" /></div>
       </div>
-    `;
-    anchorCard.parentElement.insertBefore(box, anchorCard.nextSibling);
+      <div id="v89ProfitPreview" class="text-[11px] font-bold text-emerald-700"></div>`;
+    addBtn.parentElement.insertBefore(box, addBtn);
 
-    document.getElementById('v90SaveDollarsBtn').onclick = async () => {
-      const btn = document.getElementById('v90SaveDollarsBtn');
-      const headers = Object.assign({ 'Content-Type': 'application/json' }, window.__v90AdminHeaders || {});
-      const pin = localStorage.getItem('rinawi_admin_pin') || sessionStorage.getItem('rinawi_admin_pin') || '';
-      const tok = localStorage.getItem('rinawi_admin_session') || localStorage.getItem('rinawi_admin_token') || sessionStorage.getItem('rinawi_admin_session') || '';
-      if (!headers['X-Admin-Pin'] && !headers['x-admin-pin'] && pin) headers['X-Admin-Pin'] = pin;
-      if (!headers['X-Session-Token'] && !headers['x-session-token'] && tok) headers['X-Session-Token'] = tok;
-
-      const apiBase = (typeof API_BASE !== 'undefined' ? API_BASE : 'https://rinawi-kv.abdullahjaber1452003.workers.dev');
-      btn.disabled = true;
-      btn.textContent = 'جاري الحفظ...';
-      try {
-        const curProds = (window.__v89State && window.__v89State.products) ? window.__v89State.products : [];
-        for (let i = 0; i < list.length; i++) {
-          const d = list[i];
-          const cost = Math.max(0, Number(document.getElementById('v90Cost_' + i).value || 0));
-          const price = Math.max(0, Number(document.getElementById('v90Price_' + i).value || 0));
-          const ex = curProds.find(p => String(p.name || '').trim() === d.name);
-          const payload = { ...(ex || {}), name: d.name, category: d.category, price, cost, buyPrice: cost, costPrice: cost, stock: ex?.stock ?? 999, cashback: ex?.cashback ?? 0, active: true };
-          const r = (ex && ex.id)
-            ? await fetch(apiBase + '/api/admin/products/' + encodeURIComponent(ex.id), { method: 'PUT', headers, body: JSON.stringify(payload) })
-            : await fetch(apiBase + '/api/admin/products', { method: 'POST', headers, body: JSON.stringify(payload) });
-          if (!r.ok) {
-            const errJson = await r.json().catch(() => ({}));
-            throw new Error(errJson.error || ('HTTP ' + r.status));
-          }
-          const saved = await r.json().catch(() => null);
-          const savedProd = saved?.product || payload;
-          if (ex) Object.assign(ex, savedProd);
-          else curProds.push(savedProd);
-        }
-        if (typeof showToast === 'function') showToast('✓ تم حفظ دولارات ' + provider + ' وتحديث رأس المال بنجاح', 'success');
-        if (typeof loadAdminState === 'function') await loadAdminState(true);
-        const old = document.getElementById('v90DollarBox');
-        if (old) old.remove();
-        setTimeout(renderDollarProductsBox, 120);
-      } catch (err) {
-        if (typeof showToast === 'function') showToast('تعذر الحفظ: ' + (err.message || 'تحقق من تسجيل الدخول'), 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '💾 حفظ ' + provider + ' في البضاعة';
-      }
+    const updPrev = () => {
+      const tot = Number(costIn?.value || 0), pc = Number(document.getElementById('v89PartCost')?.value || 0), dc = Number(document.getElementById('v89DeliveryCost')?.value || 0);
+      document.getElementById('v89ProfitPreview').innerHTML = `الإجمالي للزبون: <b class="font-num">$${tot.toFixed(2)}</b> • التكلفة المخفية: <b class="font-num text-rose-700">$${(pc+dc).toFixed(2)}</b> • صافي الربح: <b class="font-num">$${(tot-pc-dc).toFixed(2)}</b>`;
     };
-  }
-
-  document.addEventListener('click', () => setTimeout(renderDollarProductsBox, 120), true);
-  const obs = new MutationObserver(() => setTimeout(renderDollarProductsBox, 120));
-  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(renderDollarProductsBox, 400);
-})();
-</script>
-<script id="rinawiV93Fixes">
-(function() {
-  if (window.__v93Loaded) return;
-  window.__v93Loaded = true;
-
-  const origFetch = window.fetch;
-  if (origFetch && !origFetch.__v93Wrapped) {
-    window.fetch = function(input, init) {
-      const url = String(input && input.url ? input.url : input);
-      let nextInit = init;
-
-      // Attach partCost & deliveryCost on PUT/PATCH /api/admin/repairs/:id
-      if (url.includes('/api/admin/repairs/') && init && ['PUT','PATCH'].includes(String(init.method || '').toUpperCase()) && typeof init.body === 'string') {
-        try {
-          const pcEl = document.getElementById('v93EditPartCost');
-          const dcEl = document.getElementById('v93EditDeliveryCost');
-          if (pcEl || dcEl) {
-            const b = JSON.parse(init.body);
-            if (pcEl) b.partCost = Math.max(0, Number(pcEl.value || 0));
-            if (dcEl) b.deliveryCost = Math.max(0, Number(dcEl.value || 0));
-            nextInit = Object.assign({}, init, { body: JSON.stringify(b) });
-          }
-        } catch(e) {}
-      }
-
-      return origFetch.call(this, input, nextInit).then(function(res) {
-        try {
-          if (url.includes('/api/admin/state')) {
-            res.clone().json().then(function(d) {
-              if (!d) return;
-              window.__v89State = window.__v89State || {};
-              if (Array.isArray(d.orders)) window.__v89State.orders = d.orders;
-              if (Array.isArray(d.subscriptions)) window.__v89State.subscriptions = d.subscriptions;
-              if (Array.isArray(d.repairs)) window.__v89State.repairs = d.repairs;
-              if (Array.isArray(d.transactions)) window.__v89State.transactions = d.transactions;
-              if (Array.isArray(d.products)) window.__v89State.products = d.products;
-              if (Array.isArray(d.customers)) window.__v89State.customers = d.customers;
-              if (Array.isArray(d.debts)) window.__v89State.debts = d.debts;
-              const oldCard = document.getElementById('v91MonthlyCompareCard');
-              if (oldCard) oldCard.remove();
-              setTimeout(runV93UI, 80);
-            }).catch(function(){});
-          }
-        } catch(e) {}
-        return res;
+    box.querySelectorAll('[data-v94-cat]').forEach(ch => ch.onclick = () => {
+      const c = ch.getAttribute('data-v94-cat'), i = window.__v94PendingRepairCats.indexOf(c);
+      if (i >= 0) { window.__v94PendingRepairCats.splice(i, 1); ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700'; }
+      else { window.__v94PendingRepairCats.push(c); ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-600 bg-blue-600 text-white'; }
+    });
+    const renderIss = () => {
+      const w = document.getElementById('v89IssuesList');
+      w.innerHTML = window.__v94PendingRepairIssues.map((it, i) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[11px] font-bold">${it.title} ($${it.price}) <button type="button" data-rm="${i}" class="text-rose-600 font-black">×</button></span>`).join('');
+      w.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+        const idx = Number(b.getAttribute('data-rm')), it = window.__v94PendingRepairIssues[idx];
+        if (it && costIn && Number(it.price) > 0) { costIn.value = Math.max(0, Number(costIn.value || 0) - Number(it.price)).toFixed(2); costIn.dispatchEvent(new Event('input', { bubbles: true })); }
+        window.__v94PendingRepairIssues.splice(idx, 1); renderIss(); updPrev();
       });
     };
-    window.fetch.__v93Wrapped = true;
+    document.getElementById('v89AddIssueBtn').onclick = () => {
+      const t = document.getElementById('v89ExtraIssueTitle').value.trim(), p = Number(document.getElementById('v89ExtraIssuePrice').value || 0);
+      if (!t) return;
+      window.__v94PendingRepairIssues.push({ title: t, price: p });
+      if (costIn && p > 0) { costIn.value = (Number(costIn.value || 0) + p).toFixed(2); costIn.dispatchEvent(new Event('input', { bubbles: true })); }
+      document.getElementById('v89ExtraIssueTitle').value = ''; document.getElementById('v89ExtraIssuePrice').value = '';
+      renderIss(); updPrev();
+    };
+    [costIn, document.getElementById('v89PartCost'), document.getElementById('v89DeliveryCost')].forEach(el => el?.addEventListener('input', updPrev));
+    updPrev();
   }
 
+  // D. Edit Repair Modal (partCost & deliveryCost)
   function enhanceEditRepairModal() {
     const modal = document.getElementById('modalContent');
     if (!modal || document.getElementById('v93EditCostBox')) return;
     const txt = modal.textContent || '';
-    if (!txt.includes('تعديل') || (!txt.includes('الجهاز') && !txt.includes('العطل'))) return;
-
+    if (!txt.includes('تعديل') || (!txt.includes('الجهاز') && !txt.includes('العطل') && !txt.includes('الصيانة'))) return;
     const saveBtn = [...modal.querySelectorAll('button')].find(b => b.textContent.includes('حفظ'));
     if (!saveBtn) return;
-
-    // Match repair being edited
-    const reps = (window.__v89State && window.__v89State.repairs) || [];
-    const inputs = [...modal.querySelectorAll('input')];
-    const devVal = inputs.map(i => i.value).find(v => v && reps.some(r => r.deviceName === v));
-    const rep = reps.find(r => r.deviceName === devVal) || null;
-
+    const reps = window.__v94State.repairs || [];
+    const vals = [...modal.querySelectorAll('input')].map(i => i.value);
+    const rep = reps.find(r => r.deviceName && vals.includes(r.deviceName)) || null;
     const box = document.createElement('div');
     box.id = 'v93EditCostBox';
     box.className = 'p-3 rounded-xl bg-rose-50/60 border border-rose-200 space-y-2 text-right my-2';
-    box.innerHTML = `
-      <div class="text-[11px] font-black text-rose-800">🔒 تكاليف المحل المخفية عن الزبون</div>
+    box.innerHTML = `<div class="text-[11px] font-black text-rose-800">🔒 تكاليف المحل المخفية عن الزبون</div>
       <div class="grid grid-cols-2 gap-2">
-        <div>
-          <label class="block text-[10px] font-bold text-slate-600 mb-0.5">تكلفة القطعة ($)</label>
-          <input id="v93EditPartCost" type="number" step="0.01" min="0" value="${rep ? Number(rep.partCost || 0) : 0}" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" />
-        </div>
-        <div>
-          <label class="block text-[10px] font-bold text-slate-600 mb-0.5">تكلفة الديليفري ($)</label>
-          <input id="v93EditDeliveryCost" type="number" step="0.01" min="0" value="${rep ? Number(rep.deliveryCost || 0) : 0}" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" />
-        </div>
-      </div>
-    `;
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">تكلفة القطعة ($)</label><input id="v93EditPartCost" type="number" step="0.01" min="0" value="${rep ? Number(rep.partCost || 0) : 0}" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" /></div>
+        <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">تكلفة الديليفري ($)</label><input id="v93EditDeliveryCost" type="number" step="0.01" min="0" value="${rep ? Number(rep.deliveryCost || 0) : 0}" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-num" /></div>
+      </div>`;
     saveBtn.parentElement.insertBefore(box, saveBtn);
   }
 
-  function enhanceDeliveredRepairProfit() {
-    const reps = (window.__v89State && window.__v89State.repairs) || [];
+  // E. Repair Card Profit Badge (active + delivered)
+  function enhanceRepairCardsProfit() {
+    const reps = window.__v94State.repairs || [];
     if (!reps.length) return;
     document.querySelectorAll('button').forEach(btn => {
       if (btn.textContent.trim() !== 'حذف') return;
       const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
       if (!card || card.querySelector('.v89-repair-profit-badge')) return;
       const txt = card.textContent || '';
-      if (!txt.includes('تم الاستلام') && !txt.includes('مسلّم') && !txt.includes('جاهز للتسليم')) return;
+      if (!txt.includes('تم الاستلام') && !txt.includes('قيد الفحص') && !txt.includes('جاهز للتسليم') && !txt.includes('مسلّم')) return;
       const rep = reps.find(r => r.deviceName && txt.includes(r.deviceName) && (!r.customerName || txt.includes(r.customerName)));
       if (!rep) return;
-      const pc = Number(rep.partCost || 0);
-      const dc = Number(rep.deliveryCost || 0);
-      const price = Number(rep.cost || rep.price || 0);
+      const pc = Number(rep.partCost || 0), dc = Number(rep.deliveryCost || 0), price = Number(rep.cost || rep.price || 0);
       if (pc > 0 || dc > 0) {
-        const profit = price - pc - dc;
         const badge = document.createElement('div');
         badge.className = 'v89-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
-        badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
+        badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${(price-pc-dc).toFixed(2)}</b></span>`;
         card.appendChild(badge);
       }
     });
   }
 
-  function runV93UI() {
-    enhanceEditRepairModal();
-    enhanceDeliveredRepairProfit();
+  // F. Customer 360 Debt Summary
+  function enhanceCustomer360() {
+    const modal = document.getElementById('modalContent');
+    if (!modal || document.getElementById('v89Debt360Box')) return;
+    const txt = modal.textContent || '';
+    if (!txt.includes('360') && !txt.includes('تحليلات') && !txt.includes('ملف الزبون')) return;
+    const cust = (window.__v94State.customers || []).find(c => (c.phone && txt.includes(normPhone(c.phone))) || (c.name && txt.includes(c.name)));
+    const debts = (window.__v94State.debts || []).filter(d => cust ? ((normPhone(cust.phone) && normPhone(d.customerPhone) === normPhone(cust.phone)) || (cust.name && d.customerName === cust.name)) : false);
+    const paidT = debts.reduce((s, d) => s + ((d.settled || d.paid) ? Number(d.amount || 0) : Number(d.paidAmount || 0)), 0);
+    const remT = debts.reduce((s, d) => (d.settled || d.paid) ? s : s + Math.max(0, Number(d.amount || 0) - Number(d.paidAmount || 0)), 0);
+    const card = document.createElement('div');
+    card.id = 'v89Debt360Box';
+    card.className = 'mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-right space-y-1.5';
+    card.innerHTML = `<div class="text-xs font-black text-amber-900">📒 الديون والدفعات (360°)</div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-white p-2 rounded-lg border border-emerald-200">مدفوعة: <b class="font-num text-emerald-700">$${paidT.toFixed(2)}</b></div>
+        <div class="bg-white p-2 rounded-lg border border-rose-200">متبقية: <b class="font-num text-rose-700">$${remT.toFixed(2)}</b></div>
+      </div>`;
+    modal.appendChild(card);
   }
 
-  const obs = new MutationObserver(() => setTimeout(runV93UI, 90));
+  // G. Alfa & Touch $1/$2/$3 inside their own inventory tabs
+  const ALFA_D = [{name:'رصيد ألفا $1',category:'ألفا',defaultPrice:1.34,defaultCost:1},{name:'رصيد ألفا $2',category:'ألفا',defaultPrice:2.46,defaultCost:2},{name:'رصيد ألفا $3',category:'ألفا',defaultPrice:3.69,defaultCost:3}];
+  const TOUCH_D = [{name:'رصيد تاتش $1',category:'تاتش',defaultPrice:1.34,defaultCost:1},{name:'رصيد تاتش $2',category:'تاتش',defaultPrice:2.46,defaultCost:2},{name:'رصيد تاتش $3',category:'تاتش',defaultPrice:3.69,defaultCost:3}];
+  function renderDollarBox() {
+    const main = document.getElementById('appShell') || document.body;
+    if (!main.textContent.includes('إضافة منتج')) { document.getElementById('v90DollarBox')?.remove(); return; }
+    const tabBtn = [...main.querySelectorAll('button')].find(b => {
+      const t = (b.textContent || '').trim(), c = b.className || '';
+      return (c.includes('text-white') || c.includes('bg-blue') || c.includes('bg-red') || c.includes('bg-rose')) && (t.includes('ألفا') || t.includes('تاتش'));
+    });
+    const prov = tabBtn ? (tabBtn.textContent.includes('ألفا') ? 'ألفا' : 'تاتش') : null;
+    const exBox = document.getElementById('v90DollarBox');
+    if (!prov) { exBox?.remove(); return; }
+    if (exBox && exBox.getAttribute('data-provider') === prov) return;
+    exBox?.remove();
+    const anchor = tabBtn.closest('.saas-card, .clean-card, .bg-white, div[class*="rounded-"]');
+    if (!anchor?.parentElement) return;
+    const list = prov === 'ألفا' ? ALFA_D : TOUCH_D, prods = window.__v94State.products || [];
+    const box = document.createElement('div');
+    box.id = 'v90DollarBox'; box.setAttribute('data-provider', prov);
+    box.className = 'saas-card p-4 my-3 border border-sky-200 bg-sky-50/40 text-right space-y-3';
+    box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="text-sm font-black text-slate-900">${prov==='ألفا'?'🔴 دولارات ألفا':'🔵 دولارات تاتش'} ($1 / $2 / $3) — رأس المال وسعر المبيع</h3>
+      <button type="button" id="v90SaveDollarsBtn" class="px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-bold">💾 حفظ ${prov}</button></div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">${list.map((d,i)=>{const ex=prods.find(p=>String(p.name||'').trim()===d.name);return`<div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5"><div class="text-xs font-black">${d.name}</div><div class="grid grid-cols-2 gap-1.5"><div><label class="text-[10px]">رأس المال $</label><input id="v90Cost_${i}" type="number" step="0.01" value="${ex?Number(ex.costPrice??ex.cost??ex.buyPrice??d.defaultCost):d.defaultCost}" class="w-full px-2 py-1 rounded border text-xs font-num"/></div><div><label class="text-[10px]">سعر المبيع $</label><input id="v90Price_${i}" type="number" step="0.01" value="${ex?Number(ex.price??d.defaultPrice):d.defaultPrice}" class="w-full px-2 py-1 rounded border text-xs font-num"/></div></div></div>`;}).join('')}</div>`;
+    anchor.parentElement.insertBefore(box, anchor.nextSibling);
+    document.getElementById('v90SaveDollarsBtn').onclick = async () => {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, window.__v94AdminHeaders || {});
+      const pin = localStorage.getItem('rinawi_admin_pin') || sessionStorage.getItem('rinawi_admin_pin') || '';
+      const tok = localStorage.getItem('rinawi_admin_session') || localStorage.getItem('rinawi_admin_token') || '';
+      if (!headers['X-Admin-Pin'] && pin) headers['X-Admin-Pin'] = pin;
+      if (!headers['X-Session-Token'] && tok) headers['X-Session-Token'] = tok;
+      const apiBase = (typeof API_BASE !== 'undefined' ? API_BASE : 'https://rinawi-kv.abdullahjaber1452003.workers.dev');
+      for (let i = 0; i < list.length; i++) {
+        const d = list[i], cost = Math.max(0, Number(document.getElementById('v90Cost_'+i).value||0)), price = Math.max(0, Number(document.getElementById('v90Price_'+i).value||0));
+        const ex = prods.find(p => String(p.name||'').trim() === d.name);
+        const payload = { ...(ex||{}), name:d.name, category:d.category, price, cost, buyPrice:cost, costPrice:cost, stock:ex?.stock??999, cashback:ex?.cashback??0, active:true };
+        if (ex?.id) await fetch(apiBase+'/api/admin/products/'+encodeURIComponent(ex.id), {method:'PUT',headers,body:JSON.stringify(payload)});
+        else await fetch(apiBase+'/api/admin/products', {method:'POST',headers,body:JSON.stringify(payload)});
+      }
+      if (typeof showToast === 'function') showToast('✓ تم الحفظ', 'success');
+      if (typeof loadAdminState === 'function') loadAdminState(true);
+    };
+  }
+
+  window.__v94RefreshUI = function() {
+    renderMonthlyCompare();
+    enhanceRepairForm();
+    enhanceEditRepairModal();
+    enhanceRepairCardsProfit();
+    enhanceCustomer360();
+    renderDollarBox();
+  };
+
+  const obs = new MutationObserver(() => setTimeout(window.__v94RefreshUI, 80));
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(runV93UI, 500);
+  setTimeout(window.__v94RefreshUI, 300);
 })();
 </script>
 </body>
