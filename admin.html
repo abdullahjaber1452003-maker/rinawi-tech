@@ -105,7 +105,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '87';
+    const APP_VERSION = '88';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4409,48 +4409,84 @@
   <script src="v30_admin.js?v=82"></script>
   <script src="v36_debts.js?v=82"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=82').catch(()=>{});}</script>
-<script id="rinawiRepairWaV85">
-  /* __v85RepairWaOpen */
-  window.openRepairDirectWa = function(phone) {
-    let p = String(phone || '').replace(/[^0-9]/g, '');
-    if (!p) return;
-    if (p.startsWith('0')) p = '961' + p.slice(1);
-    else if (p.length <= 8 && !p.startsWith('961')) p = '961' + p;
-    window.open('https://wa.me/' + p, '_blank', 'noopener');
-  };
-  document.addEventListener('click', function(e) {
-    const btn = e.target && e.target.closest ? e.target.closest('button, a') : null;
-    if (!btn) return;
-    const txt = (btn.textContent || '').trim();
-    const card = btn.closest('[data-id], .clean-card, .saas-card, .rounded-xl, .rounded-2xl, div');
-    const cardTxt = card ? (card.textContent || '') : '';
-    const isRepairCard = cardTxt.includes('قيد الفحص') || cardTxt.includes('قيد التصليح') || cardTxt.includes('جاهز للتسليم') || cardTxt.includes('تسليم + كاش باك');
-    if (!isRepairCard || !txt.includes('واتساب')) return;
+<script id="rinawiRepairWaV88">
+  /* __v88RepairWaOpen */
+  (function() {
+    window.__v88Repairs = window.__v88Repairs || [];
+    window.__v88Customers = window.__v88Customers || [];
 
-    let phone = btn.getAttribute('data-repair-wa-phone') || btn.getAttribute('data-phone') || '';
-    if (!phone && typeof state !== 'undefined' && Array.isArray(state.repairs)) {
-      const rid = btn.getAttribute('data-id') || (card && card.getAttribute('data-id')) || '';
-      let rep = rid ? state.repairs.find(r => String(r.id) === String(rid)) : null;
-      if (!rep) {
-        const oc = btn.getAttribute('onclick') || '';
-        const m = oc.match(/['"]([A-Za-z0-9_-]{4,})['"]/);
-        if (m) rep = state.repairs.find(r => String(r.id) === m[1] || String(r.customerPhone) === m[1]);
-      }
-      if (!rep) {
-        rep = state.repairs.find(r => r.deviceName && cardTxt.includes(r.deviceName) && (!r.customerName || cardTxt.includes(r.customerName)));
-      }
-      if (rep && rep.customerPhone) phone = rep.customerPhone;
+    const origFetch = window.fetch;
+    if (origFetch && !origFetch.__v88Wrapped) {
+      window.fetch = function() {
+        return origFetch.apply(this, arguments).then(function(res) {
+          try {
+            const url = String(arguments[0] && arguments[0].url ? arguments[0].url : arguments[0]);
+            if (url.includes('/api/admin/state') || url.includes('/api/admin/repairs')) {
+              res.clone().json().then(function(d) {
+                if (d && Array.isArray(d.repairs)) window.__v88Repairs = d.repairs;
+                if (d && Array.isArray(d.customers)) window.__v88Customers = d.customers;
+              }).catch(function(){});
+            }
+          } catch(e) {}
+          return res;
+        });
+      };
+      window.fetch.__v88Wrapped = true;
     }
-    if (!phone) {
-      const mPhone = cardTxt.match(/(?:961)?(?:0?[3789]\d{6,7})/);
-      if (mPhone) phone = mPhone[0];
-    }
-    if (phone) {
+
+    window.openRepairDirectWa = function(phone) {
+      let p = String(phone || '').replace(/[^0-9]/g, '');
+      if (!p) return false;
+      if (p.startsWith('0')) p = '961' + p.slice(1);
+      else if (p.length <= 8 && !p.startsWith('961')) p = '961' + p;
+      window.open('https://wa.me/' + p, '_blank', 'noopener');
+      return true;
+    };
+
+    document.addEventListener('click', function(e) {
+      const btn = e.target && e.target.closest ? e.target.closest('button, a') : null;
+      if (!btn) return;
+      const txt = (btn.textContent || '').trim();
+      if (!txt.includes('واتساب')) return;
+
+      let p1 = btn.parentElement;
+      let p2 = p1 ? p1.parentElement : null;
+      let p3 = p2 ? p2.parentElement : null;
+      const box = p3 || p2 || p1 || btn;
+      const boxTxt = (box.textContent || '') + ' ' + ((p3 && p3.parentElement ? p3.parentElement.textContent : '') || '');
+      const isRepairCard = boxTxt.includes('قيد الفحص') || boxTxt.includes('قيد التصليح') || boxTxt.includes('جاهز للتسليم') || boxTxt.includes('تسليم + كاش باك');
+      if (!isRepairCard) return;
+
+      // Stop auto-send immediately
       e.preventDefault();
       e.stopImmediatePropagation();
-      window.openRepairDirectWa(phone);
-    }
-  }, true);
+
+      let phone = btn.getAttribute('data-repair-wa-phone') || btn.getAttribute('data-phone') || '';
+      if (!phone) {
+        const oc = btn.getAttribute('onclick') || '';
+        const m = oc.match(/['"]([A-Za-z0-9_+-]{4,})['"]/);
+        const rid = btn.getAttribute('data-id') || (p2 && p2.getAttribute('data-id')) || (p3 && p3.getAttribute('data-id')) || (m ? m[1] : '');
+        const reps = window.__v88Repairs || [];
+        let rep = rid ? reps.find(r => String(r.id) === String(rid) || String(r.customerPhone) === String(rid)) : null;
+        if (!rep) {
+          rep = reps.find(r => r.deviceName && boxTxt.includes(r.deviceName) && (!r.customerName || boxTxt.includes(r.customerName)));
+        }
+        if (rep && rep.customerPhone) phone = rep.customerPhone;
+        if (!phone) {
+          const cust = (window.__v88Customers || []).find(c => c.name && boxTxt.includes(c.name));
+          if (cust && cust.phone) phone = cust.phone;
+        }
+      }
+      if (!phone) {
+        const mPhone = boxTxt.match(/(?:961)?(?:0?[3789]\d{6,7})/);
+        if (mPhone) phone = mPhone[0];
+      }
+
+      if (!window.openRepairDirectWa(phone)) {
+        if (typeof showToast === 'function') showToast('لم يتم العثور على رقم الزبون لفتح الواتساب', 'error');
+      }
+    }, true);
+  })();
 </script>
 </body>
 </html>
