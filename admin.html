@@ -155,9 +155,9 @@
 
     return origFetch.call(this, input, nextInit).then(function(res) {
       try {
-        if (url.includes('/api/admin/state') || url.includes('/api/admin/repairs') || url.includes('/api/admin/debts') || url.includes('/api/admin/products')) {
+        if (url.includes('/api/admin/') || url.includes('/api/admin/repairs') || url.includes('/api/admin/debts') || url.includes('/api/admin/products')) {
           res.clone().json().then(function(d) {
-            if (!d) return;
+            if (!d) return; const p = d.data || d.db || d.state || d; d = p;
             if (Array.isArray(d.customers)) window.__v94State.customers = d.customers;
             if (Array.isArray(d.debts)) window.__v94State.debts = d.debts;
             if (Array.isArray(d.repairs)) window.__v94State.repairs = d.repairs;
@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '94';
+    const APP_VERSION = '95';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4802,6 +4802,87 @@
   const obs = new MutationObserver(() => setTimeout(window.__v94RefreshUI, 80));
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(window.__v94RefreshUI, 300);
+})();
+</script>
+<script id="rinawiV95SalesLog">
+(function() {
+  if (window.__v95SalesLoaded) return;
+  window.__v95SalesLoaded = true;
+
+  function normP(p) {
+    let s = String(p || '').replace(/[^0-9]/g, '');
+    if (s.startsWith('961')) s = s.slice(3);
+    if (s.startsWith('0')) s = s.slice(1);
+    return s;
+  }
+
+  function enhanceSalesLog() {
+    const main = document.getElementById('appShell') || document.body;
+    if (!main.textContent.includes('سجل المبيعات')) return;
+    const st = window.__v94State || {};
+    const txs = (st.transactions || []).filter(t => ['earn','purchase','sale'].includes(t.type));
+    const custs = st.customers || [];
+    if (!txs.length) return;
+
+    const rows = [...main.querySelectorAll('tr, .saas-card div[class*="border"], .clean-card div[class*="border"]')].filter(el => {
+      const t = el.textContent || '';
+      return t.includes('$') && !el.querySelector('canvas') && !el.id?.includes('v91') && el.children.length >= 2 && el.children.length <= 8;
+    });
+
+    rows.forEach(row => {
+      if (row.querySelector('.v95-sale-cust-badge')) return;
+      const rTxt = row.textContent || '';
+      const tx = txs.find(t => {
+        const amtStr = Number(t.amount || 0).toFixed(2);
+        const hasAmt = rTxt.includes(amtStr) || rTxt.includes(String(Number(t.amount || 0)));
+        const hasNote = !t.note || rTxt.includes(String(t.note).slice(0, 12));
+        return hasAmt && hasNote;
+      });
+      if (!tx) return;
+
+      const c = custs.find(x => (tx.customerPhone && normP(x.phone) === normP(tx.customerPhone)) || (tx.customerId && x.id === tx.customerId));
+      const cName = tx.customerName || c?.name || (tx.customerPhone ? ('زبون ' + tx.customerPhone) : 'زبون غير محدد');
+      const cPhone = tx.customerPhone || c?.phone || '';
+
+      const bar = document.createElement('div');
+      bar.className = 'v95-sale-cust-badge flex items-center gap-2 mt-1 flex-wrap';
+      bar.innerHTML = `
+        <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold">👤 ${cName}${cPhone ? ' • ' + cPhone : ''}</span>
+        ${tx.id ? `<button type="button" class="v95-del-tx px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🗑️ حذف</button>` : ''}
+      `;
+      const targetCell = row.tagName === 'TR' ? (row.querySelector('td') || row) : row;
+      targetCell.appendChild(bar);
+
+      const delBtn = bar.querySelector('.v95-del-tx');
+      if (delBtn) {
+        delBtn.onclick = async (e) => {
+          e.stopPropagation();
+          if (!confirm('هل تريد حذف هذه العملية (' + cName + ') من سجل المبيعات والأرباح؟')) return;
+          const headers = Object.assign({ 'Content-Type': 'application/json' }, window.__v94AdminHeaders || {});
+          const pin = localStorage.getItem('rinawi_admin_pin') || sessionStorage.getItem('rinawi_admin_pin') || '';
+          const tok = localStorage.getItem('rinawi_admin_session') || localStorage.getItem('rinawi_admin_token') || '';
+          if (!headers['X-Admin-Pin'] && pin) headers['X-Admin-Pin'] = pin;
+          if (!headers['X-Session-Token'] && tok) headers['X-Session-Token'] = tok;
+          const apiBase = (typeof API_BASE !== 'undefined' ? API_BASE : 'https://rinawi-kv.abdullahjaber1452003.workers.dev');
+          try {
+            const res = await fetch(apiBase + '/api/admin/transactions/' + encodeURIComponent(tx.id), { method: 'DELETE', headers });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            window.__v94State.transactions = (window.__v94State.transactions || []).filter(x => x.id !== tx.id);
+            row.remove();
+            document.getElementById('v91MonthlyCompareCard')?.remove();
+            if (typeof window.__v94RefreshUI === 'function') window.__v94RefreshUI();
+            if (typeof showToast === 'function') showToast('✓ تم حذف العملية من سجل المبيعات والأرباح', 'success');
+          } catch (err) {
+            if (typeof showToast === 'function') showToast('تعذر الحذف: ' + (err.message || ''), 'error');
+          }
+        };
+      }
+    });
+  }
+
+  const obs = new MutationObserver(() => setTimeout(enhanceSalesLog, 120));
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(enhanceSalesLog, 400);
 })();
 </script>
 </body>
