@@ -105,7 +105,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '84';
+    const APP_VERSION = '85';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4406,8 +4406,8 @@
   <script src="v30_admin.js?v=82"></script>
   <script src="v36_debts.js?v=82"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=82').catch(()=>{});}</script>
-<script id="rinawiRepairWaV84">
-  /* __v84RepairWaOpen */
+<script id="rinawiRepairWaV85">
+  /* __v85RepairWaOpen */
   window.openRepairDirectWa = function(phone) {
     let p = String(phone || '').replace(/[^0-9]/g, '');
     if (!p) return;
@@ -4416,9 +4416,32 @@
     window.open('https://wa.me/' + p, '_blank', 'noopener');
   };
   document.addEventListener('click', function(e) {
-    const btn = e.target && e.target.closest ? e.target.closest('[data-repair-wa-phone], .repair-wa-btn') : null;
+    const btn = e.target && e.target.closest ? e.target.closest('button, a') : null;
     if (!btn) return;
-    const phone = btn.getAttribute('data-repair-wa-phone') || btn.getAttribute('data-phone');
+    const txt = (btn.textContent || '').trim();
+    const card = btn.closest('[data-id], .clean-card, .saas-card, .rounded-xl, .rounded-2xl, div');
+    const cardTxt = card ? (card.textContent || '') : '';
+    const isRepairCard = cardTxt.includes('قيد الفحص') || cardTxt.includes('قيد التصليح') || cardTxt.includes('جاهز للتسليم') || cardTxt.includes('تسليم + كاش باك');
+    if (!isRepairCard || !txt.includes('واتساب')) return;
+
+    let phone = btn.getAttribute('data-repair-wa-phone') || btn.getAttribute('data-phone') || '';
+    if (!phone && typeof state !== 'undefined' && Array.isArray(state.repairs)) {
+      const rid = btn.getAttribute('data-id') || (card && card.getAttribute('data-id')) || '';
+      let rep = rid ? state.repairs.find(r => String(r.id) === String(rid)) : null;
+      if (!rep) {
+        const oc = btn.getAttribute('onclick') || '';
+        const m = oc.match(/['"]([A-Za-z0-9_-]{4,})['"]/);
+        if (m) rep = state.repairs.find(r => String(r.id) === m[1] || String(r.customerPhone) === m[1]);
+      }
+      if (!rep) {
+        rep = state.repairs.find(r => r.deviceName && cardTxt.includes(r.deviceName) && (!r.customerName || cardTxt.includes(r.customerName)));
+      }
+      if (rep && rep.customerPhone) phone = rep.customerPhone;
+    }
+    if (!phone) {
+      const mPhone = cardTxt.match(/(?:961)?(?:0?[3789]\d{6,7})/);
+      if (mPhone) phone = mPhone[0];
+    }
     if (phone) {
       e.preventDefault();
       e.stopImmediatePropagation();
