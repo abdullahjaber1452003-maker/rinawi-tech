@@ -155,7 +155,7 @@
 
     return origFetch.call(this, input, nextInit).then(function(res) {
       try {
-        if (url.includes('/api/admin/') || url.includes('/api/admin/repairs') || url.includes('/api/admin/debts') || url.includes('/api/admin/products')) {
+        if (url.includes('/api/admin/state') || url.includes('/api/admin/repairs') || url.includes('/api/admin/debts') || url.includes('/api/admin/products') || url.includes('/api/admin/transactions')) {
           res.clone().json().then(function(d) {
             if (!d) return; const p = d.data || d.db || d.state || d; d = p;
             if (Array.isArray(d.customers)) window.__v94State.customers = d.customers;
@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '96';
+    const APP_VERSION = '97';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4803,8 +4803,7 @@
     renderDollarBox();
   };
 
-  const obs = new MutationObserver(() => setTimeout(window.__v94RefreshUI, 80));
-  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  let __v97Timer = null; const obs = new MutationObserver(() => { clearTimeout(__v97Timer); __v97Timer = setTimeout(() => { obs.disconnect(); try { window.__v94RefreshUI(); } finally { obs.observe(document.body, { childList: true, subtree: true }); } }, 250); }); if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(window.__v94RefreshUI, 300);
 })();
 </script>
@@ -4884,8 +4883,7 @@
     });
   }
 
-  const obs = new MutationObserver(() => setTimeout(enhanceSalesLog, 120));
-  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  let __v97ST = null; const obs = new MutationObserver(() => { clearTimeout(__v97ST); __v97ST = setTimeout(() => { obs.disconnect(); try { enhanceSalesLog(); } finally { obs.observe(document.body, { childList: true, subtree: true }); } }, 300); }); if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(enhanceSalesLog, 400);
 })();
 </script>
