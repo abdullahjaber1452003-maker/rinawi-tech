@@ -84,7 +84,7 @@ async function runSubRenewalReminders(env, db, force = false) {
     if (daysLeft < 0 || daysLeft > 2) continue;
     eligibleCount++;
     if (!force && s.lastReminderDate === today) continue;
-    const whenTxt = daysLeft === 0 ? 'اليوم' : daysLeft === 1 ? 'غداً' : 'بعد يومين';
+    const whenTxt = daysLeft === 0 ? 'اليوم' : daysLeft === 1 ? 'غداً' : 'غداً';
     const custName = s.customerName || 'عميلنا العزيز';
     const waMsg = `مرحباً ${custName}، نذكّرك من ${shopName} أن اشتراكك في (${s.planName}) سينتهي ${whenTxt} بتاريخ ${s.expiresAt}.\nلتأكيد التجديد لشهر جديد، أرسل "نعم" أو اطلب التجديد مباشرة عبر موقعنا:\n${siteUrl}`;
     if (s.customerPhone && !/^00\d{6}$/.test(s.customerPhone)) {
