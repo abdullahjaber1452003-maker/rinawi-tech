@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '102';
+    const APP_VERSION = '103';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -5394,6 +5394,122 @@
   });
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(renderPerCatRows, 450);
+})();
+</script>
+<script id="rinawiV103RepairClean">
+(function() {
+  if (window.__v103Loaded) return;
+  window.__v103Loaded = true;
+
+  window.__v103Totals = { cust: 0, part: 0, deliv: 0 };
+
+  function getCard() {
+    const chips = document.getElementById('v101CatChipsWrap');
+    return chips ? (chips.closest('.saas-card, .clean-card, form, div[class*="rounded-"]') || chips.parentElement) : null;
+  }
+
+  function applyV103Sync() {
+    const card = getCard();
+    if (!card) return;
+
+    // 1. Hide redundant "العطل المطلوب إصلاحه" input & auto-fill it from selected categories
+    const issueIn = [...card.querySelectorAll('input')].find(i => (i.placeholder || '').includes('العطل المطلوب'));
+    const cats = window.__v94PendingRepairCats || [];
+    if (issueIn) {
+      issueIn.style.display = 'none';
+      issueIn.removeAttribute('required');
+      issueIn.value = cats.join(' + ') || 'صيانة';
+      issueIn.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // 2. Sum customer repair prices, part costs, and delivery across all selected categories
+    let totCust = 0, totPart = 0, totDeliv = 0;
+    const pricing = window.__v102CatPricing || {};
+    const issues = [];
+    cats.forEach(c => {
+      const r = pricing[c] || {};
+      const cu = Math.max(0, Number(r.cust || 0));
+      const pa = Math.max(0, Number(r.part || 0));
+      const de = Math.max(0, Number(r.deliv || 0));
+      totCust += cu;
+      totPart += pa;
+      totDeliv += de;
+      issues.push({ title: c, price: cu, partCost: pa, deliveryCost: de });
+    });
+    window.__v103Totals = { cust: totCust, part: totPart, deliv: totDeliv };
+    window.__v94PendingRepairIssues = issues;
+
+    // Update main cost input + hidden cost inputs + live profit preview directly
+    const mainCost = [...card.querySelectorAll('input')].find(i =>
+      (i.placeholder || '').includes('التكلفة') &&
+      !['v89PartCost','v89DeliveryCost','v89ExtraIssuePrice'].includes(i.id) &&
+      !i.dataset.v102Cat
+    );
+    if (mainCost) {
+      mainCost.value = totCust > 0 ? totCust.toFixed(2) : '';
+      mainCost.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const pcIn = document.getElementById('v89PartCost');
+    const dcIn = document.getElementById('v89DeliveryCost');
+    if (pcIn) pcIn.value = totPart > 0 ? totPart.toFixed(2) : '';
+    if (dcIn) dcIn.value = totDeliv > 0 ? totDeliv.toFixed(2) : '';
+
+    const prev = document.getElementById('v89ProfitPreview');
+    if (prev) {
+      const net = totCust - totPart - totDeliv;
+      prev.innerHTML = `إجمالي حق الصيانة للزبون: <b class="font-num text-blue-800">$${totCust.toFixed(2)}</b> • تكلفة القطع والديليفري: <b class="font-num text-rose-700">$${(totPart + totDeliv).toFixed(2)}</b> • صافي الربح: <b class="font-num ${net >= 0 ? 'text-emerald-700' : 'text-rose-700'}">$${net.toFixed(2)}</b>`;
+    }
+  }
+
+  // Ensure POST /api/admin/repairs always receives the summed customer repair price + costs + auto-filled issue
+  const origFetch = window.fetch;
+  if (origFetch && !origFetch.__v103Wrapped) {
+    window.fetch = function(input, init) {
+      const url = String(input && input.url ? input.url : input);
+      let nextInit = init;
+      try {
+        if (url.endsWith('/api/admin/repairs') && init && String(init.method || 'GET').toUpperCase() === 'POST' && typeof init.body === 'string') {
+          const b = JSON.parse(init.body);
+          const t = window.__v103Totals || { cust: 0, part: 0, deliv: 0 };
+          if (t.cust > 0) {
+            b.cost = t.cust;
+            b.price = t.cust;
+          }
+          if (t.part > 0) b.partCost = t.part;
+          if (t.deliv > 0) b.deliveryCost = t.deliv;
+          const cats = window.__v94PendingRepairCats || [];
+          if (cats.length) {
+            b.categories = [...new Set(cats)];
+            b.category = b.categories[0];
+            if (!b.issue || b.issue === 'صيانة') b.issue = b.categories.join(' + ');
+          }
+          nextInit = Object.assign({}, init, { body: JSON.stringify(b) });
+          window.__v102CatPricing = {};
+          window.__v103Totals = { cust: 0, part: 0, deliv: 0 };
+        }
+      } catch(e) {}
+      return origFetch.call(this, input, nextInit);
+    };
+    window.fetch.__v103Wrapped = true;
+  }
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.dataset && e.target.dataset.v102Cat) applyV103Sync();
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('[data-v101-cat]')) setTimeout(applyV103Sync, 60);
+  }, true);
+
+  let __v103T = null;
+  const obs = new MutationObserver(() => {
+    clearTimeout(__v103T);
+    __v103T = setTimeout(() => {
+      obs.disconnect();
+      try { applyV103Sync(); } finally { obs.observe(document.body, { childList: true, subtree: true }); }
+    }, 250);
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(applyV103Sync, 500);
 })();
 </script>
 </body>
