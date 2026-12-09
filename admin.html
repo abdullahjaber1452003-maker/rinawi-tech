@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '100';
+    const APP_VERSION = '101';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -5190,6 +5190,91 @@
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setInterval(() => { if (document.getElementById('appShell')?.textContent.includes('أجهزة الصيانة')) window.__v99DrawRepairChart(); }, 1500);
   setTimeout(window.__v99DrawRepairChart, 500);
+})();
+</script>
+<script id="rinawiV101RepairForm">
+(function() {
+  if (window.__v101Loaded) return;
+  window.__v101Loaded = true;
+
+  function simplifyRepairForm() {
+    const addBtn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'إضافة للصيانة');
+    if (!addBtn) return;
+    const card = addBtn.closest('.saas-card, .clean-card, form, div[class*="rounded-"]') || addBtn.parentElement;
+    if (!card) return;
+
+    const selects = [...card.querySelectorAll('select')];
+    const custSelect = selects[0];
+    const catSelect = selects[1];
+
+    // 1. Add "تخطي (زبون عابر)" option to customer dropdown
+    if (custSelect && ![...custSelect.options].some(o => o.value === '__SKIP__')) {
+      const skipOpt = document.createElement('option');
+      skipOpt.value = '__SKIP__';
+      skipOpt.textContent = '— تخطي (زبون عابر بدون حساب) —';
+      custSelect.insertBefore(skipOpt, custSelect.firstChild);
+    }
+
+    // 2. Replace old category <select> with clean multi-select chips right in its place
+    if (catSelect && !document.getElementById('v101CatChipsWrap')) {
+      catSelect.style.display = 'none';
+      const wrap = document.createElement('div');
+      wrap.id = 'v101CatChipsWrap';
+      wrap.className = 'col-span-full flex flex-wrap items-center gap-1.5 py-1';
+      const cats = ['شاشات', 'بطاريات', 'شحن ومداخل', 'سوفتوير', 'لابتوب', 'أخرى'];
+      wrap.innerHTML = `<span class="text-[11px] font-black text-slate-600 ml-1">القسم:</span>` +
+        cats.map(c => `<button type="button" data-v101-cat="${c}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${catSelect.value === c ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50'}">${c}</button>`).join('');
+      catSelect.parentElement.insertBefore(wrap, catSelect);
+
+      window.__v94PendingRepairCats = window.__v94PendingRepairCats || [];
+      if (catSelect.value && !window.__v94PendingRepairCats.includes(catSelect.value)) {
+        window.__v94PendingRepairCats = [catSelect.value];
+      }
+
+      wrap.querySelectorAll('[data-v101-cat]').forEach(btn => {
+        btn.onclick = () => {
+          const c = btn.getAttribute('data-v101-cat');
+          const list = window.__v94PendingRepairCats || [];
+          const idx = list.indexOf(c);
+          if (idx >= 0 && list.length > 1) {
+            list.splice(idx, 1);
+            btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-white text-slate-700 border-slate-300 hover:bg-blue-50';
+          } else if (idx < 0) {
+            list.push(c);
+            btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-blue-700 text-white border-blue-700 shadow-sm';
+          }
+          window.__v94PendingRepairCats = list;
+          if (list[0]) {
+            catSelect.value = list[0];
+            catSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        };
+      });
+    }
+
+    // 3. Clean up redundant lower category chips & extra-issue text row inside v89RepairExtraBox
+    const extraBox = document.getElementById('v89RepairExtraBox');
+    if (extraBox && !extraBox.dataset.v101Cleaned) {
+      extraBox.dataset.v101Cleaned = '1';
+      [...extraBox.children].forEach(ch => {
+        const t = ch.textContent || '';
+        if (t.includes('أقسام وأعطال إضافية') || ch.querySelector('#v89ExtraIssueTitle') || ch.id === 'v89IssuesList' || ch.querySelector('[data-v94-cat]')) {
+          ch.style.display = 'none';
+        }
+      });
+    }
+  }
+
+  let __v101T = null;
+  const obs = new MutationObserver(() => {
+    clearTimeout(__v101T);
+    __v101T = setTimeout(() => {
+      obs.disconnect();
+      try { simplifyRepairForm(); } finally { obs.observe(document.body, { childList: true, subtree: true }); }
+    }, 200);
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(simplifyRepairForm, 400);
 })();
 </script>
 </body>
