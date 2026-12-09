@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '104';
+    const APP_VERSION = '105';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -5610,6 +5610,30 @@
   });
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(fixProfitBadgesAndGroup, 550);
+})();
+</script>
+<script id="rinawiV105SubFix">
+(function() {
+  if (window.__v105Loaded) return;
+  window.__v105Loaded = true;
+  function fixSubDaysUI() {
+    const main = document.getElementById('appShell') || document.body;
+    if (!main.textContent.includes('1323') && !main.textContent.includes('الاشتراكات')) return;
+    main.querySelectorAll('span, div, button, p').forEach(el => {
+      if (el.children.length > 0) return;
+      const t = el.textContent || '';
+      if (t.includes('متبقي 31 يوم')) el.textContent = t.replace('متبقي 31 يوم', 'متبقي 30 يوم');
+      else if (t.includes('قبل بيومين')) el.textContent = t.replace(/قبل بيومين/g, 'قبل بيوم واحد');
+      else if (t.includes('خلال يومين')) el.textContent = t.replace(/خلال يومين/g, 'خلال يوم واحد');
+    });
+  }
+  let __v105T = null;
+  const obs = new MutationObserver(() => {
+    clearTimeout(__v105T);
+    __v105T = setTimeout(() => { obs.disconnect(); try { fixSubDaysUI(); } finally { obs.observe(document.body, { childList: true, subtree: true }); } }, 200);
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(fixSubDaysUI, 400);
 })();
 </script>
 </body>
