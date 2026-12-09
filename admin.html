@@ -105,7 +105,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '91';
+    const APP_VERSION = '92';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4786,139 +4786,6 @@
   setTimeout(enhanceAdminUI, 300);
 })();
 </script>
-<script id="rinawiV90DollarProducts">
-(function() {
-  if (window.__v90Loaded) return;
-  window.__v90Loaded = true;
-
-  const origFetch = window.fetch;
-  if (origFetch && !origFetch.__v90Wrapped) {
-    window.fetch = function(input, init) {
-      try {
-        const url = String(input && input.url ? input.url : input);
-        if (url.includes('/api/admin/') && init && init.headers) {
-          window.__v90AdminHeaders = init.headers;
-        }
-      } catch(e) {}
-      return origFetch.apply(this, arguments);
-    };
-    window.fetch.__v90Wrapped = true;
-  }
-
-  const DEFAULT_DOLLARS = [
-    { name: 'رصيد ألفا $1', category: 'ألفا', defaultPrice: 1.34, defaultCost: 1.00 },
-    { name: 'رصيد ألفا $2', category: 'ألفا', defaultPrice: 2.46, defaultCost: 2.00 },
-    { name: 'رصيد ألفا $3', category: 'ألفا', defaultPrice: 3.69, defaultCost: 3.00 },
-    { name: 'رصيد تاتش $1', category: 'تاتش', defaultPrice: 1.34, defaultCost: 1.00 },
-    { name: 'رصيد تاتش $2', category: 'تاتش', defaultPrice: 2.46, defaultCost: 2.00 },
-    { name: 'رصيد تاتش $3', category: 'تاتش', defaultPrice: 3.69, defaultCost: 3.00 }
-  ];
-
-  function renderDollarProductsBox() {
-    if (document.getElementById('v90DollarBox')) return;
-    const h = [...document.querySelectorAll('h2, h3, div')].find(el =>
-      el.children.length === 0 && el.textContent.trim() === 'إدارة البضاعة'
-    );
-    const main = document.getElementById('appShell') || document.body;
-    const isInvPage = main.textContent.includes('إضافة منتج') && (main.textContent.includes('المخزون') || main.textContent.includes('البضاعة المعروضة'));
-    if (!isInvPage) return;
-
-    const anchor = [...document.querySelectorAll('button')].find(b => b.textContent.includes('إضافة منتج') || b.textContent.includes('استيراد باقات'));
-    if (!anchor) return;
-    const container = anchor.closest('.saas-card, .clean-card, .bg-white, section, div[class*="rounded"]');
-    if (!container || !container.parentElement) return;
-
-    const prods = (window.__v89State && window.__v89State.products) ? window.__v89State.products : [];
-    const box = document.createElement('div');
-    box.id = 'v90DollarBox';
-    box.className = 'saas-card p-4 mb-4 border border-sky-200 bg-sky-50/40 text-right space-y-3';
-    box.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-black text-slate-900">💵 باقات دولارات ألفا وتاتش ($1 / $2 / $3) — رأس المال وسعر المبيع</h3>
-          <p class="text-[11px] text-slate-500">سجّل تكلفة كل فئة عليك وسعر مبيعها لتنحسب تلقائياً ضمن البضاعة وصافي الربح</p>
-        </div>
-        <button type="button" id="v90SaveDollarsBtn" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-sm">
-          💾 حفظ / تحديث في البضاعة
-        </button>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-        ${DEFAULT_DOLLARS.map((d, i) => {
-          const existing = prods.find(p => String(p.name || '').trim() === d.name);
-          const curPrice = existing ? Number(existing.price || d.defaultPrice) : d.defaultPrice;
-          const curCost = existing ? Number(existing.cost || existing.buyPrice || d.defaultCost) : d.defaultCost;
-          return `
-            <div class="p-2.5 rounded-xl bg-white border ${existing ? 'border-emerald-200' : 'border-slate-200'} space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-black text-slate-800">${d.category === 'ألفا' ? '🔴' : '🔵'} ${d.name}</span>
-                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${existing ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${existing ? 'مضاف' : 'جديد'}</span>
-              </div>
-              <div class="grid grid-cols-2 gap-1.5">
-                <div>
-                  <label class="block text-[10px] text-slate-500 font-bold">رأس المال ($)</label>
-                  <input id="v90Cost_${i}" type="number" step="0.01" min="0" value="${curCost}" class="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs font-num bg-slate-50" />
-                </div>
-                <div>
-                  <label class="block text-[10px] text-slate-500 font-bold">سعر المبيع ($)</label>
-                  <input id="v90Price_${i}" type="number" step="0.01" min="0" value="${curPrice}" class="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs font-num bg-white" />
-                </div>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-    container.parentElement.insertBefore(box, container);
-
-    document.getElementById('v90SaveDollarsBtn').onclick = async () => {
-      const btn = document.getElementById('v90SaveDollarsBtn');
-      const headers = Object.assign({ 'Content-Type': 'application/json' }, window.__v90AdminHeaders || {});
-      if (!headers['X-Admin-Pin'] && !headers['x-admin-pin'] && localStorage.getItem('rinawi_admin_pin')) {
-        headers['X-Admin-Pin'] = localStorage.getItem('rinawi_admin_pin');
-      }
-      if (!headers['X-Session-Token'] && !headers['x-session-token'] && localStorage.getItem('rinawi_admin_session')) {
-        headers['X-Session-Token'] = localStorage.getItem('rinawi_admin_session');
-      }
-      const apiBase = (typeof API_BASE !== 'undefined' ? API_BASE : 'https://rinawi-kv.abdullahjaber1452003.workers.dev');
-      btn.disabled = true;
-      btn.textContent = 'جاري الحفظ...';
-      try {
-        const curProds = (window.__v89State && window.__v89State.products) ? window.__v89State.products : [];
-        for (let i = 0; i < DEFAULT_DOLLARS.length; i++) {
-          const d = DEFAULT_DOLLARS[i];
-          const cost = Math.max(0, Number(document.getElementById('v90Cost_' + i).value || 0));
-          const price = Math.max(0, Number(document.getElementById('v90Price_' + i).value || 0));
-          const existing = curProds.find(p => String(p.name || '').trim() === d.name);
-          if (existing && existing.id) {
-            await fetch(apiBase + '/api/admin/products/' + encodeURIComponent(existing.id), {
-              method: 'PUT',
-              headers,
-              body: JSON.stringify({ ...existing, price, cost, buyPrice: cost, category: d.category, active: true })
-            });
-          } else {
-            await fetch(apiBase + '/api/admin/products', {
-              method: 'POST',
-              headers,
-              body: JSON.stringify({ name: d.name, category: d.category, price, cost, buyPrice: cost, stock: 999, cashback: 0, active: true })
-            });
-          }
-        }
-        if (typeof showToast === 'function') showToast('✓ تم حفظ باقات الدولار ورأس مالها في البضاعة', 'success');
-        if (typeof loadAdminState === 'function') loadAdminState();
-      } catch (err) {
-        if (typeof showToast === 'function') showToast('تعذر الحفظ: ' + (err.message || ''), 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '💾 حفظ / تحديث في البضاعة';
-      }
-    };
-  }
-
-  const obs = new MutationObserver(() => setTimeout(renderDollarProductsBox, 100));
-  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(renderDollarProductsBox, 400);
-})();
-</script>
 <script id="rinawiV91ProfitAndRepairFix">
 (function() {
   if (window.__v91Loaded) return;
@@ -5107,6 +4974,164 @@
   const obs = new MutationObserver(() => setTimeout(tickV91, 80));
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(tickV91, 450);
+})();
+</script>
+<script id="rinawiV90DollarProducts">
+(function() {
+  if (window.__v92Loaded) return;
+  window.__v92Loaded = true;
+
+  const origFetch = window.fetch;
+  if (origFetch && !origFetch.__v92Wrapped) {
+    window.fetch = function(input, init) {
+      try {
+        const url = String(input && input.url ? input.url : input);
+        if (url.includes('/api/admin/') && init && init.headers) {
+          window.__v90AdminHeaders = init.headers;
+        }
+      } catch(e) {}
+      return origFetch.apply(this, arguments);
+    };
+    window.fetch.__v92Wrapped = true;
+  }
+
+  const ALFA_DOLLARS = [
+    { name: 'رصيد ألفا $1', category: 'ألفا', defaultPrice: 1.34, defaultCost: 1.00 },
+    { name: 'رصيد ألفا $2', category: 'ألفا', defaultPrice: 2.46, defaultCost: 2.00 },
+    { name: 'رصيد ألفا $3', category: 'ألفا', defaultPrice: 3.69, defaultCost: 3.00 }
+  ];
+  const TOUCH_DOLLARS = [
+    { name: 'رصيد تاتش $1', category: 'تاتش', defaultPrice: 1.34, defaultCost: 1.00 },
+    { name: 'رصيد تاتش $2', category: 'تاتش', defaultPrice: 2.46, defaultCost: 2.00 },
+    { name: 'رصيد تاتش $3', category: 'تاتش', defaultPrice: 3.69, defaultCost: 3.00 }
+  ];
+
+  function detectActiveInvProvider() {
+    const main = document.getElementById('appShell') || document.body;
+    if (!main.textContent.includes('إضافة منتج')) return null;
+    const btns = [...main.querySelectorAll('button')];
+    const activeBtn = btns.find(b => {
+      const t = (b.textContent || '').trim();
+      const cls = b.className || '';
+      const isActive = cls.includes('text-white') || cls.includes('bg-blue-700') || cls.includes('bg-blue-600') || cls.includes('bg-rose-600') || cls.includes('bg-red-600') || cls.includes('bg-sky-600');
+      return isActive && (t === 'ألفا' || t.includes('🔴 ألفا') || t === 'تاتش' || t.includes('🔵 تاتش'));
+    });
+    if (!activeBtn) return null;
+    const txt = activeBtn.textContent.trim();
+    if (txt.includes('ألفا')) return 'ألفا';
+    if (txt.includes('تاتش')) return 'تاتش';
+    return null;
+  }
+
+  function renderDollarProductsBox() {
+    const provider = detectActiveInvProvider();
+    const existingBox = document.getElementById('v90DollarBox');
+    if (!provider) {
+      if (existingBox) existingBox.remove();
+      return;
+    }
+    if (existingBox && existingBox.getAttribute('data-provider') === provider) return;
+    if (existingBox) existingBox.remove();
+
+    const main = document.getElementById('appShell') || document.body;
+    const tabBtn = [...main.querySelectorAll('button')].find(b => (b.textContent || '').includes(provider) && (b.className || '').includes('text-white'));
+    const anchorCard = tabBtn ? tabBtn.closest('.saas-card, .clean-card, .bg-white, div[class*="rounded-"]') : null;
+    if (!anchorCard || !anchorCard.parentElement) return;
+
+    const list = provider === 'ألفا' ? ALFA_DOLLARS : TOUCH_DOLLARS;
+    const prods = (window.__v89State && window.__v89State.products) ? window.__v89State.products : [];
+
+    const box = document.createElement('div');
+    box.id = 'v90DollarBox';
+    box.setAttribute('data-provider', provider);
+    box.className = 'saas-card p-4 my-3 border border-sky-200 bg-sky-50/40 text-right space-y-3';
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-black text-slate-900">${provider === 'ألفا' ? '🔴 دولارات ألفا ($1 / $2 / $3)' : '🔵 دولارات تاتش ($1 / $2 / $3)'} — رأس المال وسعر المبيع</h3>
+          <p class="text-[11px] text-slate-500">تعديل رأس المال وسعر المبيع لقسم ${provider} فقط</p>
+        </div>
+        <button type="button" id="v90SaveDollarsBtn" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-sm">
+          💾 حفظ ${provider} في البضاعة
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        ${list.map((d, i) => {
+          const ex = prods.find(p => String(p.name || '').trim() === d.name);
+          const curPrice = ex ? Number(ex.price ?? d.defaultPrice) : d.defaultPrice;
+          const curCost = ex ? Number(ex.costPrice ?? ex.cost ?? ex.buyPrice ?? d.defaultCost) : d.defaultCost;
+          return `
+            <div class="p-2.5 rounded-xl bg-white border ${ex ? 'border-emerald-200' : 'border-slate-200'} space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-slate-800">${d.name}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${ex ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${ex ? 'مضاف' : 'جديد'}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="block text-[10px] text-slate-500 font-bold">رأس المال ($)</label>
+                  <input id="v90Cost_${i}" type="number" step="0.01" min="0" value="${curCost}" class="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs font-num bg-slate-50" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-slate-500 font-bold">سعر المبيع ($)</label>
+                  <input id="v90Price_${i}" type="number" step="0.01" min="0" value="${curPrice}" class="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs font-num bg-white" />
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    anchorCard.parentElement.insertBefore(box, anchorCard.nextSibling);
+
+    document.getElementById('v90SaveDollarsBtn').onclick = async () => {
+      const btn = document.getElementById('v90SaveDollarsBtn');
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, window.__v90AdminHeaders || {});
+      const pin = localStorage.getItem('rinawi_admin_pin') || sessionStorage.getItem('rinawi_admin_pin') || '';
+      const tok = localStorage.getItem('rinawi_admin_session') || localStorage.getItem('rinawi_admin_token') || sessionStorage.getItem('rinawi_admin_session') || '';
+      if (!headers['X-Admin-Pin'] && !headers['x-admin-pin'] && pin) headers['X-Admin-Pin'] = pin;
+      if (!headers['X-Session-Token'] && !headers['x-session-token'] && tok) headers['X-Session-Token'] = tok;
+
+      const apiBase = (typeof API_BASE !== 'undefined' ? API_BASE : 'https://rinawi-kv.abdullahjaber1452003.workers.dev');
+      btn.disabled = true;
+      btn.textContent = 'جاري الحفظ...';
+      try {
+        const curProds = (window.__v89State && window.__v89State.products) ? window.__v89State.products : [];
+        for (let i = 0; i < list.length; i++) {
+          const d = list[i];
+          const cost = Math.max(0, Number(document.getElementById('v90Cost_' + i).value || 0));
+          const price = Math.max(0, Number(document.getElementById('v90Price_' + i).value || 0));
+          const ex = curProds.find(p => String(p.name || '').trim() === d.name);
+          const payload = { ...(ex || {}), name: d.name, category: d.category, price, cost, buyPrice: cost, costPrice: cost, stock: ex?.stock ?? 999, cashback: ex?.cashback ?? 0, active: true };
+          const r = (ex && ex.id)
+            ? await fetch(apiBase + '/api/admin/products/' + encodeURIComponent(ex.id), { method: 'PUT', headers, body: JSON.stringify(payload) })
+            : await fetch(apiBase + '/api/admin/products', { method: 'POST', headers, body: JSON.stringify(payload) });
+          if (!r.ok) {
+            const errJson = await r.json().catch(() => ({}));
+            throw new Error(errJson.error || ('HTTP ' + r.status));
+          }
+          const saved = await r.json().catch(() => null);
+          const savedProd = saved?.product || payload;
+          if (ex) Object.assign(ex, savedProd);
+          else curProds.push(savedProd);
+        }
+        if (typeof showToast === 'function') showToast('✓ تم حفظ دولارات ' + provider + ' وتحديث رأس المال بنجاح', 'success');
+        if (typeof loadAdminState === 'function') await loadAdminState(true);
+        const old = document.getElementById('v90DollarBox');
+        if (old) old.remove();
+        setTimeout(renderDollarProductsBox, 120);
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('تعذر الحفظ: ' + (err.message || 'تحقق من تسجيل الدخول'), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 حفظ ' + provider + ' في البضاعة';
+      }
+    };
+  }
+
+  document.addEventListener('click', () => setTimeout(renderDollarProductsBox, 120), true);
+  const obs = new MutationObserver(() => setTimeout(renderDollarProductsBox, 120));
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(renderDollarProductsBox, 400);
 })();
 </script>
 </body>
