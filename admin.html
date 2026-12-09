@@ -105,7 +105,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '86';
+    const APP_VERSION = '87';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
