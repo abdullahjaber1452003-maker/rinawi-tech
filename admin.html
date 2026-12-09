@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '103';
+    const APP_VERSION = '104';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4559,7 +4559,7 @@
 
     let repCur = 0, repPrev = 0;
     (st.repairs || []).forEach(r => {
-      const net = Math.max(0, Number(r.cost || r.price || 0)) - Math.max(0, Number(r.partCost || 0)) - Math.max(0, Number(r.deliveryCost || 0));
+      const net = Math.max(0, Number(r.estimatedCost ?? r.cost ?? r.price ?? r.totalCost ?? r.amount ?? 0)) - Math.max(0, Number(r.partCost || 0)) - Math.max(0, Number(r.deliveryCost || 0));
       const dt = r.deliveredAt || r.createdAt || r.date;
       if (isCur(dt)) repCur += net; else if (isPrev(dt)) repPrev += net;
     });
@@ -5016,7 +5016,7 @@
         const rd = new Date(r.deliveredAt || r.createdAt || r.date || 0);
         if (rd.getFullYear() === d.getFullYear() && rd.getMonth() === d.getMonth()) {
           const c = Math.max(0, Number(r.partCost || 0)) + Math.max(0, Number(r.deliveryCost || 0));
-          const rev = Math.max(0, Number(r.cost || r.price || 0));
+          const rev = Math.max(0, Number(r.estimatedCost ?? r.cost ?? r.price ?? r.totalCost ?? r.amount ?? 0));
           cst += c;
           pft += (rev - c);
         }
@@ -5120,7 +5120,7 @@
         const sameMonth = valid ? (rd.getFullYear() === d.getFullYear() && rd.getMonth() === d.getMonth()) : (i === 0);
         if (sameMonth) {
           const c = Math.max(0, Number(r.partCost || 0)) + Math.max(0, Number(r.deliveryCost || 0));
-          const rev = Math.max(0, Number(r.cost ?? r.price ?? r.total ?? 0));
+          const rev = Math.max(0, Number(r.estimatedCost ?? r.cost ?? r.price ?? r.totalCost ?? r.amount ?? 0));
           cst += c;
           pft += (rev - c);
           totRev += rev; totCost += c; totProfit += (rev - c);
@@ -5510,6 +5510,106 @@
   });
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(applyV103Sync, 500);
+})();
+</script>
+<script id="rinawiV104RepairGroup">
+(function() {
+  if (window.__v104Loaded) return;
+  window.__v104Loaded = true;
+
+  function getRepPrice(r) {
+    return Math.max(0, Number(r.estimatedCost ?? r.cost ?? r.price ?? r.totalCost ?? r.amount ?? 0));
+  }
+
+  function fixProfitBadgesAndGroup() {
+    const main = document.getElementById('appShell') || document.body;
+    if (!main.textContent.includes('أجهزة الصيانة')) return;
+
+    const reps = (window.__v94State && window.__v94State.repairs && window.__v94State.repairs.length)
+      ? window.__v94State.repairs
+      : ((typeof state !== 'undefined' && Array.isArray(state.repairs)) ? state.repairs : []);
+
+    const delBtns = [...main.querySelectorAll('button')].filter(b => b.textContent.trim() === 'حذف');
+    const repairCards = [];
+
+    delBtns.forEach(btn => {
+      const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
+      if (!card) return;
+      const txt = card.textContent || '';
+      if (!txt.includes('تم الاستلام') && !txt.includes('قيد الفحص') && !txt.includes('جاهز للتسليم') && !txt.includes('مسلّم')) return;
+
+      // Match exact repair (customerName + deviceName + price)
+      const rep = reps.find(r => {
+        const hasCust = !r.customerName || txt.includes(r.customerName);
+        const hasDev = r.deviceName && txt.includes(r.deviceName);
+        const p = getRepPrice(r);
+        const hasPrice = p === 0 || txt.includes('$' + p) || txt.includes(String(p) + '$');
+        return hasCust && hasDev && hasPrice;
+      }) || reps.find(r => r.customerName && txt.includes(r.customerName) && r.deviceName && txt.includes(r.deviceName));
+
+      // Remove old inaccurate badge & render accurate one
+      card.querySelectorAll('.v89-repair-profit-badge').forEach(x => x.remove());
+      if (rep) {
+        const pc = Math.max(0, Number(rep.partCost || 0));
+        const dc = Math.max(0, Number(rep.deliveryCost || 0));
+        let price = getRepPrice(rep);
+        if (price === 0) {
+          const m = txt.match(/(\d+(?:\.\d+)?)\s*\$|\$\s*(\d+(?:\.\d+)?)/);
+          if (m) price = Number(m[1] || m[2] || 0);
+        }
+        if (pc > 0 || dc > 0) {
+          const profit = price - pc - dc;
+          const badge = document.createElement('div');
+          badge.className = 'v89-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+          badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="${profit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
+          card.appendChild(badge);
+        }
+        repairCards.push({ card, rep, price });
+      }
+    });
+
+    // Group multiple active repairs for the SAME customer into one unified card
+    const byCust = new Map();
+    repairCards.forEach(item => {
+      if (item.card.closest('.v104-cust-group')) return;
+      if (!item.card.textContent.includes('تسليم + كاش باك')) return; // only active repairs
+      const key = String(item.rep.customerPhone || item.rep.customerName || '').trim().toLowerCase();
+      if (!key) return;
+      if (!byCust.has(key)) byCust.set(key, []);
+      byCust.get(key).push(item);
+    });
+
+    byCust.forEach((items) => {
+      if (items.length < 2) return;
+      const firstCard = items[0].card;
+      const parent = firstCard.parentElement;
+      if (!parent) return;
+
+      const totalCust = items.reduce((s, x) => s + x.price, 0);
+      const custName = items[0].rep.customerName || 'زبون';
+      const groupWrap = document.createElement('div');
+      groupWrap.className = 'v104-cust-group p-3 rounded-2xl border-2 border-blue-200 bg-blue-50/40 space-y-2';
+      groupWrap.innerHTML = `
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs font-black text-blue-900">👤 ${custName} — ${items.length} صيانات قيد العمل معاً</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-blue-700 text-white text-xs font-num font-bold">الإجمالي: $${totalCust.toFixed(2)}</span>
+        </div>
+      `;
+      parent.insertBefore(groupWrap, firstCard);
+      items.forEach(x => groupWrap.appendChild(x.card));
+    });
+  }
+
+  let __v104T = null;
+  const obs = new MutationObserver(() => {
+    clearTimeout(__v104T);
+    __v104T = setTimeout(() => {
+      obs.disconnect();
+      try { fixProfitBadgesAndGroup(); } finally { obs.observe(document.body, { childList: true, subtree: true }); }
+    }, 250);
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(fixProfitBadgesAndGroup, 550);
 })();
 </script>
 </body>
