@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '105';
+    const APP_VERSION = '106';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -5634,6 +5634,69 @@
   });
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(fixSubDaysUI, 400);
+})();
+</script>
+<script id="rinawiV106CompactDebts">
+(function() {
+  if (window.__v106Loaded) return;
+  window.__v106Loaded = true;
+
+  function collapseDebtCards() {
+    const main = document.getElementById('appShell') || document.body;
+    if (!main.textContent.includes('دفتر الديون') && !main.textContent.includes('الديون والعربين')) return;
+
+    const payBtns = [...main.querySelectorAll('button')].filter(b => {
+      const t = (b.textContent || '').trim();
+      return (t.includes('دفعة') || t.includes('تسديد') || t === 'دفع') && !b.closest('form');
+    });
+
+    payBtns.forEach(btn => {
+      const card = btn.closest('.saas-card, .clean-card, .bg-white.rounded-2xl, .bg-white.rounded-xl, div[class*="rounded-2xl"][class*="border"], div[class*="rounded-xl"][class*="border"]');
+      if (!card || card.dataset.v106Done) return;
+      if (card.querySelector('input[type="text"], input[type="number"], select')) return;
+
+      const kids = [...card.children].filter(ch => !ch.classList.contains('v106-toggle-bar'));
+      if (kids.length < 2) return;
+
+      const headerEl = kids[0];
+      const detailEls = kids.slice(1).filter(el => !el.contains(btn));
+      if (!detailEls.length) return;
+
+      card.dataset.v106Done = '1';
+      detailEls.forEach(el => {
+        el.classList.add('v106-debt-details', 'hidden');
+      });
+
+      headerEl.style.cursor = 'pointer';
+      const hint = document.createElement('div');
+      hint.className = 'v106-toggle-bar text-[11px] font-bold text-blue-700 mt-1.5 flex items-center justify-between cursor-pointer select-none pt-1 border-t border-slate-100';
+      hint.innerHTML = '<span>▾ اضغط هنا لعرض الخدمات المتدينة</span><span class="text-[10px] text-slate-400">مخفي</span>';
+      headerEl.parentElement.insertBefore(hint, detailEls[0]);
+
+      const toggleFn = (e) => {
+        if (e.target && e.target.closest && e.target.closest('button, a')) return;
+        const isNowHidden = detailEls[0].classList.contains('hidden');
+        detailEls.forEach(el => el.classList.toggle('hidden', !isNowHidden));
+        hint.innerHTML = isNowHidden
+          ? '<span>▴ إخفاء الخدمات</span><span class="text-[10px] text-blue-600">مفتوح</span>'
+          : '<span>▾ اضغط هنا لعرض الخدمات المتدينة</span><span class="text-[10px] text-slate-400">مخفي</span>';
+      };
+
+      headerEl.addEventListener('click', toggleFn);
+      hint.addEventListener('click', toggleFn);
+    });
+  }
+
+  let __v106T = null;
+  const obs = new MutationObserver(() => {
+    clearTimeout(__v106T);
+    __v106T = setTimeout(() => {
+      obs.disconnect();
+      try { collapseDebtCards(); } finally { obs.observe(document.body, { childList: true, subtree: true }); }
+    }, 200);
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(collapseDebtCards, 450);
 })();
 </script>
 </body>
