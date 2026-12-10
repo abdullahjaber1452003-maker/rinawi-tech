@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v113';
+  var CUR = 'v114';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -225,7 +225,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '109';
+    const APP_VERSION = '114';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4671,7 +4671,7 @@
     box.className = 'mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-right';
     box.innerHTML = `
       <div class="text-[11px] font-black text-slate-700">أقسام وأعطال إضافية لنفس الجهاز:</div>
-      <div class="flex flex-wrap gap-1.5">${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c => `<button type="button" data-v113-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700">${c}</button>`).join('')}</div>
+      <div class="flex flex-wrap gap-1.5">${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c => `<button type="button" data-v114-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700">${c}</button>`).join('')}</div>
       <div class="flex gap-1.5">
         <input id="v89ExtraIssueTitle" type="text" placeholder="عطل إضافي (مثال: تبديل بطارية)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
         <input id="v89ExtraIssuePrice" type="number" step="0.01" min="0" placeholder="$" class="w-20 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num" />
@@ -4689,8 +4689,8 @@
       const tot = Number(costIn?.value || 0), pc = Number(document.getElementById('v89PartCost')?.value || 0), dc = Number(document.getElementById('v89DeliveryCost')?.value || 0);
       document.getElementById('v89ProfitPreview').innerHTML = `الإجمالي للزبون: <b class="font-num">$${tot.toFixed(2)}</b> • التكلفة المخفية: <b class="font-num text-rose-700">$${(pc+dc).toFixed(2)}</b> • صافي الربح: <b class="font-num">$${(tot-pc-dc).toFixed(2)}</b>`;
     };
-    box.querySelectorAll('[data-v113-cat]').forEach(ch => ch.onclick = () => {
-      const c = ch.getAttribute('data-v113-cat'), i = window.__v94PendingRepairCats.indexOf(c);
+    box.querySelectorAll('[data-v114-cat]').forEach(ch => ch.onclick = () => {
+      const c = ch.getAttribute('data-v114-cat'), i = window.__v94PendingRepairCats.indexOf(c);
       if (i >= 0) { window.__v94PendingRepairCats.splice(i, 1); ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700'; }
       else { window.__v94PendingRepairCats.push(c); ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-600 bg-blue-600 text-white'; }
     });
@@ -4744,7 +4744,7 @@
     document.querySelectorAll('button').forEach(btn => {
       if (btn.textContent.trim() !== 'حذف') return;
       const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
-      if (!card || card.querySelector('.v113-repair-profit-badge')) return;
+      if (!card || card.querySelector('.v114-repair-profit-badge')) return;
       const txt = card.textContent || '';
       if (!txt.includes('تم الاستلام') && !txt.includes('قيد الفحص') && !txt.includes('جاهز للتسليم') && !txt.includes('مسلّم')) return;
       const rep = reps.find(r => r.deviceName && txt.includes(r.deviceName) && (!r.customerName || txt.includes(r.customerName)));
@@ -4752,7 +4752,7 @@
       const pc = Number(rep.partCost || 0), dc = Number(rep.deliveryCost || 0), price = Number(rep.cost || rep.price || 0);
       if (pc > 0 || dc > 0) {
         const badge = document.createElement('div');
-        badge.className = 'v113-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+        badge.className = 'v114-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
         badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${(price-pc-dc).toFixed(2)}</b></span>`;
         card.appendChild(badge);
       }
@@ -4860,11 +4860,11 @@
 
     const rows = [...main.querySelectorAll('tr, .saas-card div[class*="border"], .clean-card div[class*="border"]')].filter(el => {
       const t = el.textContent || '';
-      return t.includes('$') && !el.querySelector('canvas') && !el.id?.includes('v113') && el.children.length >= 2 && el.children.length <= 8;
+      return t.includes('$') && !el.querySelector('canvas') && !el.id?.includes('v114') && el.children.length >= 2 && el.children.length <= 8;
     });
 
     rows.forEach(row => {
-      if (row.querySelector('.v113-sale-cust-badge')) return;
+      if (row.querySelector('.v114-sale-cust-badge')) return;
       const rTxt = row.textContent || '';
       const tx = txs.find(t => { if (t.id && __v109UsedTx.has(t.id)) return false;
         const amtStr = Number(t.amount || 0).toFixed(2);
@@ -4879,15 +4879,15 @@
       const cPhone = tx.customerPhone || c?.phone || '';
 
       const bar = document.createElement('div');
-      bar.className = 'v113-sale-cust-badge flex items-center gap-2 mt-1 flex-wrap';
+      bar.className = 'v114-sale-cust-badge flex items-center gap-2 mt-1 flex-wrap';
       bar.innerHTML = `
         <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold">👤 ${cName}${cPhone ? ' • ' + cPhone : ''}</span>
-        ${tx.id ? `<button type="button" class="v113-del-tx px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🗑️ حذف</button>` : ''}
+        ${tx.id ? `<button type="button" class="v114-del-tx px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🗑️ حذف</button>` : ''}
       `;
       const targetCell = row.tagName === 'TR' ? (row.querySelector('td') || row) : row;
       targetCell.appendChild(bar);
 
-      const delBtn = bar.querySelector('.v113-del-tx');
+      const delBtn = bar.querySelector('.v114-del-tx');
       if (delBtn) {
         delBtn.onclick = async (e) => {
           e.stopPropagation();
@@ -5013,7 +5013,7 @@
       if (innerItems.length >= 2) {
         c.dataset.v98Compact = '1';
         const bodyWrap = document.createElement('div');
-        bodyWrap.className = 'v113-debt-details hidden mt-2 pt-2 border-t border-slate-100 space-y-1.5';
+        bodyWrap.className = 'v114-debt-details hidden mt-2 pt-2 border-t border-slate-100 space-y-1.5';
         innerItems.slice(1).forEach(el => bodyWrap.appendChild(el));
         c.appendChild(bodyWrap);
         const toggleHint = document.createElement('div');
@@ -5254,7 +5254,7 @@
       wrap.className = 'col-span-full flex flex-wrap items-center gap-1.5 py-1';
       const cats = ['شاشات', 'بطاريات', 'شحن ومداخل', 'سوفتوير', 'لابتوب', 'أخرى'];
       wrap.innerHTML = `<span class="text-[11px] font-black text-slate-600 ml-1">القسم:</span>` +
-        cats.map(c => `<button type="button" data-v113-cat="${c}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${catSelect.value === c ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50'}">${c}</button>`).join('');
+        cats.map(c => `<button type="button" data-v114-cat="${c}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${catSelect.value === c ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50'}">${c}</button>`).join('');
       catSelect.parentElement.insertBefore(wrap, catSelect);
 
       window.__v94PendingRepairCats = window.__v94PendingRepairCats || [];
@@ -5262,9 +5262,9 @@
         window.__v94PendingRepairCats = [catSelect.value];
       }
 
-      wrap.querySelectorAll('[data-v113-cat]').forEach(btn => {
+      wrap.querySelectorAll('[data-v114-cat]').forEach(btn => {
         btn.onclick = () => {
-          const c = btn.getAttribute('data-v113-cat');
+          const c = btn.getAttribute('data-v114-cat');
           const list = window.__v94PendingRepairCats || [];
           const idx = list.indexOf(c);
           if (idx >= 0 && list.length > 1) {
@@ -5289,7 +5289,7 @@
       extraBox.dataset.v101Cleaned = '1';
       [...extraBox.children].forEach(ch => {
         const t = ch.textContent || '';
-        if (t.includes('أقسام وأعطال إضافية') || ch.querySelector('#v89ExtraIssueTitle') || ch.id === 'v89IssuesList' || ch.querySelector('[data-v113-cat]')) {
+        if (t.includes('أقسام وأعطال إضافية') || ch.querySelector('#v89ExtraIssueTitle') || ch.id === 'v89IssuesList' || ch.querySelector('[data-v114-cat]')) {
           ch.style.display = 'none';
         }
       });
@@ -5388,24 +5388,24 @@
           <div class="col-span-12 sm:col-span-3 text-xs font-black text-blue-900">🔧 ${c}</div>
           <div class="col-span-4 sm:col-span-3">
             <label class="block text-[10px] font-bold text-slate-600">على الزبون ($)</label>
-            <input type="number" step="0.01" min="0" data-v113-cat="${c}" data-v113-field="cust" value="${cur.cust}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-blue-200 text-xs font-num" />
+            <input type="number" step="0.01" min="0" data-v114-cat="${c}" data-v114-field="cust" value="${cur.cust}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-blue-200 text-xs font-num" />
           </div>
           <div class="col-span-4 sm:col-span-3">
             <label class="block text-[10px] font-bold text-rose-700">علينا / قطعة ($)</label>
-            <input type="number" step="0.01" min="0" data-v113-cat="${c}" data-v113-field="part" value="${cur.part}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
+            <input type="number" step="0.01" min="0" data-v114-cat="${c}" data-v114-field="part" value="${cur.part}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
           </div>
           <div class="col-span-4 sm:col-span-3">
             <label class="block text-[10px] font-bold text-rose-700">ديليفري ($)</label>
-            <input type="number" step="0.01" min="0" data-v113-cat="${c}" data-v113-field="deliv" value="${cur.deliv}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
+            <input type="number" step="0.01" min="0" data-v114-cat="${c}" data-v114-field="deliv" value="${cur.deliv}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
           </div>
         </div>
       `;
     }).join('');
 
-    rowsBox.querySelectorAll('input[data-v113-cat]').forEach(inp => {
+    rowsBox.querySelectorAll('input[data-v114-cat]').forEach(inp => {
       inp.addEventListener('input', () => {
-        const c = inp.getAttribute('data-v113-cat');
-        const f = inp.getAttribute('data-v113-field');
+        const c = inp.getAttribute('data-v114-cat');
+        const f = inp.getAttribute('data-v114-field');
         window.__v102CatPricing[c] = window.__v102CatPricing[c] || { cust: '', part: '', deliv: '' };
         window.__v102CatPricing[c][f] = inp.value;
         syncTotalsFromPerCat(card);
@@ -5528,7 +5528,7 @@
     if (e.target && e.target.dataset && e.target.dataset.v102Cat) applyV103Sync();
   }, true);
   document.addEventListener('click', (e) => {
-    if (e.target && e.target.closest && e.target.closest('[data-v113-cat]')) setTimeout(applyV103Sync, 60);
+    if (e.target && e.target.closest && e.target.closest('[data-v114-cat]')) setTimeout(applyV103Sync, 60);
   }, true);
 
   let __v103T = null;
@@ -5579,7 +5579,7 @@
       }) || reps.find(r => r.customerName && txt.includes(r.customerName) && r.deviceName && txt.includes(r.deviceName));
 
       // Remove old inaccurate badge & render accurate one
-      card.querySelectorAll('.v113-repair-profit-badge').forEach(x => x.remove());
+      card.querySelectorAll('.v114-repair-profit-badge').forEach(x => x.remove());
       if (rep) {
         const pc = Math.max(0, Number(rep.partCost || 0));
         const dc = Math.max(0, Number(rep.deliveryCost || 0));
@@ -5591,7 +5591,7 @@
         if (pc > 0 || dc > 0) {
           const profit = price - pc - dc;
           const badge = document.createElement('div');
-          badge.className = 'v113-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+          badge.className = 'v114-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
           badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="${profit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
           card.appendChild(badge);
         }
@@ -5602,7 +5602,7 @@
     // Group multiple active repairs for the SAME customer into one unified card
     const byCust = new Map();
     repairCards.forEach(item => {
-      if (item.card.closest('.v113-cust-group')) return;
+      if (item.card.closest('.v114-cust-group')) return;
       if (!item.card.textContent.includes('تسليم + كاش باك')) return; // only active repairs
       const key = String(item.rep.customerPhone || item.rep.customerName || '').trim().toLowerCase();
       if (!key) return;
@@ -5619,7 +5619,7 @@
       const totalCust = items.reduce((s, x) => s + x.price, 0);
       const custName = items[0].rep.customerName || 'زبون';
       const groupWrap = document.createElement('div');
-      groupWrap.className = 'v113-cust-group p-3 rounded-2xl border-2 border-blue-200 bg-blue-50/40 space-y-2';
+      groupWrap.className = 'v114-cust-group p-3 rounded-2xl border-2 border-blue-200 bg-blue-50/40 space-y-2';
       groupWrap.innerHTML = `
         <div class="flex items-center justify-between px-1">
           <span class="text-xs font-black text-blue-900">👤 ${custName} — ${items.length} صيانات قيد العمل معاً</span>
@@ -5700,7 +5700,7 @@
       const card = findCustomerCard(btn);
       if (!card || card.dataset.v108Done) return;
 
-      const kids = [...card.children].filter(ch => !ch.classList.contains('v113-toggle-bar'));
+      const kids = [...card.children].filter(ch => !ch.classList.contains('v114-toggle-bar'));
       if (kids.length < 2) return;
 
       const headerEl = kids[0];
@@ -5711,7 +5711,7 @@
 
       headerEl.style.cursor = 'pointer';
       const hint = document.createElement('div');
-      hint.className = 'v113-toggle-bar text-[11px] font-bold text-blue-700 mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between cursor-pointer select-none';
+      hint.className = 'v114-toggle-bar text-[11px] font-bold text-blue-700 mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between cursor-pointer select-none';
       hint.innerHTML = '<span>▾ اضغط لعرض الخدمات المتدينة</span><span class="text-[10px] text-slate-400">مخفي</span>';
       card.insertBefore(hint, detailEls[0]);
 
@@ -5911,7 +5911,7 @@
   border: 1px solid #e2e8f0;
   border-radius: 12px;
 }
-.v113-qbtn {
+.v114-qbtn {
   padding: 7px 12px;
   border-radius: 9px;
   border: 1px solid #cbd5e1;
@@ -5920,7 +5920,7 @@
   font-size: 13px;
   cursor: pointer;
 }
-.v113-qbtn:hover { background: #eff6ff; border-color: #3b82f6; }
+.v114-qbtn:hover { background: #eff6ff; border-color: #3b82f6; }
 </style>
 <script>
 (function(){
@@ -6029,16 +6029,16 @@
         bar.id = 'v113CashierQuickBar';
         bar.innerHTML =
           '<span style="width:100%;font-size:12px;font-weight:800;color:#475569;">⚡ إضافة سريعة للفاتورة (ألفا / تاتش / يوشير 1323):</span>' +
-          '<button type="button" class="v113-qbtn" data-qitem="تشريج ألفا 1$" data-qprice="1.5">🔴 ألفا 1$</button>' +
-          '<button type="button" class="v113-qbtn" data-qitem="تشريج ألفا 2$" data-qprice="2.5">🔴 ألفا 2$</button>' +
-          '<button type="button" class="v113-qbtn" data-qitem="تشريج ألفا 3$" data-qprice="3.5">🔴 ألفا 3$</button>' +
-          '<button type="button" class="v113-qbtn" data-qitem="تشريج تاتش 1$" data-qprice="1.5">🔵 تاتش 1$</button>' +
-          '<button type="button" class="v113-qbtn" data-qitem="تشريج تاتش 2$" data-qprice="2.5">🔵 تاتش 2$</button>' +
-          '<button type="button" class="v113-qbtn" data-qitem="تشريج تاتش 3$" data-qprice="3.5">🔵 تاتش 3$</button>' +
-          '<button type="button" class="v113-qbtn" data-qitem="اشتراك Ushare 11GB (1323)" data-qprice="13.5">📡 يوشير 11GB</button>' +
-          '<button type="button" class="v113-qbtn" data-qitem="اشتراك Ushare 22GB (1323)" data-qprice="20">📡 يوشير 22GB</button>';
+          '<button type="button" class="v114-qbtn" data-qitem="تشريج ألفا 1$" data-qprice="1.5">🔴 ألفا 1$</button>' +
+          '<button type="button" class="v114-qbtn" data-qitem="تشريج ألفا 2$" data-qprice="2.5">🔴 ألفا 2$</button>' +
+          '<button type="button" class="v114-qbtn" data-qitem="تشريج ألفا 3$" data-qprice="3.5">🔴 ألفا 3$</button>' +
+          '<button type="button" class="v114-qbtn" data-qitem="تشريج تاتش 1$" data-qprice="1.5">🔵 تاتش 1$</button>' +
+          '<button type="button" class="v114-qbtn" data-qitem="تشريج تاتش 2$" data-qprice="2.5">🔵 تاتش 2$</button>' +
+          '<button type="button" class="v114-qbtn" data-qitem="تشريج تاتش 3$" data-qprice="3.5">🔵 تاتش 3$</button>' +
+          '<button type="button" class="v114-qbtn" data-qitem="اشتراك Ushare 11GB (1323)" data-qprice="13.5">📡 يوشير 11GB</button>' +
+          '<button type="button" class="v114-qbtn" data-qitem="اشتراك Ushare 22GB (1323)" data-qprice="20">📡 يوشير 22GB</button>';
         box.prepend(bar);
-        bar.querySelectorAll('.v113-qbtn').forEach(function(btn){
+        bar.querySelectorAll('.v114-qbtn').forEach(function(btn){
           btn.onclick = function(){
             var name = btn.getAttribute('data-qitem');
             var price = btn.getAttribute('data-qprice');
