@@ -442,7 +442,7 @@
       <div class="text-[11px] font-black text-slate-700">أقسام وأعطال إضافية لنفس الجهاز (اختياري):</div>
       <div id="v89CatChips" class="flex flex-wrap gap-1.5">
         ${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c =>
-          `<button type="button" data-v89-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
+          `<button type="button" data-v112-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
         ).join('')}
       </div>
       <div class="flex gap-1.5 items-center">
@@ -465,9 +465,9 @@
     `;
     addBtn.parentElement.insertBefore(box, addBtn);
 
-    box.querySelectorAll('[data-v89-cat]').forEach(ch => {
+    box.querySelectorAll('[data-v112-cat]').forEach(ch => {
       ch.addEventListener('click', () => {
-        const c = ch.getAttribute('data-v89-cat');
+        const c = ch.getAttribute('data-v112-cat');
         const idx = window.__v89PendingRepairCats.indexOf(c);
         if (idx >= 0) {
           window.__v89PendingRepairCats.splice(idx, 1);
@@ -531,12 +531,12 @@
           <span class="font-bold text-slate-800">${it.name}</span>
           <div class="flex items-center gap-2">
             <span class="font-num font-bold text-emerald-700">$${Number(it.price).toFixed(2)}</span>
-            <button type="button" data-v89-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
+            <button type="button" data-v112-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
           </div>
         </div>`
       ).join('');
-      listEl.querySelectorAll('[data-v89-rm-inv]').forEach(b => {
-        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v89-rm-inv')), 1); syncInvTotals(); };
+      listEl.querySelectorAll('[data-v112-rm-inv]').forEach(b => {
+        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v112-rm-inv')), 1); syncInvTotals(); };
       });
       if (window.__v89InvoiceItems.length > 0) {
         const sum = window.__v89InvoiceItems.reduce((s, x) => s + Number(x.price || 0), 0);
@@ -616,7 +616,7 @@
     document.querySelectorAll('button').forEach(btn => {
       if (!btn.textContent.includes('تسليم + كاش باك')) return;
       const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
-      if (!card || card.querySelector('.v89-repair-profit-badge')) return;
+      if (!card || card.querySelector('.v112-repair-profit-badge')) return;
       const txt = card.textContent || '';
       const rep = reps.find(r => r.deviceName && txt.includes(r.deviceName) && (!r.customerName || txt.includes(r.customerName)));
       if (!rep) return;
@@ -626,7 +626,7 @@
       if (pc > 0 || dc > 0) {
         const profit = price - pc - dc;
         const badge = document.createElement('div');
-        badge.className = 'v89-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+        badge.className = 'v112-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
         badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
         card.appendChild(badge);
       }
