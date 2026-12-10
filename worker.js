@@ -1727,7 +1727,21 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
       const p121 = String(b121.customerPhone || '').replace(/\D/g, '');
       if (p121 && env.WASENDER_TOKEN) {
         const to121 = p121.startsWith('961') ? p121 : '961' + p121.replace(/^0+/, '');
-        const msg121 = `🧾 *فاتورة من ريناوي تك (مسجّلة كـ دين)*\nمرحباً ${b121.customerName || ''}\n• البند: ${b121.description || 'مشتريات'}\n• المبلغ المضاف على حسابك: ${Number(b121.amount || 0).toFixed(2)}\nشكراً لتعاملكم معنا.`;
+        const rate = Number(b121.lbpRate || (db.settings && db.settings.lbpRate) || 89500) || 89500;
+        const desc = String(b121.description || 'مشتريات').trim();
+        const remUsd = Math.max(0, Number(b121.amount || 0));
+        const paidUsd = Math.max(0, Number(b121.paidAmount || 0));
+        const totUsd = Math.max(0, Number(b121.totalAmount || (remUsd + paidUsd)));
+        const isLbpPay = String(b121.paidCurrency || '').toUpperCase() === 'LBP' || Number(b121.paidLbp || 0) > 0;
+        let payLines = '';
+        if (isLbpPay) {
+          const paidLbpVal = Math.round(Number(b121.paidLbp) || (paidUsd * rate));
+          const remLbp = Math.max(0, Math.round(totUsd * rate - paidLbpVal));
+          payLines = `• إجمالي الفاتورة: $${totUsd.toFixed(2)} (${Math.round(totUsd * rate).toLocaleString('en-US')} ل.ل.)\n• المدفوع: ${paidLbpVal.toLocaleString('en-US')} ل.ل.\n• المتبقي كدين: ${remLbp.toLocaleString('en-US')} ل.ل.`;
+        } else {
+          payLines = `• إجمالي الفاتورة: $${totUsd.toFixed(2)}` + (paidUsd > 0 ? `\n• المدفوع: $${paidUsd.toFixed(2)}` : '') + `\n• المتبقي كدين: $${remUsd.toFixed(2)}`;
+        }
+        const msg121 = `🧾 *فاتورة من ريناوي تك (مسجّلة كـ دين)*\nمرحباً ${b121.customerName || ''}\n• الخدمة/المنتج: ${desc}\n${payLines}\nشكراً لتعاملكم معنا.`;
         await fetch('https://www.wasenderapi.com/api/send-message', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + env.WASENDER_TOKEN, 'Content-Type': 'application/json' },
@@ -1805,7 +1819,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           };
           db.subscriptions.unshift(sub);
 
-          if (body.recordSale !== false && price > 0) {
+          if (body.recordSale !== false && !body.isDebt && price > 0) {
             db.sales.unshift({
               id: 'SAL-' + Date.now(),
               productId: '',
@@ -1827,7 +1841,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
             : `تم تفعيل اشتراكك في ${planName} بنجاح — صالح حتى ${expiresAt}`;
           /*__v81UshareCashback*/
           let subCashback = 0;
-          if (cust && price > 0) {
+          if (cust && price > 0 && !body.skipCashback && !body.isDebt) {
             const matchedProd = (db.products || []).find(p => String(p.name || '').trim().toLowerCase() === planName.toLowerCase());
             if (matchedProd && Number(matchedProd.cashback) > 0) {
               subCashback = Number(Number(matchedProd.cashback).toFixed(2));
@@ -1843,7 +1857,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           }
           pushNotification(db, phone, `تم تفعيل اشتراكك: ${planName}`, msgBody + (subCashback > 0 ? ` • +${subCashback.toFixed(2)} كاش باك` : ''), 'promo');
           await saveDB(env, db);
-          if (cust) { try { await sendLoyaltyWa(env, db, cust, `اشتراك يوشير: ${planName}` + (activationCode ? ` (كود ${smsTo}: ${activationCode})` : ''), price, subCashback, false); } catch {} }
+          if (cust && !body.skipWa && !body.isDebt) { try { await sendLoyaltyWa(env, db, cust, `اشتراك يوشير: ${planName}` + (activationCode ? ` (كود ${smsTo}: ${activationCode})` : ''), price, subCashback, false); } catch {} }
           return json({ ok: true, subscription: sub });
         }
 

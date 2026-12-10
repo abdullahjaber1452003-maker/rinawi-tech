@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v132';
+  var CUR = 'v133';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -135,7 +135,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-9 h-9 rounded-xl border border-slate-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v130</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v133</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -199,7 +199,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL, DEFAULT_WHATSAPP: '96171906604' };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '132';
+    const APP_VERSION = '133';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1324,9 +1324,7 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
       const showRef = ui.showReferralBtn !== false;
       const activeReps = (ui.showTopRepair !== false) ? (state.data.repairs || []).filter(r => !r.delivered) : [];
 
-      const topRepairBanner = activeReps.length ? `
-        <div class="space-y-2.5">
-          ${activeReps.map(r => `
+      const renderRepairCard = (r) => `
             <div class="clean-card rounded-2xl p-3.5 sm:p-4 border-r-4 border-r-blue-600 bg-gradient-to-l from-sky-50/70 to-white space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
@@ -1354,47 +1352,78 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
                 <button type="button" data-quick="repairs" class="q-btn shrink-0 font-bold text-blue-700 hover:underline">التفاصيل ←</button>
               </div>
             </div>
-          `).join('')}
+      `;
+
+      const topRepairBanner = activeReps.length ? `
+        <div class="clean-card rounded-2xl p-3 sm:p-3.5 border-r-4 border-r-blue-600 bg-gradient-to-l from-sky-50/70 to-white space-y-2.5">
+          ${activeReps.length > 1 ? `
+            <button type="button" id="topRepairsToggleBtn" class="w-full flex items-center justify-between gap-2 text-right">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-blue-700 text-white">🔧 لديك ${activeReps.length} أجهزة قيد الصيانة</span>
+                </div>
+                <div class="text-xs font-bold text-slate-700 truncate mt-1">${escapeHtml(activeReps[0].deviceName)} — ${escapeHtml(REPAIR_STAGES[activeReps[0].stageIndex] || REPAIR_STAGES[0])}</div>
+              </div>
+              <span class="shrink-0 px-2.5 py-1 rounded-xl bg-blue-50 text-blue-700 text-[11px] font-black border border-blue-200">عرض الكل ▾</span>
+            </button>
+            <div id="topRepairsList" class="hidden space-y-2.5 pt-2 border-t border-slate-200/80">
+              ${activeReps.map(renderRepairCard).join('')}
+            </div>
+          ` : renderRepairCard(activeReps[0])}
         </div>
       ` : '';
 
-      const mySubs = state.data.subscriptions || [];
+      const mySubs = [...(state.data.subscriptions || [])].sort((a, b) => {
+        const ta = Number(a.expiresAtTs) || new Date(a.expiresAt + 'T23:59:59').getTime() || 0;
+        const tb = Number(b.expiresAtTs) || new Date(b.expiresAt + 'T23:59:59').getTime() || 0;
+        return ta - tb;
+      });
+      const renderSubCard = (s) => {
+        const targetTs = Number(s.expiresAtTs) || new Date(s.expiresAt + 'T23:59:59').getTime();
+        const left = Math.ceil((targetTs - Date.now()) / 86400000);
+        const expiring = left <= 1;
+        const smsTarget = s.smsTo || '1323';
+        return `
+          <div class="clean-card rounded-2xl p-4 border-r-4 ${expiring ? 'border-r-rose-600 bg-rose-50/70' : 'border-r-sky-600 bg-gradient-to-l from-sky-50/60 to-white'} space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs sm:text-sm font-black text-slate-900">📡 ${escapeHtml(s.planName)}</div>
+                <div class="text-[11px] text-slate-500 font-num">ينتهي بتاريخ: <strong>${escapeHtml(s.expiresAt)}</strong></div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-black ${expiring ? 'bg-rose-600 text-white animate-pulse' : 'bg-emerald-100 text-emerald-700'}">
+                ${left < 0 ? 'منتهي!' : left === 0 ? 'ينتهي اليوم!' : left === 1 ? '⏰ ينتهي غداً!' : `متبقي ${left} يوم`}
+              </span>
+            </div>
+            ${s.activationCode ? `
+              <div class="p-2.5 rounded-xl bg-white border border-sky-200 flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs">
+                  <span class="text-slate-500 font-bold">لتفعيل الخدمة أرسل إلى <strong class="font-num text-blue-700">${escapeHtml(smsTarget)}</strong>:</span>
+                  <div class="font-num text-sm font-black text-slate-900 mt-0.5">${escapeHtml(s.activationCode)}</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <a href="sms:${encodeURIComponent(smsTarget)}?&body=${encodeURIComponent(s.activationCode)}" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white text-[11px] font-black">📩 إرسال لـ ${escapeHtml(smsTarget)}</a>
+                  <button type="button" data-copy-code="${escapeHtml(s.activationCode)}" class="copy-ushare-btn px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">نسخ</button>
+                </div>
+              </div>
+            ` : ''}
+            ${expiring ? `
+              <button type="button" data-renew-plan="${escapeHtml(s.planName)}" data-renew-price="${Number(s.price) || 0}" class="cust-renew-ushare-btn w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm">🔄 تجديد الاشتراك الشهري الآن</button>
+            ` : ''}
+          </div>
+        `;
+      };
       const ushareCardHtml = mySubs.length ? `
         <div id="ushareSubCard" class="space-y-2.5">
-          ${mySubs.map(s => {
-            const targetTs = Number(s.expiresAtTs) || new Date(s.expiresAt + 'T23:59:59').getTime();
-            const left = Math.ceil((targetTs - Date.now()) / 86400000);
-            const expiring = left <= 1;
-            const smsTarget = s.smsTo || '1323';
-            return `
-              <div class="clean-card rounded-2xl p-4 border-r-4 ${expiring ? 'border-r-rose-600 bg-rose-50/70' : 'border-r-sky-600 bg-gradient-to-l from-sky-50/60 to-white'} space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div>
-                    <div class="text-xs sm:text-sm font-black text-slate-900">📡 ${escapeHtml(s.planName)}</div>
-                    <div class="text-[11px] text-slate-500 font-num">ينتهي بتاريخ: <strong>${escapeHtml(s.expiresAt)}</strong></div>
-                  </div>
-                  <span class="px-2.5 py-1 rounded-full text-[11px] font-black ${expiring ? 'bg-rose-600 text-white animate-pulse' : 'bg-emerald-100 text-emerald-700'}">
-                    ${left < 0 ? 'منتهي!' : left === 0 ? 'ينتهي اليوم!' : left === 1 ? '⏰ ينتهي غداً!' : `متبقي ${left} يوم`}
-                  </span>
-                </div>
-                ${s.activationCode ? `
-                  <div class="p-2.5 rounded-xl bg-white border border-sky-200 flex flex-wrap items-center justify-between gap-2">
-                    <div class="text-xs">
-                      <span class="text-slate-500 font-bold">لتفعيل الخدمة أرسل إلى <strong class="font-num text-blue-700">${escapeHtml(smsTarget)}</strong>:</span>
-                      <div class="font-num text-sm font-black text-slate-900 mt-0.5">${escapeHtml(s.activationCode)}</div>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                      <a href="sms:${encodeURIComponent(smsTarget)}?&body=${encodeURIComponent(s.activationCode)}" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white text-[11px] font-black">📩 إرسال لـ ${escapeHtml(smsTarget)}</a>
-                      <button type="button" data-copy-code="${escapeHtml(s.activationCode)}" class="copy-ushare-btn px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold">نسخ</button>
-                    </div>
-                  </div>
-                ` : ''}
-                ${expiring ? `
-                  <button type="button" data-renew-plan="${escapeHtml(s.planName)}" data-renew-price="${Number(s.price) || 0}" class="cust-renew-ushare-btn w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm">🔄 تجديد الاشتراك الشهري الآن</button>
-                ` : ''}
-              </div>
-            `;
-          }).join('')}
+          ${renderSubCard(mySubs[0])}
+          ${mySubs.length > 1 ? `
+            <button type="button" id="topSubsToggleBtn" class="w-full py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-black flex items-center justify-between">
+              <span>📡 خدمات واشتراكات أخرى (${mySubs.length - 1})</span>
+              <span>عرض الكل ▾</span>
+            </button>
+            <div id="topSubsExtra" class="hidden space-y-2.5">
+              ${mySubs.slice(1).map(renderSubCard).join('')}
+            </div>
+          ` : ''}
         </div>
       ` : '';
 
@@ -2507,6 +2536,12 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
         document.getElementById('guestBackStoreBtn')?.addEventListener('click', () => { state.tab = 'card'; renderApp(); });
       } else if (state.tab === 'card' || state.tab === 'store') {
         main.innerHTML = renderPwaPromptsHtml() + (loggedIn ? renderCardTab(state.data.customer) : renderGuestHomeTab());
+        document.getElementById('topRepairsToggleBtn')?.addEventListener('click', () => {
+          document.getElementById('topRepairsList')?.classList.toggle('hidden');
+        });
+        document.getElementById('topSubsToggleBtn')?.addEventListener('click', () => {
+          document.getElementById('topSubsExtra')?.classList.toggle('hidden');
+        });
         document.getElementById('guestOpenAuthCardBtn')?.addEventListener('click', () => openAuthModal());
         document.getElementById('whishTopupBtn')?.addEventListener('click', () => {
           const whish = state.data.settings?.whishNumber || '76426252';

@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v132';
+  var CUR = 'v133';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -97,7 +97,7 @@
       pin: sessionStorage.getItem(PIN_KEY) || '',
       staffName: '', db: null, tab: 'pos', currency: 'USD',
       selectedCustomer: null, custQuery: '', prodQuery: '',
-      invoiceItems: [], payMethod: 'cash', debtPaidUsd: '', debtSearch: '', repairSearch: ''
+      invoiceItems: [], payMethod: 'cash', debtPaidUsd: '', debtPaidCurrency: 'USD', debtPaidLbp: '', debtSearch: '', repairSearch: ''
     };
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const pDec = v => { const n = Number(String(v ?? '').replace(',', '.').trim()); return Number.isFinite(n) ? n : 0; };
@@ -412,6 +412,8 @@
       };
       dUsdEl?.addEventListener('input', e => {
         state.debtPaidUsd = e.target.value;
+        state.debtPaidCurrency = 'USD';
+        state.debtPaidLbp = '';
         const u = Math.max(0, pDec(state.debtPaidUsd));
         if (dLbpEl) dLbpEl.value = u > 0 ? Math.round(u * rate()) : '';
         refreshDebtRem();
@@ -420,6 +422,8 @@
         const l = Math.max(0, pDec(e.target.value));
         const u = l > 0 ? (l / rate()).toFixed(2) : '';
         state.debtPaidUsd = u;
+        state.debtPaidCurrency = l > 0 ? 'LBP' : 'USD';
+        state.debtPaidLbp = e.target.value;
         if (dUsdEl) dUsdEl.value = u;
         refreshDebtRem();
       });
@@ -430,9 +434,9 @@
           if (state.payMethod === 'debt') {
             if (!state.selectedCustomer && !state.custQuery.trim()) return toast('حدد الزبون لتسجيل الدين', 'error');
             const paidNow = Math.min(tot, Math.max(0, pDec(state.debtPaidUsd)));
-            await api('/api/admin/debts', 'POST', { customerPhone: state.selectedCustomer?.phone || '', customerName: state.selectedCustomer?.name || state.custQuery.trim(), title: state.invoiceItems.map(i => `${i.name} ×${i.qty}`).join(' + '), totalAmount: Number(tot.toFixed(2)), paidAmount: Number(paidNow.toFixed(2)), type: 'debt', items: state.invoiceItems });
+            await api('/api/admin/debts', 'POST', { customerPhone: state.selectedCustomer?.phone || '', customerName: state.selectedCustomer?.name || state.custQuery.trim(), title: state.invoiceItems.map(i => `${i.name} ×${i.qty}`).join(' + '), totalAmount: Number(tot.toFixed(2)), paidAmount: Number(paidNow.toFixed(2)), paidCurrency: state.debtPaidCurrency, paidLbp: pDec(state.debtPaidLbp), lbpRate: rate(), type: 'debt', items: state.invoiceItems });
             toast(paidNow > 0 ? `✓ تم تسجيل الدين (مدفوع $${paidNow.toFixed(2)} والباقي $${(tot - paidNow).toFixed(2)})` : '✓ تم تسجيل الفاتورة كدين', 'success');
-            state.invoiceItems = []; state.selectedCustomer = null; state.custQuery = ''; state.debtPaidUsd = ''; state.tab = 'debts';
+            state.invoiceItems = []; state.selectedCustomer = null; state.custQuery = ''; state.debtPaidUsd = ''; state.debtPaidCurrency = 'USD'; state.debtPaidLbp = ''; state.tab = 'debts';
             await loadState(true);
             return;
           } else {
@@ -441,7 +445,7 @@
             }
             toast('✓ تم تسجيل الفاتورة', 'success');
           }
-          state.invoiceItems = []; state.selectedCustomer = null; state.custQuery = ''; state.debtPaidUsd = ''; await loadState(true);
+          state.invoiceItems = []; state.selectedCustomer = null; state.custQuery = ''; state.debtPaidUsd = ''; state.debtPaidCurrency = 'USD'; state.debtPaidLbp = ''; await loadState(true);
         } catch (err) { toast(err.message, 'error'); }
       });
     }
@@ -1705,9 +1709,9 @@
 
       if (res.ok && method === 'POST' && /\/api\/admin\/(invoices|sales|earn|debts)/i.test(url)) {
         var isDebtEp = /\/api\/admin\/debts/i.test(url);
-        var invoiceUiOpen = !!document.getElementById('v124QuickTabsBox');
         var reqBody = null;
         try { if (init && typeof init.body === 'string') reqBody = JSON.parse(init.body); } catch(e){}
+        var invoiceUiOpen = !!(document.getElementById('v124QuickTabsBox') || (reqBody && Array.isArray(reqBody.items)));
         res.clone().json().then(async function(resData){
           if (!reqBody) return;
           if (isDebtEp && !invoiceUiOpen) return;
@@ -1722,7 +1726,9 @@
 
           var isInvoiceDebt = isDebtEp || reqBody.isDebt === true || reqBody.paymentType === 'debt' || reqBody.payType === 'debt';
           if (isInvoiceDebt && cPhone) {
-            var amt = Math.max(0, Number(reqBody.totalAmount || reqBody.amount || reqBody.total || reqBody.price || 0) - Number(reqBody.paidAmount || 0));
+            var totAmt = Number(reqBody.totalAmount || reqBody.amount || reqBody.total || reqBody.price || 0);
+            var paidAmt = Number(reqBody.paidAmount || 0);
+            var amt = Math.max(0, totAmt - paidAmt);
             var desc = reqBody.note || reqBody.details || reqBody.title || reqBody.name || 'فاتورة مشتريات';
             var waKey = cPhone + '|' + desc + '|' + amt;
             if (!__v124DebtWaSent.has(waKey)) {
@@ -1735,7 +1741,12 @@
                   customerPhone: cPhone,
                   customerName: rawName || cPhone,
                   description: desc,
-                  amount: amt
+                  amount: amt,
+                  totalAmount: totAmt,
+                  paidAmount: paidAmt,
+                  paidCurrency: reqBody.paidCurrency || 'USD',
+                  paidLbp: Number(reqBody.paidLbp || 0),
+                  lbpRate: Number(reqBody.lbpRate || 0)
                 })
               }).catch(function(){});
             }
@@ -1779,7 +1790,11 @@
                   costPrice: Number(m.costPrice || m.cost || 0),
                   durationDays: subDays,
                   smsTo: isUshareText(planName) ? '1323' : (subDays === 7 ? 'أسبوعي' : (subDays === 365 ? 'سنوي' : 'أيام/شهري')),
-                  forceReplace: true
+                  forceReplace: true,
+                  skipWa: true,
+                  skipCashback: true,
+                  isDebt: isInvoiceDebt,
+                  recordSale: false
                 })
               }).catch(function(){ return null; });
               if (subRes && subRes.ok) {

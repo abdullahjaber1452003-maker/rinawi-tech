@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v132';
+  var CUR = 'v133';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -262,7 +262,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '132';
+    const APP_VERSION = '133';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -6879,9 +6879,9 @@
 
       if (res.ok && method === 'POST' && /\/api\/admin\/(invoices|sales|earn|debts)/i.test(url)) {
         var isDebtEp = /\/api\/admin\/debts/i.test(url);
-        var invoiceUiOpen = !!(document.getElementById('v124QuickTabsBox') || document.getElementById('v31QInvF'));
         var reqBody = null;
         try { if (init && typeof init.body === 'string') reqBody = JSON.parse(init.body); } catch(e){}
+        var invoiceUiOpen = !!(document.getElementById('v124QuickTabsBox') || document.getElementById('v31QInvF') || (reqBody && Array.isArray(reqBody.items)));
         res.clone().json().then(async function(resData){
           if (!reqBody) return;
           if (isDebtEp && !invoiceUiOpen) return;
@@ -6896,7 +6896,9 @@
 
           var isInvoiceDebt = isDebtEp || reqBody.isDebt === true || reqBody.paymentType === 'debt' || reqBody.payType === 'debt';
           if (isInvoiceDebt && cPhone) {
-            var amt = Math.max(0, Number(reqBody.totalAmount || reqBody.amount || reqBody.total || reqBody.price || 0) - Number(reqBody.paidAmount || 0));
+            var totAmt = Number(reqBody.totalAmount || reqBody.amount || reqBody.total || reqBody.price || 0);
+            var paidAmt = Number(reqBody.paidAmount || 0);
+            var amt = Math.max(0, totAmt - paidAmt);
             var desc = reqBody.note || reqBody.details || reqBody.title || reqBody.name || 'فاتورة مشتريات';
             var waKey = cPhone + '|' + desc + '|' + amt;
             if (!__v124DebtWaSent.has(waKey)) {
@@ -6909,7 +6911,12 @@
                   customerPhone: cPhone,
                   customerName: rawName || cPhone,
                   description: desc,
-                  amount: amt
+                  amount: amt,
+                  totalAmount: totAmt,
+                  paidAmount: paidAmt,
+                  paidCurrency: reqBody.paidCurrency || 'USD',
+                  paidLbp: Number(reqBody.paidLbp || 0),
+                  lbpRate: Number(reqBody.lbpRate || 0)
                 })
               }).catch(function(){});
             }
@@ -6953,7 +6960,11 @@
                   costPrice: Number(m.costPrice || m.cost || 0),
                   durationDays: subDays,
                   smsTo: isUshareText(planName) ? '1323' : (subDays === 7 ? 'أسبوعي' : (subDays === 365 ? 'سنوي' : 'أيام/شهري')),
-                  forceReplace: true
+                  forceReplace: true,
+                  skipWa: true,
+                  skipCashback: true,
+                  isDebt: isInvoiceDebt,
+                  recordSale: false
                 })
               }).catch(function(){ return null; });
               if (subRes && subRes.ok) {

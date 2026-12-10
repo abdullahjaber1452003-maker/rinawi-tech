@@ -695,13 +695,18 @@
       debtPayBox?.classList.remove('hidden');
       updateDebtRem();
     });
+    let qiDebtPaidCur = 'USD', qiDebtPaidLbpVal = 0;
     debtPaidUsdIn?.addEventListener('input', () => {
+      qiDebtPaidCur = 'USD';
+      qiDebtPaidLbpVal = 0;
       const u = Math.max(0, parseDec(debtPaidUsdIn.value));
       if (debtPaidLbpIn) debtPaidLbpIn.value = u > 0 ? Math.round(u * getLbpRate()) : '';
       updateDebtRem();
     });
     debtPaidLbpIn?.addEventListener('input', () => {
       const l = Math.max(0, parseDec(debtPaidLbpIn.value));
+      qiDebtPaidCur = l > 0 ? 'LBP' : 'USD';
+      qiDebtPaidLbpVal = l;
       if (debtPaidUsdIn) debtPaidUsdIn.value = l > 0 ? (l / getLbpRate()).toFixed(2) : '';
       updateDebtRem();
     });
@@ -729,6 +734,9 @@
           title,
           totalAmount: Number(amount.toFixed(2)),
           paidAmount: Number(paidNow.toFixed(2)),
+          paidCurrency: qiDebtPaidCur,
+          paidLbp: qiDebtPaidLbpVal,
+          lbpRate: getLbpRate(),
           type: 'debt',
           items: cart.length ? cart : undefined
         });
