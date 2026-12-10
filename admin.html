@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '107';
+    const APP_VERSION = '108';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -5638,40 +5638,60 @@
 </script>
 <script id="rinawiV106CompactDebts">
 (function() {
-  if (window.__v107Loaded) return;
-  window.__v107Loaded = true;
+  if (window.__v108Loaded) return;
+  window.__v108Loaded = true;
+
+  function findCustomerCard(logBtn) {
+    let el = logBtn.parentElement;
+    while (el && el !== document.body) {
+      const p = el.parentElement;
+      if (p && (p.className || '').includes('grid') && el.textContent.includes('السجل') && el.textContent.includes('دفعة')) {
+        return el;
+      }
+      el = p;
+    }
+    el = logBtn.parentElement;
+    while (el && el !== document.body) {
+      if (el.textContent.includes('إجمالي') && el.textContent.includes('متبقي') && el.children.length >= 2) {
+        return el;
+      }
+      el = el.parentElement;
+    }
+    return null;
+  }
 
   function collapseDebtCards() {
     const main = document.getElementById('appShell') || document.body;
     if (!main.textContent.includes('دفتر الديون')) return;
 
-    // Anchor on "السجل" button — exists ONCE per customer debt card in the top header
     const logBtns = [...main.querySelectorAll('button')].filter(b => (b.textContent || '').includes('السجل'));
-
     logBtns.forEach(btn => {
-      const card = btn.closest('.saas-card, .clean-card, div[class*="rounded-2xl"], div[class*="rounded-xl"]');
-      if (!card || card.dataset.v107Done) return;
+      const card = findCustomerCard(btn);
+      if (!card || card.dataset.v108Done) return;
 
-      const kids = [...card.children].filter(ch => !ch.classList.contains('v107-toggle-bar'));
+      const kids = [...card.children].filter(ch => !ch.classList.contains('v108-toggle-bar'));
       if (kids.length < 2) return;
 
       const headerEl = kids[0];
       const detailEls = kids.slice(1);
+      card.dataset.v108Done = '1';
 
-      card.dataset.v107Done = '1';
-      detailEls.forEach(el => el.classList.add('hidden'));
+      detailEls.forEach(el => el.style.setProperty('display', 'none', 'important'));
 
       headerEl.style.cursor = 'pointer';
       const hint = document.createElement('div');
-      hint.className = 'v107-toggle-bar text-[11px] font-bold text-blue-700 mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between cursor-pointer select-none';
+      hint.className = 'v108-toggle-bar text-[11px] font-bold text-blue-700 mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between cursor-pointer select-none';
       hint.innerHTML = '<span>▾ اضغط لعرض الخدمات المتدينة</span><span class="text-[10px] text-slate-400">مخفي</span>';
       card.insertBefore(hint, detailEls[0]);
 
       const toggleFn = (e) => {
         if (e.target && e.target.closest && e.target.closest('button, a')) return;
-        const willShow = detailEls[0].classList.contains('hidden');
-        detailEls.forEach(el => el.classList.toggle('hidden', !willShow));
-        hint.innerHTML = willShow
+        const isHidden = detailEls[0].style.getPropertyValue('display') === 'none';
+        detailEls.forEach(el => {
+          if (isHidden) el.style.removeProperty('display');
+          else el.style.setProperty('display', 'none', 'important');
+        });
+        hint.innerHTML = isHidden
           ? '<span>▴ إخفاء الخدمات</span><span class="text-[10px] text-blue-600">مفتوح</span>'
           : '<span>▾ اضغط لعرض الخدمات المتدينة</span><span class="text-[10px] text-slate-400">مخفي</span>';
       };
@@ -5681,16 +5701,16 @@
     });
   }
 
-  let __v107T = null;
+  let __v108T = null;
   const obs = new MutationObserver(() => {
-    clearTimeout(__v107T);
-    __v107T = setTimeout(() => {
+    clearTimeout(__v108T);
+    __v108T = setTimeout(() => {
       obs.disconnect();
       try { collapseDebtCards(); } finally { obs.observe(document.body, { childList: true, subtree: true }); }
     }, 200);
   });
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(collapseDebtCards, 400);
+  setTimeout(collapseDebtCards, 350);
 })();
 </script>
 </body>
