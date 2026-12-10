@@ -2418,3 +2418,21 @@ if (_v44IdM && request.method === 'DELETE') {
     await runSubRenewalReminders(env, db, false);
   },
 };
+
+// RINAWI_V110_WORKER_START
+function __v110NormPhone(p){ const d = String(p||'').replace(/\D/g,''); return d.length>8 ? d.slice(-8) : d; }
+function __v110CheckActiveUshare(db, subInput){
+  const list = Array.isArray(db && db.ushare) ? db.ushare : [];
+  const np = __v110NormPhone(subInput.customerPhone || subInput.phone);
+  const cid = String(subInput.customerId || '').trim();
+  const today = new Date(); today.setHours(0,0,0,0);
+  return list.find(s => {
+    if (!s || s.cancelled || s.active === false) return false;
+    const end = new Date(s.endDate || s.expiresAt || 0); end.setHours(0,0,0,0);
+    if (isNaN(end.getTime()) || Math.floor((end - today)/86400000) <= 0) return false;
+    if (cid && s.customerId && String(s.customerId) === cid) return true;
+    if (np && __v110NormPhone(s.customerPhone || s.phone) === np) return true;
+    return false;
+  });
+}
+// RINAWI_V110_WORKER_END
