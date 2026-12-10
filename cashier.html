@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v118';
+  var CUR = 'v119';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -53,7 +53,7 @@
   </div>
   <div id="app"></div>
   <script>
-    const APP_VERSION = '118';
+    const APP_VERSION = '119';
     const API_BASE = (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) || 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const PIN_KEY = 'rinawi_cashier_pin';
     const state = {
@@ -375,7 +375,7 @@
       document.querySelectorAll('[data-rdeliv]').forEach(b => b.addEventListener('click', async () => { await api(`/api/admin/repairs/${encodeURIComponent(b.dataset.rdeliv)}`, 'PATCH', { stageIndex: 3, delivered: true }); toast('✓ تم التسليم', 'success'); await loadState(true); }));
     }
     if (state.pin) loadState(true); else render();
-    setInterval(() => { if (state.pin && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') loadState(true); }, 8000);
+    setInterval(() => { if (state.pin && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA' && !window.__v119ActiveCat) loadState(true); }, 8000);
   </script>
 <script id="rinawiV89Features">
 (function() {
@@ -472,7 +472,7 @@
       <div class="text-[11px] font-black text-slate-700">أقسام وأعطال إضافية لنفس الجهاز (اختياري):</div>
       <div id="v89CatChips" class="flex flex-wrap gap-1.5">
         ${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c =>
-          `<button type="button" data-v118-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
+          `<button type="button" data-v119-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
         ).join('')}
       </div>
       <div class="flex gap-1.5 items-center">
@@ -495,9 +495,9 @@
     `;
     addBtn.parentElement.insertBefore(box, addBtn);
 
-    box.querySelectorAll('[data-v118-cat]').forEach(ch => {
+    box.querySelectorAll('[data-v119-cat]').forEach(ch => {
       ch.addEventListener('click', () => {
-        const c = ch.getAttribute('data-v118-cat');
+        const c = ch.getAttribute('data-v119-cat');
         const idx = window.__v89PendingRepairCats.indexOf(c);
         if (idx >= 0) {
           window.__v89PendingRepairCats.splice(idx, 1);
@@ -561,12 +561,12 @@
           <span class="font-bold text-slate-800">${it.name}</span>
           <div class="flex items-center gap-2">
             <span class="font-num font-bold text-emerald-700">$${Number(it.price).toFixed(2)}</span>
-            <button type="button" data-v118-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
+            <button type="button" data-v119-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
           </div>
         </div>`
       ).join('');
-      listEl.querySelectorAll('[data-v118-rm-inv]').forEach(b => {
-        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v118-rm-inv')), 1); syncInvTotals(); };
+      listEl.querySelectorAll('[data-v119-rm-inv]').forEach(b => {
+        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v119-rm-inv')), 1); syncInvTotals(); };
       });
       if (window.__v89InvoiceItems.length > 0) {
         const sum = window.__v89InvoiceItems.reduce((s, x) => s + Number(x.price || 0), 0);
@@ -646,7 +646,7 @@
     document.querySelectorAll('button').forEach(btn => {
       if (!btn.textContent.includes('تسليم + كاش باك')) return;
       const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
-      if (!card || card.querySelector('.v118-repair-profit-badge')) return;
+      if (!card || card.querySelector('.v119-repair-profit-badge')) return;
       const txt = card.textContent || '';
       const rep = reps.find(r => r.deviceName && txt.includes(r.deviceName) && (!r.customerName || txt.includes(r.customerName)));
       if (!rep) return;
@@ -656,7 +656,7 @@
       if (pc > 0 || dc > 0) {
         const profit = price - pc - dc;
         const badge = document.createElement('div');
-        badge.className = 'v118-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+        badge.className = 'v119-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
         badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
         card.appendChild(badge);
       }
@@ -679,49 +679,50 @@
 
 
 
-<!-- RINAWI_V118_START -->
+
+<!-- RINAWI_V119_START -->
 <style>
-#v118QuickTabsBox {
+#v119QuickTabsBox {
   margin: 8px 0 12px; padding: 10px; background: #f8fafc;
   border: 1px solid #e2e8f0; border-radius: 12px;
 }
-.v118-cat-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.v118-cat-btn {
+.v119-cat-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.v119-cat-btn {
   flex: 1; min-width: 90px; padding: 8px 10px; border-radius: 10px;
   border: 1px solid #cbd5e1; background: #fff; font-weight: 800; font-size: 13px; cursor: pointer;
 }
-.v118-cat-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
-.v118-subcat-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.v118-subcat-btn {
+.v119-cat-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+.v119-subcat-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.v119-subcat-btn {
   padding: 5px 10px; border-radius: 8px; border: 1px solid #cbd5e1;
   background: #e2e8f0; color: #1e293b; font-weight: 700; font-size: 12px; cursor: pointer;
 }
-.v118-subcat-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
-#v118QuickSubList {
+.v119-subcat-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+#v119QuickSubList {
   display: none; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 190px; overflow-y: auto;
 }
-.v118-sub-btn {
+.v119-sub-btn {
   padding: 6px 10px; border-radius: 8px; border: 1px solid #cbd5e1;
   background: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
 }
-.v118-sub-btn:hover { background: #eff6ff; border-color: #3b82f6; }
-#v118SubsFilterBar {
+.v119-sub-btn:hover { background: #eff6ff; border-color: #3b82f6; }
+#v119SubsFilterBar {
   display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px;
 }
-.v118-sf-btn {
+.v119-sf-btn {
   padding: 7px 12px; border-radius: 10px; border: 1px solid #cbd5e1;
   background: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
 }
-.v118-sf-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+.v119-sf-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
 </style>
 <script>
 (function(){
-  if (window.__rinawiV118Loaded) return;
-  window.__rinawiV118Loaded = true;
-  var __v118AddedSubKeys = new Set();
-  window.__v118ActiveCat = '';
-  window.__v118ActiveSubCat = '';
-  window.__v118SubsFilter = 'all';
+  if (window.__rinawiV119Loaded) return;
+  window.__rinawiV119Loaded = true;
+  var __v119AddedSubKeys = new Set();
+  window.__v119ActiveCat = '';
+  window.__v119ActiveSubCat = '';
+  window.__v119SubsFilter = 'all';
 
   function normPhone(p) {
     var d = String(p || '').replace(/\D/g, '');
@@ -741,33 +742,43 @@
     return 0;
   }
   function todayISO() { return new Date().toISOString().slice(0, 10); }
-  function addDaysISO(days) {
-    var d = new Date(); d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() + Number(days || 30));
-    return d.toISOString().slice(0, 10);
-  }
   function daysRemaining(sub) {
     if (!sub) return 0;
     if (typeof sub.daysLeft === 'number') return sub.daysLeft;
-    var end = sub.endDate || sub.expiresAt || sub.expiryDate;
+    if (sub.expiresAtTs) return Math.floor((Number(sub.expiresAtTs) - Date.now()) / 86400000);
+    var end = sub.expiresAt || sub.endDate || sub.expiryDate;
     if (!end) return 0;
     var now = new Date(); now.setHours(0,0,0,0);
     var e = new Date(end); e.setHours(0,0,0,0);
     return Math.floor((e - now) / 86400000);
   }
-  function getState() { return window.__rinawiState || window.state || {}; }
+  function getState() { return window.__rinawiState || window.__v89State || window.state || {}; }
   function getSubsList() {
     var s = getState();
     var arr = s.subscriptions || s.ushare || s.ushareSubscriptions || [];
     return Array.isArray(arr) ? arr : [];
   }
+  function resolvePhoneFromState(custId, custPhone, custName) {
+    var np = normPhone(custPhone);
+    if (np && np.length >= 7) return np;
+    var custs = Array.isArray(getState().customers) ? getState().customers : [];
+    var nn = normName(custName);
+    for (var i = 0; i < custs.length; i++) {
+      var c = custs[i];
+      if (!c) continue;
+      if (custId && (String(c.id) === String(custId) || String(c.phone) === String(custId))) return normPhone(c.phone);
+      if (nn && normName(c.name) === nn && c.phone) return normPhone(c.phone);
+    }
+    return np;
+  }
   function findActiveUshare(custId, custPhone, custName) {
     var list = getSubsList();
-    var np = normPhone(custPhone), nn = normName(custName);
+    var np = resolvePhoneFromState(custId, custPhone, custName);
+    var nn = normName(custName);
     for (var i = 0; i < list.length; i++) {
       var sub = list[i];
       if (!sub || sub.cancelled || sub.active === false) continue;
-      var txt = (sub.planName || sub.plan || sub.service || sub.type || '') + ' ' + (sub.provider || '');
+      var txt = (sub.planName || sub.plan || sub.service || sub.smsTo || '') + ' ' + (sub.provider || '');
       if (!isUshareText(txt)) continue;
       if (daysRemaining(sub) <= 0) continue;
       if (custId && sub.customerId && String(sub.customerId) === String(custId)) return sub;
@@ -803,17 +814,25 @@
     var phoneInp = document.querySelector('#ncP, input[placeholder*="الهاتف"], input[placeholder*="الرقم"]');
     if (nameInp && nameInp.offsetParent && nameInp.value.trim()) custName = nameInp.value.trim();
     if (phoneInp && phoneInp.offsetParent && phoneInp.value.trim()) custPhone = phoneInp.value.trim();
+    custPhone = resolvePhoneFromState(custId, custPhone, custName);
     return { customerId: custId, customerName: custName, customerPhone: custPhone };
   }
+  function showToastNotice(msg) {
+    var el = document.createElement('div');
+    el.style.cssText = 'position:fixed;bottom:20px;left:20px;z-index:99999;background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.25);direction:rtl;';
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(function(){ el.remove(); }, 4000);
+  }
   function showUshareWarning(sub, onConfirmReplace) {
-    var old = document.getElementById('v118UshareWarnModal');
+    var old = document.getElementById('v119UshareWarnModal');
     if (old) old.remove();
     var wrap = document.createElement('div');
-    wrap.id = 'v118UshareWarnModal';
+    wrap.id = 'v119UshareWarnModal';
     wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:inherit;';
     var rem = daysRemaining(sub);
     var plan = sub.planName || sub.plan || sub.packageName || sub.service || 'Ushare 1323';
-    var end = sub.endDate || sub.expiresAt || '';
+    var end = sub.expiresAt || sub.endDate || '';
     wrap.innerHTML =
       '<div style="background:#fff;border-radius:16px;max-width:440px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.25);border:2px solid #ef4444;">' +
         '<div style="font-size:18px;font-weight:800;color:#b91c1c;margin-bottom:8px;">⚠️ تنبيه: يوجد اشتراك Ushare شغال</div>' +
@@ -824,19 +843,18 @@
           'لا يمكن تفعيل خدمة ثانية فوقها. يجب إلغاء الخدمة القديمة أولاً.' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">' +
-          '<button type="button" id="v118WarnCancel" style="padding:9px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-weight:700;cursor:pointer;">إغلاق</button>' +
-          '<button type="button" id="v118WarnReplace" style="padding:9px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إلغاء الخدمة القديمة والمتابعة</button>' +
+          '<button type="button" id="v119WarnCancel" style="padding:9px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-weight:700;cursor:pointer;">إغلاق</button>' +
+          '<button type="button" id="v119WarnReplace" style="padding:9px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إلغاء الخدمة القديمة والمتابعة</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(wrap);
-    document.getElementById('v118WarnCancel').onclick = function(){ wrap.remove(); };
-    document.getElementById('v118WarnReplace').onclick = function(){
+    document.getElementById('v119WarnCancel').onclick = function(){ wrap.remove(); };
+    document.getElementById('v119WarnReplace').onclick = function(){
       wrap.remove();
       if (typeof onConfirmReplace === 'function') onConfirmReplace(sub);
     };
   }
 
-  // تصنيف دقيق حسب اسم الخدمة أولاً حتى لا تدخل باقات الأيام ضمن "جو"
   function classifySubCat(name, catTxt) {
     var nm = String(name || '').toLowerCase();
     var ct = String(catTxt || '').toLowerCase();
@@ -874,10 +892,10 @@
   }
 
   function renderTabsContent(box, targetBox, isCashierPos) {
-    var subCatRow = box.querySelector('#v118SubCatRow');
-    var subList = box.querySelector('#v118QuickSubList');
-    var cat = window.__v118ActiveCat;
-    box.querySelectorAll('.v118-cat-btn').forEach(function(b){
+    var subCatRow = box.querySelector('#v119SubCatRow');
+    var subList = box.querySelector('#v119QuickSubList');
+    var cat = window.__v119ActiveCat;
+    box.querySelectorAll('.v119-cat-btn').forEach(function(b){
       b.classList.toggle('active', b.getAttribute('data-cat') === cat);
     });
     if (!cat) {
@@ -905,23 +923,23 @@
       renderItemsButtons(subList, items, cat, targetBox, isCashierPos);
       return;
     }
-    if (!window.__v118ActiveSubCat || !subDefs.some(function(d){ return d.id === window.__v118ActiveSubCat; })) {
-      window.__v118ActiveSubCat = subDefs[0].id;
+    if (!window.__v119ActiveSubCat || !subDefs.some(function(d){ return d.id === window.__v119ActiveSubCat; })) {
+      window.__v119ActiveSubCat = subDefs[0].id;
     }
     subDefs.forEach(function(sd){
       var sb = document.createElement('button');
       sb.type = 'button';
-      sb.className = 'v118-subcat-btn' + (window.__v118ActiveSubCat === sd.id ? ' active' : '');
+      sb.className = 'v119-subcat-btn' + (window.__v119ActiveSubCat === sd.id ? ' active' : '');
       sb.textContent = sd.label;
       sb.onclick = function(e){
         e.preventDefault(); e.stopPropagation();
-        window.__v118ActiveSubCat = sd.id;
+        window.__v119ActiveSubCat = sd.id;
         renderTabsContent(box, targetBox, isCashierPos);
       };
       subCatRow.appendChild(sb);
     });
     subCatRow.style.display = 'flex';
-    var filtered = items.filter(function(i){ return i.subCat === window.__v118ActiveSubCat; });
+    var filtered = items.filter(function(i){ return i.subCat === window.__v119ActiveSubCat; });
     renderItemsButtons(subList, filtered, cat, targetBox, isCashierPos);
   }
 
@@ -933,7 +951,7 @@
       items.forEach(function(it){
         var sb = document.createElement('button');
         sb.type = 'button';
-        sb.className = 'v118-sub-btn';
+        sb.className = 'v119-sub-btn';
         sb.textContent = it.name + (it.price ? ' (' + it.price + '$)' : '');
         sb.onclick = function(e){
           e.preventDefault(); e.stopPropagation();
@@ -942,11 +960,11 @@
             var act = findActiveUshare(dc.customerId, dc.customerPhone, dc.customerName);
             if (act) {
               showUshareWarning(act, async function(){
-                window.__v118ForceReplaceUshare = true;
+                window.__v119ForceReplaceUshare = true;
                 if (act.id) {
                   await fetch('/api/admin/subscriptions/' + encodeURIComponent(act.id), {
                     method: 'DELETE',
-                    headers: window.__v118LastAdminHeaders || {}
+                    headers: window.__v119LastAdminHeaders || {}
                   }).catch(function(){});
                 }
               });
@@ -974,8 +992,7 @@
   }
 
   function injectQuickTabsOnce() {
-    // إذا الصندوق موجود وظاهر، لا نلمسه نهائياً لمنع الوميض والإغلاق
-    var existing = document.getElementById('v118QuickTabsBox');
+    var existing = document.getElementById('v119QuickTabsBox');
     if (existing && existing.offsetParent) return;
     if (existing) existing.remove();
 
@@ -1004,31 +1021,30 @@
     if (!targetBox) return;
 
     var box = document.createElement('div');
-    box.id = 'v118QuickTabsBox';
+    box.id = 'v119QuickTabsBox';
     box.innerHTML =
       '<div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:6px;">اختر القسم لإضافة خدمة للفاتورة:</div>' +
-      '<div class="v118-cat-row">' +
-        '<button type="button" class="v118-cat-btn" data-cat="alfa">🔴 ألفا</button>' +
-        '<button type="button" class="v118-cat-btn" data-cat="touch">🔵 تاتش</button>' +
-        '<button type="button" class="v118-cat-btn" data-cat="ushare">📡 يوشير (1323)</button>' +
+      '<div class="v119-cat-row">' +
+        '<button type="button" class="v119-cat-btn" data-cat="alfa">🔴 ألفا</button>' +
+        '<button type="button" class="v119-cat-btn" data-cat="touch">🔵 تاتش</button>' +
+        '<button type="button" class="v119-cat-btn" data-cat="ushare">📡 يوشير (1323)</button>' +
       '</div>' +
-      '<div id="v118SubCatRow" class="v118-subcat-row" style="display:none;"></div>' +
-      '<div id="v118QuickSubList"></div>';
+      '<div id="v119SubCatRow" class="v119-subcat-row" style="display:none;"></div>' +
+      '<div id="v119QuickSubList"></div>';
     targetBox.prepend(box);
 
-    box.querySelectorAll('.v118-cat-btn').forEach(function(btn){
+    box.querySelectorAll('.v119-cat-btn').forEach(function(btn){
       btn.onclick = function(e){
         e.preventDefault(); e.stopPropagation();
         var cat = btn.getAttribute('data-cat');
-        window.__v118ActiveCat = (window.__v118ActiveCat === cat) ? '' : cat;
-        window.__v118ActiveSubCat = '';
+        window.__v119ActiveCat = (window.__v119ActiveCat === cat) ? '' : cat;
+        window.__v119ActiveSubCat = '';
         renderTabsContent(box, targetBox, isCashierPos);
       };
     });
-    if (window.__v118ActiveCat) renderTabsContent(box, targetBox, isCashierPos);
+    if (window.__v119ActiveCat) renderTabsContent(box, targetBox, isCashierPos);
   }
 
-  // إضافة فلاتر واضحة في قسم الاشتراكات (1323 + شهري + سنوي + أسبوعي)
   function injectSubscriptionsFilterBar() {
     var subsHeading = null;
     document.querySelectorAll('h2,h3,div').forEach(function(el){
@@ -1037,26 +1053,26 @@
       }
     });
     if (!subsHeading) return;
-    if (document.getElementById('v118SubsFilterBar')) return;
+    if (document.getElementById('v119SubsFilterBar')) return;
 
     var bar = document.createElement('div');
-    bar.id = 'v118SubsFilterBar';
+    bar.id = 'v119SubsFilterBar';
     bar.innerHTML =
-      '<button type="button" class="v118-sf-btn active" data-sf="all">📋 كل الاشتراكات</button>' +
-      '<button type="button" class="v118-sf-btn" data-sf="ushare">📡 يوشير (1323)</button>' +
-      '<button type="button" class="v118-sf-btn" data-sf="monthly">📅 شهري / أيام (30-90 يوم)</button>' +
-      '<button type="button" class="v118-sf-btn" data-sf="yearly">🗓️ سنوي (365 يوم)</button>' +
-      '<button type="button" class="v118-sf-btn" data-sf="weekly">📆 أسبوعي (7 أيام)</button>';
+      '<button type="button" class="v119-sf-btn active" data-sf="all">📋 كل الاشتراكات</button>' +
+      '<button type="button" class="v119-sf-btn" data-sf="ushare">📡 يوشير (1323)</button>' +
+      '<button type="button" class="v119-sf-btn" data-sf="monthly">📅 شهري / أيام (30-90 يوم)</button>' +
+      '<button type="button" class="v119-sf-btn" data-sf="yearly">🗓️ سنوي (365 يوم)</button>' +
+      '<button type="button" class="v119-sf-btn" data-sf="weekly">📆 أسبوعي (7 أيام)</button>';
     subsHeading.parentElement.insertBefore(bar, subsHeading.nextSibling);
 
     function applyFilter(mode) {
-      window.__v118SubsFilter = mode;
-      bar.querySelectorAll('.v118-sf-btn').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-sf') === mode); });
+      window.__v119SubsFilter = mode;
+      bar.querySelectorAll('.v119-sf-btn').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-sf') === mode); });
       var rows = document.querySelectorAll('[class*="sub"], .bg-slate-50, .rounded-xl');
       rows.forEach(function(r){
         var txt = r.textContent || '';
         if (!/متبقي\s*\d+\s*يوم|ينتهي:/.test(txt)) return;
-        if (r.querySelector('#v118SubsFilterBar')) return;
+        if (r.querySelector('#v119SubsFilterBar')) return;
         var show = true;
         if (mode === 'ushare') show = /ushare|يوشير|1323/i.test(txt);
         else if (mode === 'yearly') show = /365|سنة|سنوي|yearly/i.test(txt);
@@ -1065,7 +1081,7 @@
         r.style.display = show ? '' : 'none';
       });
     }
-    bar.querySelectorAll('.v118-sf-btn').forEach(function(b){
+    bar.querySelectorAll('.v119-sf-btn').forEach(function(b){
       b.onclick = function(){ applyFilter(b.getAttribute('data-sf')); };
     });
   }
@@ -1087,7 +1103,7 @@
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     var method = ((init && init.method) || 'GET').toUpperCase();
     if (url.includes('/api/admin/') && init && init.headers) {
-      window.__v118LastAdminHeaders = init.headers;
+      window.__v119LastAdminHeaders = init.headers;
     }
 
     if (method === 'POST' && /\/api\/admin\/(invoices|sales|earn|subscriptions)/i.test(url)) {
@@ -1100,13 +1116,13 @@
           return isUshareText((it && (it.name || it.title || it.productName || it.service || it.category)) || '');
         });
         var singleUshare = isUshareText(bodyObj.name || bodyObj.productName || bodyObj.itemName || bodyObj.planName || bodyObj.plan || bodyObj.description || bodyObj.title || '');
-        if ((isSubEp || ushareItems.length > 0 || singleUshare) && !window.__v118ForceReplaceUshare && !bodyObj.forceReplace) {
+        if ((isSubEp || ushareItems.length > 0 || singleUshare) && !window.__v119ForceReplaceUshare && !bodyObj.forceReplace) {
           var domCust = extractCustomerFromDOM();
           var activeSub = findActiveUshare(bodyObj.customerId || domCust.customerId, bodyObj.customerPhone || bodyObj.phone || domCust.customerPhone, bodyObj.customerName || bodyObj.name || domCust.customerName);
           if (activeSub) {
             return await new Promise(function(resolve) {
               showUshareWarning(activeSub, async function() {
-                window.__v118ForceReplaceUshare = true;
+                window.__v119ForceReplaceUshare = true;
                 try {
                   if (activeSub.id) {
                     var apiBase = url.split('/api/admin/')[0];
@@ -1119,7 +1135,7 @@
                   var newInit = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
                   resolve(await origFetch(input, newInit));
                 } finally {
-                  setTimeout(function(){ window.__v118ForceReplaceUshare = false; }, 1500);
+                  setTimeout(function(){ window.__v119ForceReplaceUshare = false; }, 1500);
                 }
               });
             });
@@ -1161,34 +1177,37 @@
           }
           if (matched.length > 0) {
             var domCust = extractCustomerFromDOM();
-            var cPhone = rd.customerPhone || reqBody.customerPhone || reqBody.phone || domCust.customerPhone || '';
-            var cName = rd.customerName || reqBody.customerName || domCust.customerName || '';
+            var rawId = rd.customerId || reqBody.customerId || domCust.customerId || '';
+            var rawName = rd.customerName || reqBody.customerName || domCust.customerName || '';
+            var rawPhone = rd.customerPhone || reqBody.customerPhone || reqBody.phone || domCust.customerPhone || '';
+            var cPhone = resolvePhoneFromState(rawId, rawPhone, rawName);
+            if (!cPhone) return;
             var apiBase = url.split('/api/admin/')[0];
             for (var k = 0; k < matched.length; k++) {
               var m = matched[k];
               var planName = m.name || m.title || m.productName || 'اشتراك';
               var subDays = detectSubDays(planName + ' ' + (m.category || ''));
               if (subDays <= 0) subDays = 30;
-              var dedupKey = normPhone(cPhone) + '|' + planName + '|' + todayISO();
-              if (__v118AddedSubKeys.has(dedupKey)) continue;
-              __v118AddedSubKeys.add(dedupKey);
-              await origFetch(apiBase + '/api/admin/subscriptions', {
+              var dedupKey = cPhone + '|' + planName + '|' + todayISO();
+              if (__v119AddedSubKeys.has(dedupKey)) continue;
+              __v119AddedSubKeys.add(dedupKey);
+              var subRes = await origFetch(apiBase + '/api/admin/subscriptions', {
                 method: 'POST',
                 headers: Object.assign({ 'Content-Type': 'application/json' }, (init && init.headers) || {}),
                 body: JSON.stringify({
                   customerPhone: cPhone,
-                  customerName: cName,
+                  customerName: rawName || cPhone,
                   planName: planName,
                   price: Number(m.price || m.sellPrice || 0),
                   costPrice: Number(m.costPrice || m.cost || 0),
-                  days: subDays,
-                  type: isUshareText(planName) ? 'ushare' : (subDays === 7 ? 'weekly' : (subDays === 365 ? 'yearly' : 'days')),
-                  startDate: todayISO(),
-                  endDate: addDaysISO(subDays),
-                  fromInvoice: true,
+                  durationDays: subDays,
+                  smsTo: isUshareText(planName) ? '1323' : (subDays === 7 ? 'أسبوعي' : (subDays === 365 ? 'سنوي' : 'أيام/شهري')),
                   forceReplace: true
                 })
-              }).catch(function(){});
+              }).catch(function(){ return null; });
+              if (subRes && subRes.ok) {
+                showToastNotice('✅ تم إضافة اشتراك ' + planName + ' (' + subDays + ' يوم) في الاشتراكات');
+              }
             }
             if (typeof window.loadData === 'function') window.loadData();
           }
@@ -1200,6 +1219,6 @@
   };
 })();
 </script>
-<!-- RINAWI_V118_END -->
+<!-- RINAWI_V119_END -->
 </body>
 </html>
