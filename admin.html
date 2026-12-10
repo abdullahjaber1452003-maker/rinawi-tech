@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v125';
+  var CUR = 'v126';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -225,7 +225,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '125';
+    const APP_VERSION = '126';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -6428,7 +6428,7 @@
   // لوحة الاشتراكات الموحّدة (صفحة واحدة كما في التصميم المعتمد)
   function renderUnifiedSubsPage() {
     var subsHeading = null;
-    document.querySelectorAll('h1,h2,h3,div').forEach(function(el){
+    document.querySelectorAll('h1,h2,h3').forEach(function(el){
       if (!subsHeading && el.offsetParent && /اشتراكات Ushare وتجديدها الشهري/.test(el.textContent || '')) {
         if (el.tagName === 'H1' || el.tagName === 'H2' || el.tagName === 'H3' || el.children.length <= 4) {
           subsHeading = el;
@@ -6450,7 +6450,7 @@
         ch.style.display = 'none';
       } else if (ch.querySelector('select') || /الصق رسالة المزود/.test(ch.textContent || '')) {
         ch.style.display = window.__v125ShowAddForm ? '' : 'none';
-      } else if (/متبقي\s*\d+\s*يوم|تجديد شهر/.test(ch.textContent || '')) {
+      } else if (/متبقي\s*\d+\s*يوم|تجديد شهر|ينتهي خلال|لا توجد اشتراكات Ushare/.test(ch.textContent || '')) {
         ch.style.display = 'none';
       }
     });
@@ -6499,9 +6499,7 @@
         var tp = getType(s);
         var badge = tp === 'ushare' ? '📡 1323' : (tp === 'yearly' ? '🗓️ سنوي' : (tp === 'weekly' ? '📆 أسبوعي' : '📅 أيام/شهري'));
         var col = rem <= 1 ? '#dc2626' : '#059669';
-        var prof = (s.profit !== undefined && s.profit !== null && Number(s.profit) > 0) ? (' • ربح: ' + Number(s.profit).toFixed(2) + '
-</html>
-) : '';
+        var prof = (s.profit !== undefined && s.profit !== null && Number(s.profit) > 0) ? (' • ربح: ' + Number(s.profit).toFixed(2) + '$') : '';
         var codeTxt = s.activationCode ? (' • كود: <b>' + s.activationCode + '</b>') : '';
         html +=
           '<div class="v125-sub-card">' +
