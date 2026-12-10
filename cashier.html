@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v114';
+  var CUR = 'v115';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -53,7 +53,7 @@
   </div>
   <div id="app"></div>
   <script>
-    const APP_VERSION = '114';
+    const APP_VERSION = '115';
     const API_BASE = (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) || 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const PIN_KEY = 'rinawi_cashier_pin';
     const state = {
@@ -472,7 +472,7 @@
       <div class="text-[11px] font-black text-slate-700">أقسام وأعطال إضافية لنفس الجهاز (اختياري):</div>
       <div id="v89CatChips" class="flex flex-wrap gap-1.5">
         ${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c =>
-          `<button type="button" data-v114-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
+          `<button type="button" data-v115-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
         ).join('')}
       </div>
       <div class="flex gap-1.5 items-center">
@@ -495,9 +495,9 @@
     `;
     addBtn.parentElement.insertBefore(box, addBtn);
 
-    box.querySelectorAll('[data-v114-cat]').forEach(ch => {
+    box.querySelectorAll('[data-v115-cat]').forEach(ch => {
       ch.addEventListener('click', () => {
-        const c = ch.getAttribute('data-v114-cat');
+        const c = ch.getAttribute('data-v115-cat');
         const idx = window.__v89PendingRepairCats.indexOf(c);
         if (idx >= 0) {
           window.__v89PendingRepairCats.splice(idx, 1);
@@ -561,12 +561,12 @@
           <span class="font-bold text-slate-800">${it.name}</span>
           <div class="flex items-center gap-2">
             <span class="font-num font-bold text-emerald-700">$${Number(it.price).toFixed(2)}</span>
-            <button type="button" data-v114-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
+            <button type="button" data-v115-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
           </div>
         </div>`
       ).join('');
-      listEl.querySelectorAll('[data-v114-rm-inv]').forEach(b => {
-        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v114-rm-inv')), 1); syncInvTotals(); };
+      listEl.querySelectorAll('[data-v115-rm-inv]').forEach(b => {
+        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v115-rm-inv')), 1); syncInvTotals(); };
       });
       if (window.__v89InvoiceItems.length > 0) {
         const sum = window.__v89InvoiceItems.reduce((s, x) => s + Number(x.price || 0), 0);
@@ -646,7 +646,7 @@
     document.querySelectorAll('button').forEach(btn => {
       if (!btn.textContent.includes('تسليم + كاش باك')) return;
       const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
-      if (!card || card.querySelector('.v114-repair-profit-badge')) return;
+      if (!card || card.querySelector('.v115-repair-profit-badge')) return;
       const txt = card.textContent || '';
       const rep = reps.find(r => r.deviceName && txt.includes(r.deviceName) && (!r.customerName || txt.includes(r.customerName)));
       if (!rep) return;
@@ -656,7 +656,7 @@
       if (pc > 0 || dc > 0) {
         const profit = price - pc - dc;
         const badge = document.createElement('div');
-        badge.className = 'v114-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+        badge.className = 'v115-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
         badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
         card.appendChild(badge);
       }
@@ -675,33 +675,60 @@
   setTimeout(enhanceAdminUI, 300);
 })();
 </script>
-<!-- RINAWI_V113_START -->
+
+<!-- RINAWI_V115_START -->
 <style>
-#v113CashierQuickBar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 10px 0;
+#v115QuickTabsBox {
+  margin: 8px 0 12px;
   padding: 10px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
 }
-.v114-qbtn {
-  padding: 7px 12px;
-  border-radius: 9px;
+.v115-cat-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.v115-cat-btn {
+  flex: 1;
+  min-width: 90px;
+  padding: 8px 10px;
+  border-radius: 10px;
   border: 1px solid #cbd5e1;
   background: #fff;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 13px;
   cursor: pointer;
 }
-.v114-qbtn:hover { background: #eff6ff; border-color: #3b82f6; }
+.v115-cat-btn.active {
+  background: #0f172a;
+  color: #fff;
+  border-color: #0f172a;
+}
+#v115QuickSubList {
+  display: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+.v115-sub-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v115-sub-btn:hover { background: #eff6ff; border-color: #3b82f6; }
 </style>
 <script>
 (function(){
-  if (window.__rinawiV113Loaded) return;
-  window.__rinawiV113Loaded = true;
+  if (window.__rinawiV115Loaded) return;
+  window.__rinawiV115Loaded = true;
 
   function normPhone(p) {
     var d = String(p || '').replace(/\D/g, '');
@@ -724,8 +751,9 @@
     var e = new Date(end); e.setHours(0,0,0,0);
     return Math.floor((e - now) / 86400000);
   }
+  function getState() { return window.__rinawiState || window.state || {}; }
   function getUshareList() {
-    var s = window.__rinawiState || window.state || {};
+    var s = getState();
     var arr = s.ushare || s.subscriptions || s.ushareSubscriptions || [];
     return Array.isArray(arr) ? arr : [];
   }
@@ -765,10 +793,10 @@
     return { customerId: custId, customerName: custName, customerPhone: custPhone };
   }
   function showUshareWarning(sub, onConfirmReplace) {
-    var old = document.getElementById('v113UshareWarnModal');
+    var old = document.getElementById('v115UshareWarnModal');
     if (old) old.remove();
     var wrap = document.createElement('div');
-    wrap.id = 'v113UshareWarnModal';
+    wrap.id = 'v115UshareWarnModal';
     wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:inherit;';
     var rem = daysRemaining(sub);
     var plan = sub.plan || sub.packageName || sub.service || 'Ushare';
@@ -783,61 +811,108 @@
           'لا يمكن تفعيل خدمة ثانية فوقها. يجب إلغاء الخدمة القديمة أولاً.' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">' +
-          '<button id="v113WarnCancel" style="padding:9px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-weight:700;cursor:pointer;">إغلاق</button>' +
-          '<button id="v113WarnReplace" style="padding:9px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إلغاء الخدمة القديمة والمتابعة</button>' +
+          '<button id="v115WarnCancel" style="padding:9px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-weight:700;cursor:pointer;">إغلاق</button>' +
+          '<button id="v115WarnReplace" style="padding:9px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إلغاء الخدمة القديمة والمتابعة</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(wrap);
-    document.getElementById('v113WarnCancel').onclick = function(){ wrap.remove(); };
-    document.getElementById('v113WarnReplace').onclick = function(){
+    document.getElementById('v115WarnCancel').onclick = function(){ wrap.remove(); };
+    document.getElementById('v115WarnReplace').onclick = function(){
       wrap.remove();
       if (typeof onConfirmReplace === 'function') onConfirmReplace(sub);
     };
   }
 
-  function enhanceInvoiceAndCashier() {
-    var candidates = document.querySelectorAll('form, .modal-body, [id*="invoice" i], [id*="cashier" i]');
-    candidates.forEach(function(box){
-      if (!box.offsetParent) return;
-      var txt = box.textContent || '';
-      if ((/فاتورة|تسجيل فاتورة|إضافة صنف/i.test(txt)) && !box.querySelector('#v113CashierQuickBar')) {
-        var bar = document.createElement('div');
-        bar.id = 'v113CashierQuickBar';
-        bar.innerHTML =
-          '<span style="width:100%;font-size:12px;font-weight:800;color:#475569;">⚡ إضافة سريعة للفاتورة (ألفا / تاتش / يوشير 1323):</span>' +
-          '<button type="button" class="v114-qbtn" data-qitem="تشريج ألفا 1$" data-qprice="1.5">🔴 ألفا 1$</button>' +
-          '<button type="button" class="v114-qbtn" data-qitem="تشريج ألفا 2$" data-qprice="2.5">🔴 ألفا 2$</button>' +
-          '<button type="button" class="v114-qbtn" data-qitem="تشريج ألفا 3$" data-qprice="3.5">🔴 ألفا 3$</button>' +
-          '<button type="button" class="v114-qbtn" data-qitem="تشريج تاتش 1$" data-qprice="1.5">🔵 تاتش 1$</button>' +
-          '<button type="button" class="v114-qbtn" data-qitem="تشريج تاتش 2$" data-qprice="2.5">🔵 تاتش 2$</button>' +
-          '<button type="button" class="v114-qbtn" data-qitem="تشريج تاتش 3$" data-qprice="3.5">🔵 تاتش 3$</button>' +
-          '<button type="button" class="v114-qbtn" data-qitem="اشتراك Ushare 11GB (1323)" data-qprice="13.5">📡 يوشير 11GB</button>' +
-          '<button type="button" class="v114-qbtn" data-qitem="اشتراك Ushare 22GB (1323)" data-qprice="20">📡 يوشير 22GB</button>';
-        box.prepend(bar);
-        bar.querySelectorAll('.v114-qbtn').forEach(function(btn){
-          btn.onclick = function(){
-            var name = btn.getAttribute('data-qitem');
-            var price = btn.getAttribute('data-qprice');
-            var inputs = box.querySelectorAll('input[type="text"], input:not([type])');
-            var numInputs = box.querySelectorAll('input[type="number"]');
-            if (inputs[0]) { inputs[0].value = name; inputs[0].dispatchEvent(new Event('input', {bubbles:true})); }
-            if (numInputs[0]) { numInputs[0].value = price; numInputs[0].dispatchEvent(new Event('input', {bubbles:true})); }
-            if (isUshareText(name)) {
-              var dc = extractCustomerFromDOM();
-              var act = findActiveUshare(dc.customerId, dc.customerPhone, dc.customerName);
-              if (act) showUshareWarning(act, function(){ window.__v113ForceReplaceUshare = true; });
-            }
-          };
-        });
+  function getCatalogForCategory(cat) {
+    var s = getState();
+    var all = [].concat(s.products || [], s.usharePackages || [], s.packages || [], s.services || []);
+    var rx = cat === 'alfa' ? /alfa|ألفا|الفا/i : (cat === 'touch' ? /touch|تاتش|mtc/i : /ushare|يوشير|يو\s*شير|1323/i);
+    var seen = {};
+    var out = [];
+    all.forEach(function(item){
+      if (!item) return;
+      var name = item.name || item.title || item.plan || '';
+      var catTxt = item.category || item.provider || item.type || '';
+      if (!name) return;
+      if (cat === 'ushare' && !isUshareText(name + ' ' + catTxt)) return;
+      if (cat !== 'ushare' && (isUshareText(name + ' ' + catTxt) || !rx.test(name + ' ' + catTxt))) return;
+      if (seen[name]) return;
+      seen[name] = true;
+      out.push({
+        name: name,
+        price: Number(item.sellPrice || item.price || item.amount || 0),
+        cost: Number(item.costPrice || item.cost || item.buyPrice || 0)
+      });
+    });
+    return out;
+  }
+
+  function injectQuickTabsOnce() {
+    // تنظيف أي أشرطة قديمة مكررة
+    document.querySelectorAll('#v111CashierQuickBar,#v112CashierQuickBar,#v113CashierQuickBar,#v114CashierQuickBar').forEach(function(el){ el.remove(); });
+    if (document.getElementById('v115QuickTabsBox')) return;
+
+    // البحث عن نافذة تسجيل الفاتورة الظاهرة فقط (عنصر واحد)
+    var modalTitle = null;
+    document.querySelectorAll('h2,h3,div,span').forEach(function(el){
+      if (!modalTitle && el.offsetParent && /تسجيل فاتورة/.test(el.textContent || '') && el.children.length <= 2) {
+        modalTitle = el;
       }
     });
-    document.querySelectorAll('button, [role="button"]').forEach(function(b){
-      if (/تم الاستلام|قيد الفحص|قيد التصليح|جاهز للتسليم|تسليم|دفعة|تعديل|حذف|واتساب/.test(b.textContent || '')) {
-        if (b.style.display === 'none') b.style.display = '';
-      }
+    if (!modalTitle) return;
+    var modalBox = modalTitle.closest('.fixed, .modal, form, div[class*="rounded"]');
+    if (!modalBox || modalBox.querySelector('#v115QuickTabsBox')) return;
+
+    var formTarget = modalBox.querySelector('form') || modalBox.querySelector('.overflow-y-auto') || modalBox;
+    var box = document.createElement('div');
+    box.id = 'v115QuickTabsBox';
+    box.innerHTML =
+      '<div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:6px;">اختر القسم لإضافة خدمة للفاتورة:</div>' +
+      '<div class="v115-cat-row">' +
+        '<button type="button" class="v115-cat-btn" data-cat="alfa">🔴 ألفا</button>' +
+        '<button type="button" class="v115-cat-btn" data-cat="touch">🔵 تاتش</button>' +
+        '<button type="button" class="v115-cat-btn" data-cat="ushare">📡 يوشير (1323)</button>' +
+      '</div>' +
+      '<div id="v115QuickSubList"></div>';
+    formTarget.prepend(box);
+
+    var subList = box.querySelector('#v115QuickSubList');
+    box.querySelectorAll('.v115-cat-btn').forEach(function(btn){
+      btn.onclick = function(){
+        var cat = btn.getAttribute('data-cat');
+        var wasActive = btn.classList.contains('active');
+        box.querySelectorAll('.v115-cat-btn').forEach(function(b){ b.classList.remove('active'); });
+        if (wasActive) { subList.style.display = 'none'; return; }
+        btn.classList.add('active');
+        var items = getCatalogForCategory(cat);
+        subList.innerHTML = '';
+        if (!items.length) {
+          subList.innerHTML = '<span style="font-size:12px;color:#64748b;">لا توجد خدمات مسجلة في المخزون لهذا القسم</span>';
+        } else {
+          items.forEach(function(it){
+            var sb = document.createElement('button');
+            sb.type = 'button';
+            sb.className = 'v115-sub-btn';
+            sb.textContent = it.name + (it.price ? ' (' + it.price + '$)' : '');
+            sb.onclick = function(){
+              var txtInp = modalBox.querySelector('input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"], input[type="text"]');
+              var numInp = modalBox.querySelector('input[placeholder*="السعر"], input[placeholder*="المبلغ"], input[type="number"]');
+              if (txtInp) { txtInp.value = it.name; txtInp.dispatchEvent(new Event('input', {bubbles:true})); }
+              if (numInp && it.price) { numInp.value = it.price; numInp.dispatchEvent(new Event('input', {bubbles:true})); }
+              if (cat === 'ushare') {
+                var dc = extractCustomerFromDOM();
+                var act = findActiveUshare(dc.customerId, dc.customerPhone, dc.customerName);
+                if (act) showUshareWarning(act, function(){ window.__v115ForceReplaceUshare = true; });
+              }
+            };
+            subList.appendChild(sb);
+          });
+        }
+        subList.style.display = 'flex';
+      };
     });
   }
-  setInterval(enhanceInvoiceAndCashier, 1200);
+  setInterval(injectQuickTabsOnce, 800);
 
   var origFetch = window.fetch.bind(window);
   window.fetch = async function(input, init) {
@@ -854,13 +929,13 @@
           return isUshareText((it && (it.name || it.title || it.productName || it.service || it.category)) || '');
         });
         var singleUshare = isUshareText(bodyObj.productName || bodyObj.itemName || bodyObj.serviceName || bodyObj.plan || bodyObj.description || '');
-        if ((isUshareEndpoint || ushareItems.length > 0 || singleUshare) && !window.__v113ForceReplaceUshare && !bodyObj.forceReplace) {
+        if ((isUshareEndpoint || ushareItems.length > 0 || singleUshare) && !window.__v115ForceReplaceUshare && !bodyObj.forceReplace) {
           var domCust = extractCustomerFromDOM();
           var activeSub = findActiveUshare(bodyObj.customerId || domCust.customerId, bodyObj.customerPhone || bodyObj.phone || domCust.customerPhone, bodyObj.customerName || bodyObj.name || domCust.customerName);
           if (activeSub) {
             return await new Promise(function(resolve) {
               showUshareWarning(activeSub, async function() {
-                window.__v113ForceReplaceUshare = true;
+                window.__v115ForceReplaceUshare = true;
                 try {
                   if (activeSub.id) {
                     await origFetch(url.replace(/\/api\/admin\/.*$/, '/api/admin/ushare/' + encodeURIComponent(activeSub.id)), {
@@ -872,7 +947,7 @@
                   var newInit = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
                   resolve(await origFetch(input, newInit));
                 } finally {
-                  setTimeout(function(){ window.__v113ForceReplaceUshare = false; }, 1500);
+                  setTimeout(function(){ window.__v115ForceReplaceUshare = false; }, 1500);
                 }
               });
             });
@@ -943,6 +1018,6 @@
   };
 })();
 </script>
-<!-- RINAWI_V113_END -->
+<!-- RINAWI_V115_END -->
 </body>
 </html>
