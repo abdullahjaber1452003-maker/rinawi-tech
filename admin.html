@@ -194,7 +194,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '108';
+    const APP_VERSION = '109';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -2016,10 +2016,10 @@
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h3 class="text-sm sm:text-base font-black text-slate-900">📡 اشتراكات Ushare وتجديدها الشهري (كود 1323)</h3>
-                <p class="text-xs text-slate-500">الصق رسالة المزوّد ليستخرج الكود تلقائياً ويبعثه للزبون، مع إرسال تذكير يومي قبل الانتهاء بيومين</p>
+                <p class="text-xs text-slate-500">الصق رسالة المزوّد ليستخرج الكود تلقائياً ويبعثه للزبون، مع إرسال تذكير يومي قبل الانتهاء بيوم واحد</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="sendSubRemindersBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm">🔔 تذكير (قبل يومين)</button>
+                <button type="button" id="sendSubRemindersBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm">🔔 تذكير (قبل يوم واحد)</button>
                 ${dueSoon.length ? `<span class="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black animate-pulse">⏰ ${dueSoon.length} اشتراك قرب تجديده!</span>` : `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">${subs.length} اشتراك مسجّل</span>`}
               </div>
             </div>
@@ -4455,7 +4455,7 @@
           const r = await adminApi('/api/admin/subscriptions/send-reminders', 'POST', { force: true });
           showToast(r.sentCount > 0 ? `✓ تم إرسال ${r.sentCount} تذكير تجديد (واتساب + إشعار)!` : 'لا توجد اشتراكات متبقي لها يومان أو أقل حالياً', r.sentCount > 0 ? 'success' : 'info');
         } catch (err) { showToast(err.message || 'تعذّر إرسال التذكيرات', 'error'); }
-        finally { remSubBtn.disabled = false; remSubBtn.textContent = '🔔 إرسال تذكيرات التجديد (قبل يومين)'; }
+        finally { remSubBtn.disabled = false; remSubBtn.textContent = '🔔 إرسال تذكيرات التجديد (قبل يوم واحد)'; }
         return;
       }
       const addSubBtn = e.target.closest('#createSubBtn');
@@ -4823,7 +4823,7 @@
     const main = document.getElementById('appShell') || document.body;
     if (!main.textContent.includes('سجل المبيعات')) return;
     const st = window.__v94State || {};
-    const txs = (st.transactions || []).filter(t => ['earn','purchase','sale'].includes(t.type));
+    const txs = (st.transactions || []).filter(t => ['earn','purchase','sale'].includes(t.type)); const __v109UsedTx = new Set();
     const custs = st.customers || [];
     if (!txs.length) return;
 
@@ -4835,13 +4835,13 @@
     rows.forEach(row => {
       if (row.querySelector('.v95-sale-cust-badge')) return;
       const rTxt = row.textContent || '';
-      const tx = txs.find(t => {
+      const tx = txs.find(t => { if (t.id && __v109UsedTx.has(t.id)) return false;
         const amtStr = Number(t.amount || 0).toFixed(2);
         const hasAmt = rTxt.includes(amtStr) || rTxt.includes(String(Number(t.amount || 0)));
         const hasNote = !t.note || rTxt.includes(String(t.note).slice(0, 12));
         return hasAmt && hasNote;
       });
-      if (!tx) return;
+      if (!tx) return; if (tx.id) __v109UsedTx.add(tx.id);
 
       const c = custs.find(x => (tx.customerPhone && normP(x.phone) === normP(tx.customerPhone)) || (tx.customerId && x.id === tx.customerId));
       const cName = tx.customerName || c?.name || (tx.customerPhone ? ('زبون ' + tx.customerPhone) : 'زبون غير محدد');
@@ -5711,6 +5711,158 @@
   });
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
   setTimeout(collapseDebtCards, 350);
+})();
+</script>
+<script id="rinawiV109Pack">
+(function() {
+  if (window.__v109Loaded) return;
+  window.__v109Loaded = true;
+
+  function getAdminHeaders() {
+    const h = Object.assign({ 'Content-Type': 'application/json' }, window.__v94AdminHeaders || {});
+    const pin = localStorage.getItem('rinawi_admin_pin') || sessionStorage.getItem('rinawi_admin_pin') || '';
+    const tok = localStorage.getItem('rinawi_admin_session') || localStorage.getItem('rinawi_admin_token') || '';
+    if (!h['X-Admin-Pin'] && pin) h['X-Admin-Pin'] = pin;
+    if (!h['X-Session-Token'] && tok) h['X-Session-Token'] = tok;
+    return h;
+  }
+
+  // A. Alfa & Touch Days Subscriptions (30 days / 365 days) inside Subscriptions page
+  function renderDaysSubsSection() {
+    const main = document.getElementById('appShell') || document.body;
+    if (!main.textContent.includes('1323') || document.getElementById('v109DaysSubCard')) return;
+    const anchor = [...main.querySelectorAll('h2, h3')].find(h => h.textContent.includes('1323'))?.closest('.saas-card, .clean-card, div[class*="rounded-"]');
+    if (!anchor || !anchor.parentElement) return;
+
+    const custs = (window.__v94State && window.__v94State.customers) || [];
+    const card = document.createElement('div');
+    card.id = 'v109DaysSubCard';
+    card.className = 'saas-card p-4 my-4 border border-sky-200 bg-sky-50/30 text-right space-y-3';
+    card.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-black text-slate-900">📅 اشتراكات أيام ألفا وتاتش (شهر 30 يوم / سنة 365 يوم)</h3>
+          <p class="text-[11px] text-slate-500">يبدأ العد من تاريخ اليوم ويرسل تذكير تجديد تلقائي قبل الانتهاء بيوم واحد</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-[11px] font-bold">تذكير تلقائي قبل يوم</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+        <select id="v109DaysCust" class="px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold">
+          <option value="">-- اختر الزبون --</option>
+          ${custs.map(c => `<option value="${c.phone}" data-name="${c.name || ''}">${c.name || c.phone} (${c.phone})</option>`).join('')}
+        </select>
+        <select id="v109DaysProv" class="px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold">
+          <option value="ألفا أيام">🔴 تشريج أيام ألفا (Alfa)</option>
+          <option value="تاتش أيام">🔵 تشريج أيام تاتش (Touch)</option>
+        </select>
+        <select id="v109DaysDur" class="px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold">
+          <option value="30">شهر واحد (30 يوم)</option>
+          <option value="60">شهران (60 يوم)</option>
+          <option value="90">3 أشهر (90 يوم)</option>
+          <option value="365">سنة كاملة (365 يوم)</option>
+        </select>
+        <div class="grid grid-cols-2 gap-1.5">
+          <input id="v109DaysPrice" type="number" step="0.01" min="0" placeholder="المبيع $" class="px-2 py-2 rounded-xl bg-white border border-slate-300 text-xs font-num" />
+          <input id="v109DaysCost" type="number" step="0.01" min="0" placeholder="رأس المال $" class="px-2 py-2 rounded-xl bg-white border border-slate-300 text-xs font-num" />
+        </div>
+        <button type="button" id="v109DaysSaveBtn" class="px-3 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-sm">✓ تفعيل اشتراك الأيام</button>
+      </div>
+    `;
+    anchor.parentElement.insertBefore(card, anchor.nextSibling);
+
+    document.getElementById('v109DaysSaveBtn').onclick = async () => {
+      const sel = document.getElementById('v109DaysCust');
+      const phone = sel.value;
+      const name = sel.options[sel.selectedIndex]?.getAttribute('data-name') || '';
+      const prov = document.getElementById('v109DaysProv').value;
+      const days = Number(document.getElementById('v109DaysDur').value || 30);
+      const price = Number(document.getElementById('v109DaysPrice').value || 0);
+      const cost = Number(document.getElementById('v109DaysCost').value || 0);
+      if (!phone) {
+        if (typeof showToast === 'function') showToast('اختر الزبون أولاً', 'error');
+        return;
+      }
+      const exp = new Date();
+      exp.setDate(exp.getDate() + days);
+      const expiresAt = exp.toISOString().slice(0, 10);
+      const planName = `${prov} — ${days === 365 ? 'سنة (365 يوم)' : days + ' يوم'}`;
+      const apiBase = (typeof API_BASE !== 'undefined' ? API_BASE : 'https://rinawi-kv.abdullahjaber1452003.workers.dev');
+
+      try {
+        const res = await fetch(apiBase + '/api/admin/subscriptions', {
+          method: 'POST',
+          headers: getAdminHeaders(),
+          body: JSON.stringify({ customerPhone: phone, customerName: name, planName, provider: prov, days, expiresAt, price, cost, buyPrice: cost })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (typeof showToast === 'function') showToast(`✓ تم تفعيل ${planName} بنجاح`, 'success');
+        if (typeof loadAdminState === 'function') loadAdminState(true);
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('تعذر التفعيل: ' + (err.message || ''), 'error');
+      }
+    };
+  }
+
+  // B. Quick-add Alfa / Touch / Ushare buttons inside Invoice Modal (including Cashier)
+  function enhanceInvoiceProviders() {
+    const modal = document.getElementById('modalContent');
+    if (!modal || !modal.textContent.includes('تسجيل فاتورة') || document.getElementById('v109InvQuickProviders')) return;
+    const cartBox = document.getElementById('v89InvoiceCartBox');
+    if (!cartBox) return;
+
+    const prods = (window.__v94State && window.__v94State.products) || [];
+    const quickBar = document.createElement('div');
+    quickBar.id = 'v109InvQuickProviders';
+    quickBar.className = 'flex flex-wrap gap-1.5 pb-1.5 border-b border-sky-200';
+    quickBar.innerHTML = `
+      <span class="text-[10px] font-black text-slate-600 w-full">إضافة سريعة للفاتورة (ألفا / تاتش / يوشير):</span>
+      <button type="button" data-q="رصيد ألفا $1" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">🔴 ألفا $1</button>
+      <button type="button" data-q="رصيد ألفا $2" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">🔴 ألفا $2</button>
+      <button type="button" data-q="رصيد ألفا $3" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">🔴 ألفا $3</button>
+      <button type="button" data-q="رصيد تاتش $1" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">🔵 تاتش $1</button>
+      <button type="button" data-q="رصيد تاتش $2" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">🔵 تاتش $2</button>
+      <button type="button" data-q="رصيد تاتش $3" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">🔵 تاتش $3</button>
+      <button type="button" data-q="Ushare 11 GB" class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">📡 يوشير 11GB</button>
+    `;
+    cartBox.insertBefore(quickBar, cartBox.firstChild);
+
+    quickBar.querySelectorAll('[data-q]').forEach(b => {
+      b.onclick = () => {
+        const qName = b.getAttribute('data-q');
+        const found = prods.find(p => String(p.name || '').includes(qName));
+        const price = found ? Number(found.price || 0) : (qName.includes('$1') ? 1.34 : qName.includes('$2') ? 2.46 : qName.includes('$3') ? 3.69 : 13.4);
+        window.__v94InvoiceItems = window.__v94InvoiceItems || [];
+        window.__v94InvoiceItems.push({ id: found?.id || '', name: found?.name || qName, price });
+        const amountIn = [...modal.querySelectorAll('input')].find(i => (i.placeholder || '').includes('قيمة الفاتورة'));
+        const descIn = [...modal.querySelectorAll('input')].find(i => (i.placeholder || '').includes('وصف الفاتورة'));
+        const sum = window.__v94InvoiceItems.reduce((s, x) => s + Number(x.price || 0), 0);
+        if (amountIn) { amountIn.value = sum.toFixed(2); amountIn.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (descIn) { descIn.value = window.__v94InvoiceItems.map(x => x.name).join(' + '); descIn.dispatchEvent(new Event('input', { bubbles: true })); }
+        const listEl = document.getElementById('v89InvItemsList');
+        if (listEl) {
+          listEl.innerHTML = window.__v94InvoiceItems.map((it, idx) =>
+            `<div class="flex items-center justify-between bg-white px-2.5 py-1 rounded-lg border border-sky-100 text-xs"><span class="font-bold text-slate-800">${it.name}</span><span class="font-num font-bold text-emerald-700">$${Number(it.price).toFixed(2)}</span></div>`
+          ).join('');
+        }
+      };
+    });
+  }
+
+  function runV109() {
+    renderDaysSubsSection();
+    enhanceInvoiceProviders();
+  }
+
+  let __v109T = null;
+  const obs = new MutationObserver(() => {
+    clearTimeout(__v109T);
+    __v109T = setTimeout(() => {
+      obs.disconnect();
+      try { runV109(); } finally { obs.observe(document.body, { childList: true, subtree: true }); }
+    }, 250);
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(runV109, 450);
 })();
 </script>
 </body>
