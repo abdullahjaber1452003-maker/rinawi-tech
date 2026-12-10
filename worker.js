@@ -1722,7 +1722,21 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           return json({ ok: true, ...res });
         }
 
-        if (request.method === 'POST' && path === '/api/admin/subscriptions') {
+            if (request.method === 'POST' && path === '/api/admin/v121-invoice-debt-wa') {
+      const b121 = await request.json().catch(() => ({}));
+      const p121 = String(b121.customerPhone || '').replace(/\D/g, '');
+      if (p121 && env.WASENDER_TOKEN) {
+        const to121 = p121.startsWith('961') ? p121 : '961' + p121.replace(/^0+/, '');
+        const msg121 = `🧾 *فاتورة من ريناوي تك (مسجّلة كـ دين)*\nمرحباً ${b121.customerName || ''}\n• البند: ${b121.description || 'مشتريات'}\n• المبلغ المضاف على حسابك: ${Number(b121.amount || 0).toFixed(2)}\nشكراً لتعاملكم معنا.`;
+        await fetch('https://www.wasenderapi.com/api/send-message', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + env.WASENDER_TOKEN, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: to121, text: msg121 })
+        }).catch(() => {});
+      }
+      return json({ ok: true });
+    }
+    if (request.method === 'POST' && path === '/api/admin/subscriptions') {
           const body = await request.json().catch(() => ({}));
           const phone = normalizePhone(body.customerPhone || body.phone);
           const planName = String(body.planName || body.plan || body.serviceName || body.title || '').trim();
