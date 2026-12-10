@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rinawi-v130';
+const CACHE_NAME = 'rinawi-v131';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
   e.waitUntil(

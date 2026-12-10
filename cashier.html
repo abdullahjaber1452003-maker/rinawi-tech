@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v130';
+  var CUR = 'v131';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -45,10 +45,10 @@
     .font-num { font-family: 'Inter', 'Cairo', sans-serif; font-variant-numeric: tabular-nums; }
     .saas-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1.25rem; }
   </style>
-<style id="v130Style">
+<style id="v131Style">
 #v124QuickTabsBox {
   background: #f8fafc !important; border: 1px solid #cbd5e1 !important; border-radius: 16px !important;
-  padding: 14px !important; margin: 10px 0 14px !important; direction: rtl !important;
+  padding: 14px !important; margin: 0 !important; direction: rtl !important;
   box-shadow: 0 4px 16px rgba(15,23,42,.06) !important;
 }
 .v125-cat-row {
@@ -68,19 +68,19 @@
 .v125-subcat-btn.active { background: #1e40af !important; color: #fff !important; border-color: #1e40af !important; }
 #v124QuickSubList {
   display: grid !important; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)) !important;
-  gap: 8px !important; margin-top: 10px !important; max-height: 240px !important; overflow-y: auto !important; padding: 2px !important;
+  gap: 8px !important; margin-top: 10px !important; max-height: 360px !important; overflow-y: auto !important; padding: 2px !important;
 }
-.v128-item-card {
+.v128-item-card, .v130-item-card, .v131-item-card {
   display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important;
   background: #fff !important; border: 1px solid #e2e8f0 !important; border-radius: 12px !important; padding: 10px 12px !important;
   box-shadow: 0 1px 3px rgba(15,23,42,.04) !important;
 }
-.v128-item-card:hover { border-color: #60a5fa !important; box-shadow: 0 3px 10px rgba(37,99,235,.1) !important; }
-.v128-add-btn {
+.v128-item-card:hover, .v130-item-card:hover, .v131-item-card:hover { border-color: #60a5fa !important; box-shadow: 0 3px 10px rgba(37,99,235,.1) !important; }
+.v128-add-btn, .v130-add-btn, .v131-add-btn {
   padding: 6px 12px !important; border-radius: 9px !important; border: none !important; background: #10b981 !important; color: #fff !important;
   font-size: 12px !important; font-weight: 800 !important; cursor: pointer !important; white-space: nowrap !important; flex-shrink: 0 !important;
 }
-.v128-add-btn:hover { background: #059669 !important; }
+.v128-add-btn:hover, .v130-add-btn:hover, .v131-add-btn:hover { background: #059669 !important; }
 </style>
 </head>
 <body class="min-h-screen bg-[#f8fafc] text-slate-900">
@@ -90,7 +90,7 @@
   </div>
   <div id="app"></div>
   <script>
-    const APP_VERSION = '130';
+    const APP_VERSION = '131';
     const API_BASE = (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) || 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const PIN_KEY = 'rinawi_cashier_pin';
     const state = {
@@ -170,88 +170,116 @@
         } catch (err) { state.pin = ''; toast(err.message || 'PIN غير صحيح', 'error'); }
       });
     }
-    function renderPos(db) {
+    function renderPosInvoiceInner(db) {
       const custs = db.customers || [];
-      const prods = (db.products || []).filter(p => p.status !== 'نفد');
-      const orders = (db.orders || []).filter(o => o.status === 'new' || o.status === 'processing');
       const tot = state.invoiceItems.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
       const cq = state.custQuery.trim().toLowerCase();
       const mCust = cq ? custs.filter(c => (c.name||'').toLowerCase().includes(cq) || (c.phone||'').includes(cq)).slice(0, 6) : [];
+      return `
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-black text-slate-900">🧾 فاتورة سريعة وزبون عابر</h2>
+          <span class="text-[11px] font-bold text-slate-400">بيع / كاش باك / دين</span>
+        </div>
+        <div class="space-y-1.5 relative">
+          <div class="flex gap-2">
+            <input id="posCustSearch" type="search" value="${esc(state.custQuery)}" placeholder="ابحث برقم الهاتف أو اسم الزبون..." class="flex-1 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" />
+            <button type="button" id="posNewCustBtn" class="px-3.5 py-2.5 rounded-xl bg-sky-50 text-blue-700 border border-sky-200 text-xs font-black">+ زبون جديد</button>
+          </div>
+          ${state.selectedCustomer ? `
+            <div class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between text-xs">
+              <span class="font-black text-blue-900">👤 ${esc(state.selectedCustomer.name)} (${esc(state.selectedCustomer.phone)}) • رصيد: ${fUSD(state.selectedCustomer.balance)}</span>
+              <button type="button" id="clearPosCustBtn" class="text-rose-600 font-black">✕ إلغاء</button>
+            </div>` : ''}
+          ${mCust.length && !state.selectedCustomer ? `
+            <div class="absolute right-0 left-0 top-11 z-20 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 space-y-1 max-h-48 overflow-y-auto">
+              ${mCust.map(c => `<button type="button" data-pick-cust="${esc(c.phone)}" class="pick-cust-btn w-full text-right px-3 py-2 rounded-lg hover:bg-slate-50 flex justify-between text-xs"><span class="font-bold">${esc(c.name)} (${esc(c.phone)})</span><span class="font-num font-black text-blue-700">${fUSD(c.balance)}</span></button>`).join('')}
+            </div>` : ''}
+        </div>
+        <div class="border border-slate-200 rounded-2xl overflow-hidden">
+          <table class="w-full text-xs text-right">
+            <thead class="bg-slate-50 text-slate-600 font-black border-b border-slate-200">
+              <tr><th class="py-2.5 px-3">المنتج</th><th class="py-2.5 px-2 text-center">الكمية</th><th class="py-2.5 px-2 text-center">السعر $</th><th class="py-2.5 px-2 text-center">الإجمالي</th><th class="py-2.5 px-2 text-center">حذف</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${state.invoiceItems.length ? state.invoiceItems.map((it, i) => `
+                <tr>
+                  <td class="py-2.5 px-3 font-bold">${esc(it.name)}</td>
+                  <td class="py-2.5 px-2 text-center">
+                    <div class="inline-flex items-center gap-1 bg-slate-100 rounded-lg px-1.5 py-0.5">
+                      <button type="button" data-qdec="${i}" class="w-5 h-5 font-black">-</button>
+                      <span class="font-num font-black w-5 text-center">${it.qty}</span>
+                      <button type="button" data-qinc="${i}" class="w-5 h-5 font-black">+</button>
+                    </div>
+                  </td>
+                  <td class="py-2.5 px-2 text-center"><input data-epr="${i}" type="number" step="any" min="0.01" value="${it.price}" class="w-16 px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-num font-bold text-center" /></td>
+                  <td class="py-2.5 px-2 text-center font-num font-black">${fPr(it.price * it.qty)}</td>
+                  <td class="py-2.5 px-2 text-center"><button type="button" data-del="${i}" class="text-rose-600 font-black">✕</button></td>
+                </tr>`).join('') : `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">اختر منتجاً من الكتالوج أو أضف بنداً يدوياً</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div>
+            <div class="text-lg font-black">الإجمالي: <span class="font-num text-blue-700">${fPr(tot)}</span></div>
+            <div class="font-num text-[11px] font-bold text-slate-400">${state.currency === 'LBP' ? fUSD(tot) : fLBP(tot)}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-pay="cash" class="pay-btn px-4 py-2 rounded-xl border text-xs font-black ${state.payMethod === 'cash' ? 'bg-blue-50 border-blue-600 text-blue-800' : 'bg-white border-slate-200 text-slate-600'}">✓ كاش</button>
+            <button type="button" data-pay="debt" class="pay-btn px-4 py-2 rounded-xl border text-xs font-black ${state.payMethod === 'debt' ? 'bg-amber-50 border-amber-500 text-amber-800' : 'bg-white border-slate-200 text-slate-600'}">📒 دين</button>
+          </div>
+        </div>
+        <button type="button" id="submitInvBtn" class="w-full py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-black text-sm shadow-md">✓ تسجيل الفاتورة</button>`;
+    }
+    function renderPosInvoicePanel() {
+      const panel = document.getElementById('posInvoicePanel');
+      if (!panel || !state.db) { render(); return; }
+      panel.innerHTML = renderPosInvoiceInner(state.db);
+      bindInvoicePanelEvents();
+    }
+    window.__cashierAddItem = function(item) {
+      if (!item || !item.name) return;
+      const pr = Number(item.price || 0);
+      const ex = state.invoiceItems.find(x => (item.productId && x.productId === item.productId) || (!item.productId && x.name === item.name && Number(x.price) === pr));
+      if (ex) ex.qty += 1;
+      else state.invoiceItems.push({ productId: item.productId || '', name: item.name, category: item.category || 'خدمات', price: pr, qty: 1 });
+      renderPosInvoicePanel();
+    };
+    window.__cashierSetLastPrice = function(p) {
+      const val = Number(p || 0);
+      if (val > 0 && state.invoiceItems.length) {
+        state.invoiceItems[state.invoiceItems.length - 1].price = val;
+        renderPosInvoicePanel();
+      }
+    };
+    function renderPos(db) {
+      const prods = (db.products || []).filter(p => p.status !== 'نفد');
+      const orders = (db.orders || []).filter(o => o.status === 'new' || o.status === 'processing');
       const pq = state.prodQuery.trim().toLowerCase();
       const mProd = pq ? prods.filter(p => (p.name||'').toLowerCase().includes(pq) || (p.category||'').toLowerCase().includes(pq)).slice(0, 8) : [];
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div class="lg:col-span-7 saas-card p-5 space-y-4">
-            <div class="flex items-center justify-between">
-              <h2 class="text-base font-black text-slate-900">🧾 فاتورة سريعة وزبون عابر</h2>
-              <span class="text-[11px] font-bold text-slate-400">بيع / كاش باك / دين</span>
-            </div>
-            <div class="space-y-1.5 relative">
-              <div class="flex gap-2">
-                <input id="posCustSearch" type="search" value="${esc(state.custQuery)}" placeholder="ابحث برقم الهاتف أو اسم الزبون..." class="flex-1 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" />
-                <button type="button" id="posNewCustBtn" class="px-3.5 py-2.5 rounded-xl bg-sky-50 text-blue-700 border border-sky-200 text-xs font-black">+ زبون جديد</button>
-              </div>
-              ${state.selectedCustomer ? `
-                <div class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between text-xs">
-                  <span class="font-black text-blue-900">👤 ${esc(state.selectedCustomer.name)} (${esc(state.selectedCustomer.phone)}) • رصيد: ${fUSD(state.selectedCustomer.balance)}</span>
-                  <button type="button" id="clearPosCustBtn" class="text-rose-600 font-black">✕ إلغاء</button>
-                </div>` : ''}
-              ${mCust.length && !state.selectedCustomer ? `
-                <div class="absolute right-0 left-0 top-11 z-20 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 space-y-1 max-h-48 overflow-y-auto">
-                  ${mCust.map(c => `<button type="button" data-pick-cust="${esc(c.phone)}" class="pick-cust-btn w-full text-right px-3 py-2 rounded-lg hover:bg-slate-50 flex justify-between text-xs"><span class="font-bold">${esc(c.name)} (${esc(c.phone)})</span><span class="font-num font-black text-blue-700">${fUSD(c.balance)}</span></button>`).join('')}
-                </div>` : ''}
-            </div>
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 relative">
+          <div class="lg:col-span-7 space-y-4">
+            <div id="posCatalogMount" class="saas-card p-4"></div>
+            <div class="saas-card p-4 space-y-2.5 relative">
               <div class="text-xs font-black text-slate-700">إضافة منتج من المتجر أو بند وسعر يدوي:</div>
               <div class="relative">
-                <input id="posProdSearch" type="search" value="${esc(state.prodQuery)}" placeholder="اكتب اسم المنتج من المتجر لإضافته..." class="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
+                <input id="posProdSearch" type="search" value="${esc(state.prodQuery)}" placeholder="اكتب اسم المنتج من المتجر لإضافته..." class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" />
                 ${mProd.length ? `
                   <div class="absolute right-0 left-0 top-11 z-20 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 space-y-1 max-h-56 overflow-y-auto">
                     ${mProd.map(p => `<button type="button" data-add-prod="${esc(p.id)}" class="pick-prod-btn w-full text-right px-3 py-2 rounded-lg hover:bg-blue-50 flex justify-between gap-2 text-xs"><span class="font-bold truncate">${esc(p.name)}</span><span class="font-num font-black text-blue-700 shrink-0">${fPr(p.price)}</span></button>`).join('')}
                   </div>` : ''}
               </div>
               <div class="grid grid-cols-12 gap-2">
-                <input id="manItemName" type="text" placeholder="أو بند/خدمة يدوية..." class="col-span-6 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold" />
-                <input id="manItemPrice" type="number" step="any" min="0.01" placeholder="السعر $" class="col-span-3 px-2 py-2 rounded-xl bg-white border border-slate-200 text-xs font-num font-bold text-center" />
+                <input id="manItemName" type="text" placeholder="أو بند/خدمة يدوية..." class="col-span-6 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" />
+                <input id="manItemPrice" type="number" step="any" min="0.01" placeholder="السعر $" class="col-span-3 px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-num font-bold text-center" />
                 <button type="button" id="addManualBtn" class="col-span-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-black">+ إضافة</button>
               </div>
             </div>
-            <div class="border border-slate-200 rounded-2xl overflow-hidden">
-              <table class="w-full text-xs text-right">
-                <thead class="bg-slate-50 text-slate-600 font-black border-b border-slate-200">
-                  <tr><th class="py-2.5 px-3">المنتج</th><th class="py-2.5 px-2 text-center">الكمية</th><th class="py-2.5 px-2 text-center">السعر $</th><th class="py-2.5 px-2 text-center">الإجمالي</th><th class="py-2.5 px-2 text-center">حذف</th></tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${state.invoiceItems.length ? state.invoiceItems.map((it, i) => `
-                    <tr>
-                      <td class="py-2.5 px-3 font-bold">${esc(it.name)}</td>
-                      <td class="py-2.5 px-2 text-center">
-                        <div class="inline-flex items-center gap-1 bg-slate-100 rounded-lg px-1.5 py-0.5">
-                          <button type="button" data-qdec="${i}" class="w-5 h-5 font-black">-</button>
-                          <span class="font-num font-black w-5 text-center">${it.qty}</span>
-                          <button type="button" data-qinc="${i}" class="w-5 h-5 font-black">+</button>
-                        </div>
-                      </td>
-                      <td class="py-2.5 px-2 text-center"><input data-epr="${i}" type="number" step="any" min="0.01" value="${it.price}" class="w-16 px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-num font-bold text-center" /></td>
-                      <td class="py-2.5 px-2 text-center font-num font-black">${fPr(it.price * it.qty)}</td>
-                      <td class="py-2.5 px-2 text-center"><button type="button" data-del="${i}" class="text-rose-600 font-black">✕</button></td>
-                    </tr>`).join('') : `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">اختر منتجاً أو أضف بنداً وسعراً يدوياً</td></tr>`}
-                </tbody>
-              </table>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div>
-                <div class="text-lg font-black">الإجمالي: <span class="font-num text-blue-700">${fPr(tot)}</span></div>
-                <div class="font-num text-[11px] font-bold text-slate-400">${state.currency === 'LBP' ? fUSD(tot) : fLBP(tot)}</div>
-              </div>
-              <div class="flex items-center gap-2">
-                <button type="button" data-pay="cash" class="pay-btn px-4 py-2 rounded-xl border text-xs font-black ${state.payMethod === 'cash' ? 'bg-blue-50 border-blue-600 text-blue-800' : 'bg-white border-slate-200 text-slate-600'}">✓ كاش</button>
-                <button type="button" data-pay="debt" class="pay-btn px-4 py-2 rounded-xl border text-xs font-black ${state.payMethod === 'debt' ? 'bg-amber-50 border-amber-500 text-amber-800' : 'bg-white border-slate-200 text-slate-600'}">📒 دين</button>
-              </div>
-            </div>
-            <button type="button" id="submitInvBtn" class="w-full py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-black text-sm shadow-md">✓ تسجيل الفاتورة</button>
           </div>
           <div class="lg:col-span-5 space-y-5">
+            <div id="posInvoicePanel" class="saas-card p-5 space-y-4">
+              ${renderPosInvoiceInner(db)}
+            </div>
             <div class="saas-card p-5 space-y-3">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-black">📋 الطلبات الواردة</h3>
@@ -338,16 +366,13 @@
         </div>`;
       if (window.lucide) lucide.createIcons();
       bindEvents();
+      if (typeof window.__v131MountCatalog === 'function') window.__v131MountCatalog();
     }
-    function bindEvents() {
-      document.getElementById('currBtn')?.addEventListener('click', () => { state.currency = state.currency === 'USD' ? 'LBP' : 'USD'; render(); });
-      document.getElementById('lockBtn')?.addEventListener('click', () => { state.pin = ''; sessionStorage.removeItem(PIN_KEY); render(); });
-      document.getElementById('logoutBtn')?.addEventListener('click', () => { state.pin = ''; state.db = null; sessionStorage.removeItem(PIN_KEY); render(); });
-      document.querySelectorAll('.c-tab-btn, .go-tab-btn').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab || b.dataset.goTab; render(); }));
+    function bindInvoicePanelEvents() {
       const cs = document.getElementById('posCustSearch');
-      cs?.addEventListener('input', e => { state.custQuery = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('posCustSearch'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
-      document.querySelectorAll('.pick-cust-btn').forEach(b => b.addEventListener('click', () => { const c = (state.db.customers||[]).find(x => x.phone === b.dataset.pickCust); if (c) { state.selectedCustomer = c; state.custQuery = ''; render(); } }));
-      document.getElementById('clearPosCustBtn')?.addEventListener('click', () => { state.selectedCustomer = null; render(); });
+      cs?.addEventListener('input', e => { state.custQuery = e.target.value; const p = e.target.selectionStart; renderPosInvoicePanel(); const el = document.getElementById('posCustSearch'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
+      document.querySelectorAll('.pick-cust-btn').forEach(b => b.addEventListener('click', () => { const c = (state.db.customers||[]).find(x => x.phone === b.dataset.pickCust); if (c) { state.selectedCustomer = c; state.custQuery = ''; renderPosInvoicePanel(); } }));
+      document.getElementById('clearPosCustBtn')?.addEventListener('click', () => { state.selectedCustomer = null; renderPosInvoicePanel(); });
       document.getElementById('posNewCustBtn')?.addEventListener('click', () => {
         openModal(`<div class="space-y-3 text-right"><h3 class="text-base font-black">+ زبون جديد</h3><form id="ncForm" class="space-y-3"><input id="ncN" type="text" required placeholder="اسم الزبون" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border text-xs font-bold" /><input id="ncP" type="tel" placeholder="رقم الهاتف (اختياري)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border text-xs font-num" /><button type="submit" class="w-full py-2.5 rounded-xl bg-blue-700 text-white text-xs font-black">حفظ</button></form></div>`);
         document.getElementById('ncForm').addEventListener('submit', async ev => {
@@ -356,24 +381,11 @@
           catch (err) { toast(err.message, 'error'); }
         });
       });
-      const ps = document.getElementById('posProdSearch');
-      ps?.addEventListener('input', e => { state.prodQuery = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('posProdSearch'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
-      document.querySelectorAll('.pick-prod-btn').forEach(b => b.addEventListener('click', () => {
-        const p = (state.db.products||[]).find(x => x.id === b.dataset.addProd); if (!p) return;
-        const ex = state.invoiceItems.find(x => x.productId === p.id);
-        if (ex) ex.qty += 1; else state.invoiceItems.push({ productId: p.id, name: p.name, category: p.category || 'إكسسوارات', price: Number(p.price) || 0, qty: 1 });
-        state.prodQuery = ''; render();
-      }));
-      document.getElementById('addManualBtn')?.addEventListener('click', () => {
-        const nm = document.getElementById('manItemName').value.trim(), pr = pDec(document.getElementById('manItemPrice').value);
-        if (!nm || pr <= 0) return toast('أدخل الاسم والسعر الصحيح', 'error');
-        state.invoiceItems.push({ productId: '', name: nm, category: 'إكسسوارات', price: pr, qty: 1 }); render();
-      });
-      document.querySelectorAll('[data-qinc]').forEach(b => b.addEventListener('click', () => { state.invoiceItems[Number(b.dataset.qinc)].qty += 1; render(); }));
-      document.querySelectorAll('[data-qdec]').forEach(b => b.addEventListener('click', () => { const i = Number(b.dataset.qdec); if (state.invoiceItems[i].qty > 1) state.invoiceItems[i].qty -= 1; else state.invoiceItems.splice(i, 1); render(); }));
-      document.querySelectorAll('[data-epr]').forEach(inp => inp.addEventListener('change', () => { const v = pDec(inp.value); if (v > 0) state.invoiceItems[Number(inp.dataset.epr)].price = v; render(); }));
-      document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { state.invoiceItems.splice(Number(b.dataset.del), 1); render(); }));
-      document.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', () => { state.payMethod = b.dataset.pay; render(); }));
+      document.querySelectorAll('[data-qinc]').forEach(b => b.addEventListener('click', () => { state.invoiceItems[Number(b.dataset.qinc)].qty += 1; renderPosInvoicePanel(); }));
+      document.querySelectorAll('[data-qdec]').forEach(b => b.addEventListener('click', () => { const i = Number(b.dataset.qdec); if (state.invoiceItems[i].qty > 1) state.invoiceItems[i].qty -= 1; else state.invoiceItems.splice(i, 1); renderPosInvoicePanel(); }));
+      document.querySelectorAll('[data-epr]').forEach(inp => inp.addEventListener('change', () => { const v = pDec(inp.value); if (v > 0) state.invoiceItems[Number(inp.dataset.epr)].price = v; renderPosInvoicePanel(); }));
+      document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { state.invoiceItems.splice(Number(b.dataset.del), 1); renderPosInvoicePanel(); }));
+      document.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', () => { state.payMethod = b.dataset.pay; renderPosInvoicePanel(); }));
       document.getElementById('submitInvBtn')?.addEventListener('click', async () => {
         if (!state.invoiceItems.length) return toast('أضف منتجاً أولاً', 'error');
         const tot = state.invoiceItems.reduce((s, it) => s + it.price * it.qty, 0);
@@ -390,6 +402,27 @@
           }
           state.invoiceItems = []; state.selectedCustomer = null; state.custQuery = ''; await loadState(true);
         } catch (err) { toast(err.message, 'error'); }
+      });
+    }
+    function bindEvents() {
+      document.getElementById('currBtn')?.addEventListener('click', () => { state.currency = state.currency === 'USD' ? 'LBP' : 'USD'; render(); });
+      document.getElementById('lockBtn')?.addEventListener('click', () => { state.pin = ''; sessionStorage.removeItem(PIN_KEY); render(); });
+      document.getElementById('logoutBtn')?.addEventListener('click', () => { state.pin = ''; state.db = null; sessionStorage.removeItem(PIN_KEY); render(); });
+      document.querySelectorAll('.c-tab-btn, .go-tab-btn').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab || b.dataset.goTab; render(); }));
+      bindInvoicePanelEvents();
+      const ps = document.getElementById('posProdSearch');
+      ps?.addEventListener('input', e => { state.prodQuery = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('posProdSearch'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
+      document.querySelectorAll('.pick-prod-btn').forEach(b => b.addEventListener('click', () => {
+        const p = (state.db.products||[]).find(x => x.id === b.dataset.addProd); if (!p) return;
+        state.prodQuery = '';
+        window.__cashierAddItem({ productId: p.id, name: p.name, category: p.category || 'إكسسوارات', price: Number(p.price) || 0 });
+      }));
+      document.getElementById('addManualBtn')?.addEventListener('click', () => {
+        const nm = document.getElementById('manItemName').value.trim(), pr = pDec(document.getElementById('manItemPrice').value);
+        if (!nm || pr <= 0) return toast('أدخل الاسم والسعر الصحيح', 'error');
+        document.getElementById('manItemName').value = '';
+        document.getElementById('manItemPrice').value = '';
+        window.__cashierAddItem({ productId: '', name: nm, category: 'إكسسوارات', price: pr });
       });
       document.getElementById('qDebtForm')?.addEventListener('submit', async e => {
         e.preventDefault();
@@ -1129,64 +1162,6 @@
     if (!arr.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
     var tot = arr.reduce(function(s, x){ return s + (Number(x.price) || 0); }, 0);
     el.style.display = 'block';
-    el.innerHTML = '<div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;">🛒 بنود الفاتورة المختارة (' + arr.length + ') — المجموع: ' + tot.toFixed(2) + '$</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
-      arr.map(function(x, idx){
-        return '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;font-weight:700;color:#1e3a8a;">' +
-          x.name + ' (' + Number(x.price || 0).toFixed(2) + '$)' +
-          '<button type="button" data-v130-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
-      }).join('') + '</div>';
-    el.querySelectorAll('[data-v130-rm]').forEach(function(b){
-      b.onclick = function(ev){
-        ev.preventDefault(); ev.stopPropagation();
-        var i = Number(b.getAttribute('data-v130-rm'));
-        window.__v94InvoiceItems.splice(i, 1);
-        var s2 = window.__v94InvoiceItems.reduce(function(acc, x){ return acc + (Number(x.price) || 0); }, 0);
-        var txtInp = targetBox.querySelector('input[id="invTitle"], input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"], input[type="text"]:not([placeholder*="ابحث"])');
-        var numInp = targetBox.querySelector('input[id="invAmount"], input[placeholder*="السعر"], input[placeholder*="المبلغ"], input[type="number"]');
-        if (txtInp) { txtInp.value = window.__v94InvoiceItems.map(function(x){ return x.name; }).join(' + '); txtInp.dispatchEvent(new Event('input', {bubbles:true})); }
-        if (numInp) { numInp.value = s2 > 0 ? Number(s2.toFixed(2)) : ''; numInp.dispatchEvent(new Event('input', {bubbles:true})); }
-        renderV128Cart(box, targetBox);
-      };
-    });
-  }
-  function renderV128Cart(box, targetBox) {
-    var el = box ? box.querySelector('#v130CartPreview') : document.getElementById('v130CartPreview');
-    if (!el) return;
-    var arr = window.__v94InvoiceItems || [];
-    if (!arr.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
-    var tot = arr.reduce(function(s, x){ return s + (Number(x.price) || 0); }, 0);
-    el.style.display = 'block';
-    el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-      '<span style="font-size:13px;font-weight:800;color:#0f172a;">🛒 بنود الفاتورة المختارة (' + arr.length + ')</span>' +
-      '<span style="font-size:14px;font-weight:900;color:#059669;">المجموع: $' + tot.toFixed(2) + '</span></div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
-      arr.map(function(x, idx){
-        return '<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;font-weight:700;color:#1e3a8a;">' +
-          x.name + ' ($' + Number(x.price || 0).toFixed(2) + ')' +
-          '<button type="button" data-v130-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
-      }).join('') + '</div>';
-    el.querySelectorAll('[data-v130-rm]').forEach(function(b){
-      b.onclick = function(ev){
-        ev.preventDefault(); ev.stopPropagation();
-        var i = Number(b.getAttribute('data-v130-rm'));
-        window.__v94InvoiceItems.splice(i, 1);
-        var s2 = window.__v94InvoiceItems.reduce(function(acc, x){ return acc + (Number(x.price) || 0); }, 0);
-        var txtInp = targetBox.querySelector('input[id="invTitle"], input[placeholder*="وصف الفاتورة"], input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"]');
-        var numInp = targetBox.querySelector('input[id="invAmount"], input[placeholder*="قيمة الفاتورة"], input[placeholder*="السعر"], input[placeholder*="المبلغ"], input[type="number"]');
-        if (txtInp) { txtInp.value = window.__v94InvoiceItems.map(function(x){ return x.name; }).join(' + '); txtInp.dispatchEvent(new Event('input', {bubbles:true})); }
-        if (numInp) { numInp.value = s2 > 0 ? Number(s2.toFixed(2)) : ''; numInp.dispatchEvent(new Event('input', {bubbles:true})); }
-        renderV128Cart(box, targetBox);
-      };
-    });
-  }
-  function renderV128Cart(box, targetBox) {
-    var el = box ? box.querySelector('#v130CartPreview') : document.getElementById('v130CartPreview');
-    if (!el) return;
-    var arr = window.__v94InvoiceItems || [];
-    if (!arr.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
-    var tot = arr.reduce(function(s, x){ return s + (Number(x.price) || 0); }, 0);
-    el.style.display = 'block';
     el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
       '<span style="font-size:13px;font-weight:800;color:#0f172a;">🛒 بنود الفاتورة المختارة (' + arr.length + ')</span>' +
       '<span style="font-size:14px;font-weight:900;color:#059669;">المجموع: $' + tot.toFixed(2) + '</span></div>' +
@@ -1250,12 +1225,9 @@
           var isDaysItem = detectSubDays(it.name) > 0 && !isUshareText(it.name);
 
           if (isCashierPos) {
-            var manualName = document.getElementById('manItemName') || targetBox.querySelector('input[placeholder*="بند/خدمة يدوية"], input[placeholder*="خدمة يدوية"]');
-            var manualPrice = document.getElementById('manItemPrice') || targetBox.querySelector('input[placeholder*="السعر"]');
-            var addBtn = document.getElementById('addManualBtn');
-            if (manualName) { manualName.value = finalName; manualName.dispatchEvent(new Event('input', {bubbles:true})); }
-            if (manualPrice && it.price) { manualPrice.value = it.price; manualPrice.dispatchEvent(new Event('input', {bubbles:true})); }
-            if (addBtn) setTimeout(function(){ addBtn.click(); }, 30);
+            if (typeof window.__cashierAddItem === 'function') {
+              window.__cashierAddItem({ productId: it.id || '', name: finalName, category: cat === 'store' ? 'إكسسوارات' : 'خدمات', price: Number(it.price || 0) });
+            }
             if (isDaysItem && presetWrap) {
               presetWrap.style.display = 'flex';
               presetWrap.innerHTML =
@@ -1265,12 +1237,7 @@
               presetWrap.querySelectorAll('.v125-preset-btn').forEach(function(pb){
                 pb.onclick = function(ev){
                   ev.preventDefault(); ev.stopPropagation();
-                  var eprs = document.querySelectorAll('[data-epr]');
-                  if (eprs.length) {
-                    var lastP = eprs[eprs.length - 1];
-                    lastP.value = pb.getAttribute('data-p');
-                    lastP.dispatchEvent(new Event('change', {bubbles:true}));
-                  }
+                  if (typeof window.__cashierSetLastPrice === 'function') window.__cashierSetLastPrice(pb.getAttribute('data-p'));
                 };
               });
             } else if (presetWrap) {
@@ -1319,19 +1286,12 @@
     if (existing && existing.getBoundingClientRect().width > 0) return;
     if (existing) existing.remove();
 
-    var targetBox = null;
-    var isCashierPos = false;
-    document.querySelectorAll('div,section').forEach(function(el){
-      if (!targetBox && el.offsetParent && /إضافة منتج من المتجر/.test(el.textContent || '') && el.querySelector('input')) {
-        if (el.querySelectorAll('input').length <= 4) {
-          targetBox = el;
-          isCashierPos = true;
-        }
-      }
-    });
+    var targetBox = document.getElementById('posCatalogMount');
+    var isCashierPos = !!targetBox;
     if (!targetBox) {
       var mc = document.getElementById('modalContent');
-      var ov = document.getElementById('modalOverlay'); if (mc && (!ov || !ov.classList.contains('hidden')) && mc.getBoundingClientRect().width > 0 && /تسجيل فاتورة/.test(mc.textContent || '')) {
+      var ov = document.getElementById('modalOverlay');
+      if (mc && (!ov || !ov.classList.contains('hidden')) && mc.getBoundingClientRect().width > 0 && /تسجيل فاتورة/.test(mc.textContent || '')) {
         targetBox = mc.querySelector('form') || mc;
       }
     }
@@ -1340,13 +1300,17 @@
     var box = document.createElement('div');
     box.id = 'v124QuickTabsBox';
     box.innerHTML =
-      '<div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:6px;">اختر القسم لإضافة خدمة للفاتورة:</div>' +
+      '<div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:8px;">⚡ كتالوج الخدمات والبضائع السريع:</div>' +
       '<div class="v125-cat-row">' +
         '<button type="button" class="v125-cat-btn" data-cat="alfa">🔴 ألفا</button>' +
         '<button type="button" class="v125-cat-btn" data-cat="touch">🔵 تاتش</button>' +
         '<button type="button" class="v125-cat-btn" data-cat="ushare">📡 يوشير (1323)</button>' +
+        '<button type="button" class="v125-cat-btn" data-cat="store">🏪 المتجر</button>' +
       '</div>' +
-      '<div id="v124TargetPhoneWrap">' +
+      '<div style="margin-top:8px;">' +
+        '<input id="v130QuickSearch" type="search" placeholder="🔍 ابحث داخل القسم..." style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:12px;background:#fff;" />' +
+      '</div>' +
+      '<div id="v124TargetPhoneWrap" style="margin-top:8px;">' +
         '<span style="font-size:12px;font-weight:700;color:#334155;">📱 رقم ثاني للتشريج (اختياري):</span>' +
         '<input id="v124TargetPhone" type="text" placeholder="اتركه فارغاً للتشريج على رقم الزبون" />' +
       '</div>' +
@@ -1356,6 +1320,8 @@
       '<div id="v130CartPreview" style="display:none;margin-top:8px;padding:8px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;"></div>';
     targetBox.prepend(box);
 
+    var qSearch = box.querySelector('#v130QuickSearch');
+    if (qSearch) qSearch.oninput = function(){ renderTabsContent(box, targetBox, isCashierPos); };
     box.querySelectorAll('.v125-cat-btn').forEach(function(btn){
       btn.onclick = function(e){
         e.preventDefault(); e.stopPropagation();
@@ -1366,8 +1332,10 @@
         renderTabsContent(box, targetBox, isCashierPos);
       };
     });
+    if (isCashierPos && !window.__v124ActiveCat) window.__v124ActiveCat = 'alfa';
     if (window.__v124ActiveCat) renderTabsContent(box, targetBox, isCashierPos);
   }
+  window.__v131MountCatalog = injectQuickTabsOnce;
 
   // لوحة الاشتراكات الموحّدة (صفحة واحدة كما في التصميم المعتمد)
   function renderUnifiedSubsPage() {

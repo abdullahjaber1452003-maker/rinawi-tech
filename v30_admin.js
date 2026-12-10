@@ -52,7 +52,7 @@
     const pin = findStoredPin();
     const opts = { method, headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': pin } };
     if (body !== null) opts.body = JSON.stringify(body);
-    const r = await origFetch(API + path, opts);
+    const r = await window.fetch(API + path, opts);
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Error ' + r.status);
     return d;
@@ -74,12 +74,12 @@
     setTimeout(() => el.remove(), 3200);
   }
 
-  function openBox(html) {
+  function openBox(html, wide = false) {
     closeBox();
     const wrap = document.createElement('div');
     wrap.id = 'v30ModalWrap';
     wrap.className = 'fixed inset-0 z-[9990] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3';
-    wrap.innerHTML = `<div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl relative" dir="rtl"><button type="button" id="v30CloseBtn" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-black text-slate-600">\u2715</button>${html}</div>`;
+    wrap.innerHTML = `<div class="bg-white rounded-3xl ${wide ? 'max-w-2xl' : 'max-w-lg'} w-full p-5 shadow-2xl relative" dir="rtl"><button type="button" id="v30CloseBtn" class="absolute top-3 left-3 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-black text-slate-600">\u2715</button>${html}</div>`;
     wrap.addEventListener('click', e => { if (e.target === wrap) closeBox(); });
     document.body.appendChild(wrap);
     document.getElementById('v30CloseBtn').onclick = closeBox;
@@ -193,6 +193,8 @@
     const custs = STATE?.customers || [];
     const defaultPct = Number(STATE?.settings?.loyalty?.cashbackPercent ?? 3);
     let custMode = 'existing';
+    let cart = [];
+    window.__v94InvoiceItems = [];
 
     openBox(`
       <h3 class="font-black text-base text-slate-900 mb-2">🧾 تسجيل فاتورة وكاش باك</h3>
@@ -200,7 +202,7 @@
         <button type="button" id="qiTabExist" class="py-2 rounded-xl font-black bg-blue-600 text-white shadow-sm">👤 زبون مسجّل</button>
         <button type="button" id="qiTabNew" class="py-2 rounded-xl font-black bg-slate-100 text-slate-700 hover:bg-slate-200">✨ زبون جديد (فوراً)</button>
       </div>
-      <form id="v31QInvF" class="space-y-2.5 text-xs max-h-[75vh] overflow-y-auto pr-0.5">
+      <form id="v31QInvF" class="space-y-2.5 text-xs max-h-[78vh] overflow-y-auto pr-0.5">
         <div id="qiExistWrap" class="space-y-1.5">
           <input id="qiSearch" type="search" placeholder="🔍 ابحث بالاسم أو الهاتف أو الرقم التعريفي (CUST)..." class="w-full px-3 py-2 rounded-xl bg-white border border-sky-200 focus:border-blue-500 focus:outline-none text-xs text-slate-900" />
           <select id="qiCust" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-bold text-slate-900">
@@ -225,7 +227,7 @@
         <div class="grid grid-cols-2 gap-2">
           <input id="qiAmt" type="text" inputmode="decimal" required placeholder="قيمة الفاتورة $" class="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-black text-sm text-slate-900" />
           <div class="px-3 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-black flex items-center justify-between">
-            <span class="text-[11px]">الرصيد:</span>
+            <span class="text-[11px]">الكاش باك:</span>
             <span id="qiPrevVal" class="text-sm">$0.00</span>
           </div>
         </div>
@@ -250,18 +252,25 @@
           </div>
         </div>
 
-        <div class="space-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-          <div class="text-[11px] font-black text-slate-700">⚡ اختيار سريع للخدمة أو البضاعة:</div>
-          <div class="grid grid-cols-4 gap-1 text-[11px]">
-            <button type="button" data-qcat="ushare" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-purple-600 text-white shadow-sm">📡 يوشير</button>
-            <button type="button" data-qcat="alfa" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-white border border-slate-200 text-slate-700 hover:bg-rose-50">🔴 ألفا</button>
-            <button type="button" data-qcat="touch" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-white border border-slate-200 text-slate-700 hover:bg-sky-50">🔵 تاتش</button>
-            <button type="button" data-qcat="store" class="qi-cat-btn py-1.5 px-1 rounded-lg font-black bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">🛍️ المتجر</button>
+        <div class="space-y-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="text-[12px] font-black text-slate-800">⚡ اختر القسم لإضافة خدمة أو أكثر للفاتورة:</div>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200 text-[12px]">
+            <button type="button" data-qcat="alfa" class="qi-cat-btn py-2 px-1 rounded-lg font-black">🔴 ألفا</button>
+            <button type="button" data-qcat="touch" class="qi-cat-btn py-2 px-1 rounded-lg font-black">🔵 تاتش</button>
+            <button type="button" data-qcat="ushare" class="qi-cat-btn py-2 px-1 rounded-lg font-black">📡 يوشير 1323</button>
+            <button type="button" data-qcat="store" class="qi-cat-btn py-2 px-1 rounded-lg font-black">🏪 المتجر</button>
+          </div>
+          <div id="qiSubCatRow" class="hidden flex-wrap gap-1.5"></div>
+          <div class="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-xl border border-dashed border-slate-300">
+            <span class="text-[11px] font-bold text-slate-600 shrink-0">📱 رقم ثاني للتشريج:</span>
+            <input id="qiTargetPhone" type="tel" placeholder="اختياري — اتركه فارغاً للتشريج على رقم الزبون" class="flex-1 px-2 py-1 rounded-lg border border-slate-200 text-xs font-bold bg-slate-50" />
           </div>
           <div id="qiQuickUsdWrap" class="hidden p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-black text-slate-700" id="qiQuickUsdLbl">💵 تعبئة دولارات رصيد:</span>
-              <button type="button" id="qiUsdEditRatesBtn" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">⚙️ تعديل أسعار 1$/2$/3$</button>
+              <span class="text-[11px] font-black text-slate-700" id="qiQuickUsdLbl">💵 تعبئة دولارات رصيد (اضغط لإضافة للفاتورة):</span>
+              <button type="button" id="qiUsdEditRatesBtn" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">⚙️ تعديل 1$/2$/3$</button>
             </div>
             <div id="qiUsdRatesEdit" class="hidden grid grid-cols-3 gap-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px]">
               <label class="block font-bold text-slate-700">1$ (ألف ل.ل):<input id="qiR1" type="number" class="w-full mt-0.5 px-2 py-1 rounded border bg-white font-black" /></label>
@@ -269,22 +278,28 @@
               <label class="block font-bold text-slate-700">3$ (ألف ل.ل):<input id="qiR3" type="number" class="w-full mt-0.5 px-2 py-1 rounded border bg-white font-black" /></label>
             </div>
             <div class="flex flex-wrap gap-1.5 items-center">
-              ${[1, 2, 3, 4, 5, 6, 7, 10].map(v => `<button type="button" data-qusd="${v}" class="qi-usd-btn px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 text-emerald-800 font-black text-xs">$${v}</button>`).join('')}
+              ${[1, 2, 3, 4, 5, 6, 7, 10].map(v => `<button type="button" data-qusd="${v}" class="qi-usd-btn px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 text-emerald-800 font-black text-xs">+$${v}</button>`).join('')}
               <div class="flex items-center gap-1 mr-auto">
                 <input id="qiCustomUsd" type="text" inputmode="decimal" placeholder="عدد $" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50" />
-                <button type="button" id="qiCustomUsdGo" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold">تحديد</button>
+                <button type="button" id="qiCustomUsdGo" class="px-2 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold">+ إضافة</button>
               </div>
             </div>
             <div id="qiUsdLbpInfo" class="hidden text-[11px] font-black text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5"></div>
           </div>
-          <input id="qiProdSearch" type="search" placeholder="🔍 ابحث داخل القسم..." class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
-          <div id="qiProdList" class="max-h-40 overflow-y-auto space-y-1 pr-0.5"></div>
+          <input id="qiProdSearch" type="search" placeholder="🔍 ابحث داخل القسم..." class="w-full px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs" />
+          <div id="qiProdList" class="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-0.5"></div>
+          <div id="qiDaysPresetWrap" class="hidden flex-wrap items-center gap-1.5 p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px]"></div>
+          <div id="qiCartBox" class="hidden p-2.5 rounded-xl bg-white border border-blue-200 space-y-2"></div>
         </div>
-        <input id="qiTtl" type="text" placeholder="وصف الفاتورة (مثال: تبديل شاشة / إكسسوارات)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900" />
+
+        <input id="qiTtl" type="text" placeholder="وصف الفاتورة (يتعبأ تلقائياً أو اكتب يدوياً)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold" />
         <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer"><input id="qiSt" type="checkbox" checked class="rounded" /> ⭐ إضافة +1 ختم تلقائياً مع الفاتورة</label>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-black text-sm shadow-sm">تسجيل الفاتورة وتحديث الرصيد ✓</button>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+          <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-black text-sm shadow-sm">✓ تسجيل الفاتورة وتحديث الرصيد</button>
+          <button type="button" id="qiDebtSubmitBtn" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow-sm">📒 تسجيل كدين</button>
+        </div>
       </form>
-    `);
+    `, true);
 
     const sel = document.getElementById('qiCust');
     const searchIn = document.getElementById('qiSearch');
@@ -292,6 +307,7 @@
     const pctIn = document.getElementById('qiPct');
     const fixIn = document.getElementById('qiFixed');
     const amtIn = document.getElementById('qiAmt');
+    const ttlIn = document.getElementById('qiTtl');
     const prevVal = document.getElementById('qiPrevVal');
     const cardBox = document.getElementById('qiCardBox');
     const useCardCb = document.getElementById('qiUseCardCb');
@@ -343,15 +359,94 @@
 
     const pSearch = document.getElementById('qiProdSearch');
     const pList = document.getElementById('qiProdList');
+    const subCatRow = document.getElementById('qiSubCatRow');
+    const daysPresetWrap = document.getElementById('qiDaysPresetWrap');
+    const cartBox = document.getElementById('qiCartBox');
     const usdWrap = document.getElementById('qiQuickUsdWrap');
     const usdLbl = document.getElementById('qiQuickUsdLbl');
     const usdInfo = document.getElementById('qiUsdLbpInfo');
     const allP = STATE?.products || [];
     let qCat = 'ushare';
-    const isUsh = p => /ushare|يوشير|1323/i.test((p.name || '') + ' ' + (p.specs || ''));
-    const isAlfa = p => /alfa|ألفا|الفا/i.test((p.name || '') + ' ' + (p.specs || '')) && !isUsh(p);
+    let qSubCat = '';
+    const isUsh = p => /ushare|يوشير|يوشر|1323/i.test((p.name || '') + ' ' + (p.specs || '') + ' ' + (p.category || ''));
+    const isAlfa = p => /alfa|ألفا|الفا/i.test((p.name || '') + ' ' + (p.specs || '') + ' ' + (p.category || '')) && !isUsh(p);
     const isHardware = p => /laptop|لابتوب|screen|شاشة|touchscreen|touchpad|touch\s*(?:bar|id|control|panel)|earbuds|airpods|headset|سماعة|watch|ساعة|mouse|keyboard|case|cover|charger|شاحن|كابل|cable/i.test((p.name || '') + ' ' + (p.specs || '') + ' ' + (p.category || ''));
     const isTouch = p => !isUsh(p) && !isHardware(p) && (p.category === 'تشريجات إنترنت' || /\bmtc\b|\btouch\b(?![\s-]*(?:screen|pad|bar|id|control|panel))|تاتش/i.test((p.name || '') + ' ' + (p.specs || ''))) && /\bmtc\b|\btouch\b|تاتش/i.test((p.name || '') + ' ' + (p.specs || ''));
+    const classifySub = (p) => {
+      const txt = ((p.name || '') + ' ' + (p.specs || '')).toLowerCase();
+      if (/gift|جيفت|جفت|هدية/i.test(txt)) return 'gift';
+      if (/تشريج\s*\d+\s*يوم|\d+\s*(يوم|أيام|ايام|days?)|صلاحية|validity|سنوي|سنة|شهري|شهر|أسبوع|اسبوع/i.test(txt)) return 'days';
+      if (/\bgo\b|جو|gb|mb|جيجا|ميغا|داتا|booster|نت|إنترنت|انترنت/i.test(txt)) return 'go';
+      if (/دولار|\$|وحدات|units|تشريج/i.test(txt)) return 'dollars';
+      return 'other';
+    };
+
+    const syncCartUI = () => {
+      window.__v94InvoiceItems = cart.map(x => ({ id: x.id || '', name: x.name, price: Number(x.price) || 0, qty: Number(x.qty) || 1, cashback: Number(x.cashback) || 0 }));
+      if (!cart.length) {
+        cartBox.classList.add('hidden');
+        cartBox.innerHTML = '';
+        return;
+      }
+      const tot = cart.reduce((s, x) => s + (Number(x.price) || 0) * (Number(x.qty) || 1), 0);
+      const totCb = cart.reduce((s, x) => s + (Number(x.cashback) || 0) * (Number(x.qty) || 1), 0);
+      amtIn.value = tot > 0 ? Number(tot.toFixed(2)) : '';
+      ttlIn.value = cart.map(x => (x.qty > 1 ? x.name + ' ×' + x.qty : x.name)).join(' + ');
+      if (totCb > 0) {
+        modeSel.value = 'fixed';
+        pctIn.classList.add('hidden');
+        fixIn.classList.remove('hidden');
+        fixIn.value = Number(totCb.toFixed(2));
+      }
+      recalc();
+      cartBox.classList.remove('hidden');
+      cartBox.innerHTML = `
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-black text-slate-900">🛒 بنود الفاتورة المختارة (${cart.length})</span>
+          <span class="text-xs font-black text-emerald-700 font-num">المجموع: $${tot.toFixed(2)}</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          ${cart.map((x, idx) => `
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-200 text-[11px] font-bold text-blue-950">
+              <span>${esc(x.name)}</span>
+              <span class="font-num text-blue-700">($${(Number(x.price) * Number(x.qty)).toFixed(2)})</span>
+              <button type="button" data-qic-dec="${idx}" class="w-4 h-4 rounded bg-white border border-blue-200 font-black leading-none">-</button>
+              <span class="font-num font-black">${x.qty}</span>
+              <button type="button" data-qic-inc="${idx}" class="w-4 h-4 rounded bg-white border border-blue-200 font-black leading-none">+</button>
+              <button type="button" data-qic-rm="${idx}" class="text-rose-600 font-black mr-0.5">×</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      cartBox.querySelectorAll('[data-qic-inc]').forEach(b => b.onclick = () => { cart[Number(b.dataset.qicInc)].qty += 1; syncCartUI(); });
+      cartBox.querySelectorAll('[data-qic-dec]').forEach(b => b.onclick = () => { const i = Number(b.dataset.qicDec); if (cart[i].qty > 1) cart[i].qty -= 1; else cart.splice(i, 1); syncCartUI(); });
+      cartBox.querySelectorAll('[data-qic-rm]').forEach(b => b.onclick = () => { cart.splice(Number(b.dataset.qicRm), 1); syncCartUI(); });
+    };
+
+    const addToCart = (item) => {
+      const tPhone = (document.getElementById('qiTargetPhone')?.value || '').trim();
+      const finalName = item.name + (tPhone ? ' [للرقم ' + tPhone + ']' : '');
+      const isDaysItem = /تشريج\s*\d+\s*يوم|\d+\s*(يوم|أيام|ايام|days?)|صلاحية|سنوي|سنة|شهري|شهر|أسبوع|اسبوع/i.test(item.name) && !/ushare|يوشير|1323/i.test(item.name);
+      const ex = cart.find(x => x.name === finalName && Math.abs(Number(x.price) - Number(item.price)) < 0.001);
+      if (ex) ex.qty += 1;
+      else cart.push({ id: item.id || '', name: finalName, price: Number(item.price) || 0, qty: 1, cashback: Number(item.cashback) || 0 });
+      syncCartUI();
+      if (isDaysItem && daysPresetWrap) {
+        daysPresetWrap.classList.remove('hidden');
+        daysPresetWrap.classList.add('flex');
+        daysPresetWrap.innerHTML = `
+          <span class="font-black text-amber-900">تعديل سعر الأيام لآخر بند:</span>
+          <button type="button" data-dp="2.2" class="qi-dp-btn px-2 py-0.5 rounded-lg bg-white border border-amber-400 font-black text-amber-900">2.2$ (تحويل دولارات)</button>
+          <button type="button" data-dp="${Number(item.price) || 6}" class="qi-dp-btn px-2 py-0.5 rounded-lg bg-white border border-amber-400 font-black text-amber-900">${Number(item.price) || 6}$ (كارت كامل)</button>
+        `;
+        daysPresetWrap.querySelectorAll('.qi-dp-btn').forEach(pb => pb.onclick = () => {
+          if (cart.length) { cart[cart.length - 1].price = Number(pb.dataset.dp) || 0; syncCartUI(); }
+        });
+      } else if (daysPresetWrap) {
+        daysPresetWrap.classList.add('hidden');
+        daysPresetWrap.classList.remove('flex');
+      }
+    };
 
     const loadUsdRates = () => {
       try {
@@ -396,47 +491,57 @@
     const renderProdList = () => {
       if (!pList) return;
       const pq = (pSearch?.value || '').trim().toLowerCase();
-      let list = allP.filter(p => {
+      let baseList = allP.filter(p => {
         if (qCat === 'ushare') return isUsh(p);
         if (qCat === 'alfa') return isAlfa(p);
         if (qCat === 'touch') return isTouch(p);
         return !isUsh(p) && !isAlfa(p) && !isTouch(p);
       });
+      if (qCat === 'alfa' || qCat === 'touch') {
+        const subDefs = [
+          { id: 'dollars', label: '💵 دولارات' },
+          { id: 'gift', label: '🎁 جيفت' },
+          { id: 'go', label: '🌐 جو / نت' },
+          { id: 'days', label: '📅 أيام / شهري / سنوي' },
+          { id: 'other', label: '📦 أخرى' }
+        ].filter(sd => baseList.some(i => classifySub(i) === sd.id));
+        if (subDefs.length) {
+          if (!qSubCat || !subDefs.some(d => d.id === qSubCat)) qSubCat = subDefs[0].id;
+          subCatRow.className = 'flex flex-wrap gap-1.5';
+          subCatRow.innerHTML = subDefs.map(sd => `<button type="button" data-qsub="${sd.id}" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${qSubCat === sd.id ? 'bg-blue-800 text-white border-blue-800' : 'bg-white text-slate-700 border-slate-300'}">${sd.label}</button>`).join('');
+          subCatRow.querySelectorAll('[data-qsub]').forEach(sb => sb.onclick = () => { qSubCat = sb.dataset.qsub; renderProdList(); });
+          baseList = baseList.filter(i => classifySub(i) === qSubCat);
+        } else {
+          subCatRow.className = 'hidden';
+        }
+      } else {
+        subCatRow.className = 'hidden';
+      }
+      let list = baseList;
       if (pq) list = list.filter(p => (p.name || '').toLowerCase().includes(pq) || (p.category || '').toLowerCase().includes(pq) || (p.specs || '').toLowerCase().includes(pq));
       if (!list.length) {
-        pList.innerHTML = '<div class="text-center text-slate-400 py-3 text-[11px] font-bold">لا توجد خدمات مطابقة في هذا القسم</div>';
+        pList.innerHTML = '<div class="col-span-full text-center text-slate-400 py-3 text-[11px] font-bold">لا توجد خدمات مطابقة في هذا القسم</div>';
         return;
       }
       pList.innerHTML = list.slice(0, 60).map(p => {
         const cb = Number(p.cashback) || 0;
-        return `<button type="button" data-pid="${esc(p.id)}" class="qi-prod-item w-full text-right px-2.5 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-400 flex items-center justify-between gap-2 transition">
-          <span class="font-bold text-slate-800 truncate">${esc(p.name)}</span>
-          <span class="shrink-0 flex items-center gap-1.5">
-            ${cb > 0 ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-black">+$${cb}</span>` : ''}
-            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-900 font-black">$${Number(p.price) || 0}</span>
-          </span>
-        </button>`;
+        return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-blue-400 shadow-sm">
+          <div class="min-w-0">
+            <div class="font-extrabold text-slate-900 truncate text-[12px]">${esc(p.name)}</div>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span class="font-num font-black text-blue-700 text-[12px]">$${(Number(p.price) || 0).toFixed(2)}</span>
+              ${cb > 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black">+$${cb}</span>` : ''}
+            </div>
+          </div>
+          <button type="button" data-pid="${esc(p.id)}" class="qi-add-btn shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black">+ إضافة</button>
+        </div>`;
       }).join('');
-      pList.querySelectorAll('.qi-prod-item').forEach(btn => {
+      pList.querySelectorAll('.qi-add-btn').forEach(btn => {
         btn.onclick = () => {
           const p = allP.find(x => x.id === btn.dataset.pid);
           if (!p) return;
           if (usdInfo) usdInfo.classList.add('hidden');
-          document.getElementById('qiTtl').value = p.name || '';
-          amtIn.value = Number(p.price) || 0;
-          if (Number(p.cashback) > 0) {
-            modeSel.value = 'fixed';
-            pctIn.classList.add('hidden');
-            fixIn.classList.remove('hidden');
-            fixIn.value = Number(p.cashback);
-          } else {
-            modeSel.value = 'percent';
-            pctIn.classList.remove('hidden');
-            fixIn.classList.add('hidden');
-          }
-          pList.querySelectorAll('.qi-prod-item').forEach(b => b.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-50'));
-          btn.classList.add('ring-2', 'ring-blue-500', 'bg-blue-50');
-          recalc();
+          addToCart({ id: p.id, name: p.name, price: Number(p.price) || 0, cashback: Number(p.cashback) || 0 });
         };
       });
     };
@@ -444,18 +549,18 @@
       document.querySelectorAll('.qi-cat-btn').forEach(b => {
         const active = b.dataset.qcat === qCat;
         const colors = { ushare: 'bg-purple-600 text-white shadow-sm', alfa: 'bg-rose-600 text-white shadow-sm', touch: 'bg-sky-600 text-white shadow-sm', store: 'bg-slate-800 text-white shadow-sm' };
-        b.className = 'qi-cat-btn py-1.5 px-1 rounded-lg font-black ' + (active ? colors[b.dataset.qcat] : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100');
+        b.className = 'qi-cat-btn py-2 px-1 rounded-lg font-black ' + (active ? colors[b.dataset.qcat] : 'bg-transparent text-slate-700 hover:bg-slate-100');
       });
       if (usdWrap) {
         const showUsd = qCat === 'alfa' || qCat === 'touch';
         usdWrap.classList.toggle('hidden', !showUsd);
         if (usdInfo) usdInfo.classList.add('hidden');
-        if (showUsd && usdLbl) usdLbl.textContent = qCat === 'alfa' ? '🔴 تعبئة دولارات ألفا (Alfa):' : '🔵 تعبئة دولارات تاتش (Touch):';
+        if (showUsd && usdLbl) usdLbl.textContent = qCat === 'alfa' ? '🔴 تعبئة دولارات ألفا (اضغط لإضافة للفاتورة):' : '🔵 تعبئة دولارات تاتش (اضغط لإضافة للفاتورة):';
       }
       renderProdList();
     };
     document.querySelectorAll('.qi-cat-btn').forEach(b => {
-      b.onclick = () => { qCat = b.dataset.qcat; updateCatTabs(); };
+      b.onclick = () => { qCat = b.dataset.qcat; qSubCat = ''; updateCatTabs(); };
     });
     const applyQuickUsd = (val) => {
       const v = parseDec(val);
@@ -463,17 +568,12 @@
       const provName = qCat === 'alfa' ? 'ألفا' : 'تاتش';
       const lbpRate = Number(STATE?.settings?.lbpRate) || 89500;
       const { totalLbp, splitText } = calcTelecomLbp(v);
-      const usdPrice = (totalLbp / lbpRate).toFixed(2);
-      amtIn.value = usdPrice;
-      document.getElementById('qiTtl').value = `تعبئة رصيد ${provName} $${v} (${splitText} = ${totalLbp.toLocaleString('en-US')} ل.ل)`;
+      const usdPrice = Number((totalLbp / lbpRate).toFixed(2));
+      addToCart({ id: '', name: `تعبئة رصيد ${provName} $${v}`, price: usdPrice, cashback: 0 });
       if (usdInfo) {
-        usdInfo.textContent = `💰 التقسيم: ${splitText} = ${totalLbp.toLocaleString('en-US')} ل.ل (سعر الفاتورة: $${usdPrice} على صرف ${lbpRate.toLocaleString('en-US')})`;
+        usdInfo.textContent = `💰 تمت إضافة $${v} ${provName} (${splitText} = ${totalLbp.toLocaleString('en-US')} ل.ل ≈ $${usdPrice})`;
         usdInfo.classList.remove('hidden');
       }
-      modeSel.value = 'percent';
-      pctIn.classList.remove('hidden');
-      fixIn.classList.add('hidden');
-      recalc();
     };
     document.querySelectorAll('.qi-usd-btn').forEach(b => {
       b.onclick = () => applyQuickUsd(b.dataset.qusd);
@@ -506,6 +606,38 @@
     [pctIn, fixIn, amtIn, deductIn].forEach(el => el.oninput = recalc);
     recalc();
 
+    document.getElementById('qiDebtSubmitBtn').onclick = async () => {
+      const amount = parseDec(amtIn.value);
+      if (amount <= 0) return toast('أدخل قيمة الفاتورة', 'error');
+      const title = ttlIn.value.trim() || 'فاتورة مشتريات';
+      let customerPhone = '', customerName = '';
+      if (custMode === 'new') {
+        customerName = document.getElementById('qiNewName').value.trim();
+        customerPhone = document.getElementById('qiNewPhone').value.trim();
+        if (!customerName) return toast('أدخل اسم الزبون الجديد', 'error');
+      } else {
+        if (!sel.value) return toast('اختر الزبون أولاً', 'error');
+        const c = getCurCust();
+        customerPhone = sel.value;
+        customerName = c ? c.name : sel.value;
+      }
+      try {
+        await api('/api/admin/debts', 'POST', {
+          customerPhone,
+          customerName,
+          title,
+          totalAmount: Number(amount.toFixed(2)),
+          paidAmount: 0,
+          type: 'debt',
+          items: cart.length ? cart : undefined
+        });
+        window.__v94InvoiceItems = [];
+        toast('📒 تم تسجيل الفاتورة كدين بنجاح ✓');
+        closeBox();
+        triggerRefresh();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+
     document.getElementById('v31QInvF').onsubmit = async (ev) => {
       ev.preventDefault();
       const amount = parseDec(amtIn.value);
@@ -515,7 +647,8 @@
         mode: modeSel.value,
         percent: parseDec(pctIn.value),
         fixedCredit: parseDec(fixIn.value),
-        title: document.getElementById('qiTtl').value.trim(),
+        title: ttlIn.value.trim(),
+        items: cart.length ? cart : undefined
       };
       if (custMode === 'new') {
         const nm = document.getElementById('qiNewName').value.trim();
@@ -530,6 +663,7 @@
       }
       try {
         const res = await api('/api/admin/invoices', 'POST', payload);
+        window.__v94InvoiceItems = [];
         const targetPhone = payload.phone || '';
         if (document.getElementById('qiSt').checked && targetPhone && !payload.createNewCustomer) {
           await api('/api/admin/customers/' + encodeURIComponent(targetPhone) + '/stamp', 'POST', { delta: 1 }).catch(() => {});

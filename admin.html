@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v130';
+  var CUR = 'v131';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -209,7 +209,7 @@
   };
 })();
 </script>
-<style id="v130Style">
+<style id="v131Style">
 #v124QuickTabsBox {
   background: #f8fafc !important; border: 1px solid #cbd5e1 !important; border-radius: 16px !important;
   padding: 14px !important; margin: 10px 0 14px !important; direction: rtl !important;
@@ -234,17 +234,17 @@
   display: grid !important; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)) !important;
   gap: 8px !important; margin-top: 10px !important; max-height: 240px !important; overflow-y: auto !important; padding: 2px !important;
 }
-.v128-item-card {
+.v128-item-card, .v130-item-card, .v131-item-card {
   display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important;
   background: #fff !important; border: 1px solid #e2e8f0 !important; border-radius: 12px !important; padding: 10px 12px !important;
   box-shadow: 0 1px 3px rgba(15,23,42,.04) !important;
 }
-.v128-item-card:hover { border-color: #60a5fa !important; box-shadow: 0 3px 10px rgba(37,99,235,.1) !important; }
-.v128-add-btn {
+.v128-item-card:hover, .v130-item-card:hover, .v131-item-card:hover { border-color: #60a5fa !important; box-shadow: 0 3px 10px rgba(37,99,235,.1) !important; }
+.v128-add-btn, .v130-add-btn, .v131-add-btn {
   padding: 6px 12px !important; border-radius: 9px !important; border: none !important; background: #10b981 !important; color: #fff !important;
   font-size: 12px !important; font-weight: 800 !important; cursor: pointer !important; white-space: nowrap !important; flex-shrink: 0 !important;
 }
-.v128-add-btn:hover { background: #059669 !important; }
+.v128-add-btn:hover, .v130-add-btn:hover, .v131-add-btn:hover { background: #059669 !important; }
 </style>
 </head>
 <body class="min-h-screen bg-[#f4f7fb] text-slate-900">
@@ -262,7 +262,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '130';
+    const APP_VERSION = '131';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4567,7 +4567,7 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=82"></script>
+  <script src="v30_admin.js?v=131"></script>
   <script src="v36_debts.js?v=82"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=82').catch(()=>{});}</script>
 <script id="rinawiUiV94">
@@ -6355,64 +6355,6 @@
     if (!arr.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
     var tot = arr.reduce(function(s, x){ return s + (Number(x.price) || 0); }, 0);
     el.style.display = 'block';
-    el.innerHTML = '<div style="font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;">🛒 بنود الفاتورة المختارة (' + arr.length + ') — المجموع: ' + tot.toFixed(2) + '$</div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
-      arr.map(function(x, idx){
-        return '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;font-weight:700;color:#1e3a8a;">' +
-          x.name + ' (' + Number(x.price || 0).toFixed(2) + '$)' +
-          '<button type="button" data-v130-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
-      }).join('') + '</div>';
-    el.querySelectorAll('[data-v130-rm]').forEach(function(b){
-      b.onclick = function(ev){
-        ev.preventDefault(); ev.stopPropagation();
-        var i = Number(b.getAttribute('data-v130-rm'));
-        window.__v94InvoiceItems.splice(i, 1);
-        var s2 = window.__v94InvoiceItems.reduce(function(acc, x){ return acc + (Number(x.price) || 0); }, 0);
-        var txtInp = targetBox.querySelector('input[id="invTitle"], input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"], input[type="text"]:not([placeholder*="ابحث"])');
-        var numInp = targetBox.querySelector('input[id="invAmount"], input[placeholder*="السعر"], input[placeholder*="المبلغ"], input[type="number"]');
-        if (txtInp) { txtInp.value = window.__v94InvoiceItems.map(function(x){ return x.name; }).join(' + '); txtInp.dispatchEvent(new Event('input', {bubbles:true})); }
-        if (numInp) { numInp.value = s2 > 0 ? Number(s2.toFixed(2)) : ''; numInp.dispatchEvent(new Event('input', {bubbles:true})); }
-        renderV128Cart(box, targetBox);
-      };
-    });
-  }
-  function renderV128Cart(box, targetBox) {
-    var el = box ? box.querySelector('#v130CartPreview') : document.getElementById('v130CartPreview');
-    if (!el) return;
-    var arr = window.__v94InvoiceItems || [];
-    if (!arr.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
-    var tot = arr.reduce(function(s, x){ return s + (Number(x.price) || 0); }, 0);
-    el.style.display = 'block';
-    el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-      '<span style="font-size:13px;font-weight:800;color:#0f172a;">🛒 بنود الفاتورة المختارة (' + arr.length + ')</span>' +
-      '<span style="font-size:14px;font-weight:900;color:#059669;">المجموع: $' + tot.toFixed(2) + '</span></div>' +
-      '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
-      arr.map(function(x, idx){
-        return '<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;font-weight:700;color:#1e3a8a;">' +
-          x.name + ' ($' + Number(x.price || 0).toFixed(2) + ')' +
-          '<button type="button" data-v130-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
-      }).join('') + '</div>';
-    el.querySelectorAll('[data-v130-rm]').forEach(function(b){
-      b.onclick = function(ev){
-        ev.preventDefault(); ev.stopPropagation();
-        var i = Number(b.getAttribute('data-v130-rm'));
-        window.__v94InvoiceItems.splice(i, 1);
-        var s2 = window.__v94InvoiceItems.reduce(function(acc, x){ return acc + (Number(x.price) || 0); }, 0);
-        var txtInp = targetBox.querySelector('input[id="invTitle"], input[placeholder*="وصف الفاتورة"], input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"]');
-        var numInp = targetBox.querySelector('input[id="invAmount"], input[placeholder*="قيمة الفاتورة"], input[placeholder*="السعر"], input[placeholder*="المبلغ"], input[type="number"]');
-        if (txtInp) { txtInp.value = window.__v94InvoiceItems.map(function(x){ return x.name; }).join(' + '); txtInp.dispatchEvent(new Event('input', {bubbles:true})); }
-        if (numInp) { numInp.value = s2 > 0 ? Number(s2.toFixed(2)) : ''; numInp.dispatchEvent(new Event('input', {bubbles:true})); }
-        renderV128Cart(box, targetBox);
-      };
-    });
-  }
-  function renderV128Cart(box, targetBox) {
-    var el = box ? box.querySelector('#v130CartPreview') : document.getElementById('v130CartPreview');
-    if (!el) return;
-    var arr = window.__v94InvoiceItems || [];
-    if (!arr.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
-    var tot = arr.reduce(function(s, x){ return s + (Number(x.price) || 0); }, 0);
-    el.style.display = 'block';
     el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
       '<span style="font-size:13px;font-weight:800;color:#0f172a;">🛒 بنود الفاتورة المختارة (' + arr.length + ')</span>' +
       '<span style="font-size:14px;font-weight:900;color:#059669;">المجموع: $' + tot.toFixed(2) + '</span></div>' +
@@ -6571,6 +6513,10 @@
         '<button type="button" class="v125-cat-btn" data-cat="alfa">🔴 ألفا</button>' +
         '<button type="button" class="v125-cat-btn" data-cat="touch">🔵 تاتش</button>' +
         '<button type="button" class="v125-cat-btn" data-cat="ushare">📡 يوشير (1323)</button>' +
+        '<button type="button" class="v125-cat-btn" data-cat="store">🏪 المتجر</button>' +
+      '</div>' +
+      '<div style="margin-top:8px;">' +
+        '<input id="v130QuickSearch" type="search" placeholder="🔍 ابحث داخل القسم..." style="width:100%;padding:7px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:12px;background:#fff;" />' +
       '</div>' +
       '<div id="v124TargetPhoneWrap">' +
         '<span style="font-size:12px;font-weight:700;color:#334155;">📱 رقم ثاني للتشريج (اختياري):</span>' +
@@ -6582,6 +6528,8 @@
       '<div id="v130CartPreview" style="display:none;margin-top:8px;padding:8px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;"></div>';
     targetBox.prepend(box);
 
+    var qSearch = box.querySelector('#v130QuickSearch');
+    if (qSearch) qSearch.oninput = function(){ renderTabsContent(box, targetBox, isCashierPos); };
     box.querySelectorAll('.v125-cat-btn').forEach(function(btn){
       btn.onclick = function(e){
         e.preventDefault(); e.stopPropagation();
@@ -6656,13 +6604,12 @@
           '<button type="button" id="v124ToggleAddBtn" style="padding:8px 14px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">' + (window.__v125ShowAddForm ? '✖ إغلاق نموذج الإضافة' : '➕ إضافة اشتراك جديد') + '</button>' +
           '<button type="button" id="v124SyncTodayBtn" style="padding:8px 14px;border-radius:10px;border:none;background:#0d9488;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">🔄 مزامنة مبيعات اليوم</button>' +
           '<button type="button" id="v130CleanDupBtn" style="padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:800;cursor:pointer;">🧹 حذف المكرر</button>' +
-          '<button type="button" id="v130CleanDupBtn" style="padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:800;cursor:pointer;">🧹 حذف المكرر</button>' +
           '<span style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;">🔔 تذكير تلقائي قبل بيوم</span>' +
         '</div>' +
         '<div style="font-size:16px;font-weight:800;color:#0f172a;">الاشتراكات والتذكير</div>' +
       '</div>' +
       '<div class="v125-sf-row">' +
-        '<button type="button" class="v125-sf-btn ' + (mode==='all'?'active':'') + '" data-sf="all">📋 الكل (' + list.length + ')</button>' +
+        '<button type="button" class="v125-sf-btn ' + (mode==='all'?'active':'') + '" data-sf="all">📋 الكل (' + dedupedList.length + ')</button>' +
         '<button type="button" class="v125-sf-btn ' + (mode==='ushare'?'active':'') + '" data-sf="ushare">📡 يوشير 1323</button>' +
         '<button type="button" class="v125-sf-btn ' + (mode==='monthly'?'active':'') + '" data-sf="monthly">📅 أيام / شهري / 1GB</button>' +
         '<button type="button" class="v125-sf-btn ' + (mode==='yearly'?'active':'') + '" data-sf="yearly">🗓️ سنوي (365 يوم)</button>' +
@@ -6726,26 +6673,7 @@
       showToastNotice('🧹 تم حذف ' + dups.length + ' اشتراك مكرر');
       renderUnifiedSubsPage();
     };
-    document.getElementById('v130CleanDupBtn').onclick = async function(){
-      var allSubs = (getState().subscriptions || []).filter(function(s){ return s && !s.cancelled; });
-      var seen = new Set(), dups = [];
-      allSubs.forEach(function(s){
-        var k = normPhone(s.customerPhone || s.phone) + '|' + getType(s) + '|' + (s.expiresAt || s.endDate || '');
-        if (seen.has(k)) dups.push(s); else seen.add(k);
-      });
-      if (!dups.length) return showToastNotice('✓ لا توجد اشتراكات مكررة');
-      for (var i = 0; i < dups.length; i++) {
-        if (dups[i].id) {
-          await fetch('https://rinawi-kv.abdullahjaber1452003.workers.dev/api/admin/subscriptions/' + encodeURIComponent(dups[i].id), {
-            method: 'DELETE', headers: getAuthHeaders()
-          }).catch(function(){});
-        }
-      }
-      await ensureStateLoaded(true);
-      if (typeof window.loadData === 'function') window.loadData();
-      showToastNotice('🧹 تم حذف ' + dups.length + ' اشتراك مكرر');
-      renderUnifiedSubsPage();
-    };
+
     board.querySelectorAll('.v125-sf-btn').forEach(function(b){
       b.onclick = function(){ window.__v124SubsFilter = b.getAttribute('data-sf'); renderUnifiedSubsPage(); };
     });
@@ -6871,17 +6799,7 @@
         }).catch(function(){});
       }
     } catch(e){}
-    try {
-      if (res.ok && method === 'GET' && /\/api\/admin\/state/i.test(url)) {
-        res.clone().json().then(function(d){
-          var payload = (d && (d.data || d.db || d.state)) || d;
-          if (payload && typeof payload === 'object') {
-            window.__rinawiState = Object.assign(window.__rinawiState || {}, payload);
-            setTimeout(injectQuickTabsOnce, 50);
-          }
-        }).catch(function(){});
-      }
-    } catch(e){}
+
 
     try {
       if (res.ok && /\/api\/admin\/state/i.test(url) && method === 'GET') {
@@ -6927,7 +6845,7 @@
 
       if (res.ok && method === 'POST' && /\/api\/admin\/(invoices|sales|earn|debts)/i.test(url)) {
         var isDebtEp = /\/api\/admin\/debts/i.test(url);
-        var invoiceUiOpen = !!document.getElementById('v124QuickTabsBox');
+        var invoiceUiOpen = !!(document.getElementById('v124QuickTabsBox') || document.getElementById('v31QInvF'));
         var reqBody = null;
         try { if (init && typeof init.body === 'string') reqBody = JSON.parse(init.body); } catch(e){}
         res.clone().json().then(async function(resData){
