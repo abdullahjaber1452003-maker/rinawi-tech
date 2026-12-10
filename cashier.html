@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v131';
+  var CUR = 'v132';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -90,14 +90,14 @@
   </div>
   <div id="app"></div>
   <script>
-    const APP_VERSION = '131';
+    const APP_VERSION = '132';
     const API_BASE = (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) || 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const PIN_KEY = 'rinawi_cashier_pin';
     const state = {
       pin: sessionStorage.getItem(PIN_KEY) || '',
       staffName: '', db: null, tab: 'pos', currency: 'USD',
       selectedCustomer: null, custQuery: '', prodQuery: '',
-      invoiceItems: [], payMethod: 'cash', debtSearch: '', repairSearch: ''
+      invoiceItems: [], payMethod: 'cash', debtPaidUsd: '', debtSearch: '', repairSearch: ''
     };
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const pDec = v => { const n = Number(String(v ?? '').replace(',', '.').trim()); return Number.isFinite(n) ? n : 0; };
@@ -228,7 +228,16 @@
             <button type="button" data-pay="debt" class="pay-btn px-4 py-2 rounded-xl border text-xs font-black ${state.payMethod === 'debt' ? 'bg-amber-50 border-amber-500 text-amber-800' : 'bg-white border-slate-200 text-slate-600'}">📒 دين</button>
           </div>
         </div>
-        <button type="button" id="submitInvBtn" class="w-full py-3 rounded-2xl bg-blue-700 hover:bg-blue-800 text-white font-black text-sm shadow-md">✓ تسجيل الفاتورة</button>`;
+        ${state.payMethod === 'debt' ? `
+          <div id="posDebtPayBox" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+            <div class="text-[11px] font-black text-amber-950">💵 مبلغ مدفوع الآن من الدين (اختياري):</div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="posDebtPaidUsd" type="number" step="any" min="0" value="${esc(state.debtPaidUsd)}" placeholder="مدفوع الآن $" class="px-2.5 py-2 rounded-xl bg-white border border-amber-300 text-xs font-num font-bold" />
+              <input id="posDebtPaidLbp" type="number" step="1000" min="0" value="${pDec(state.debtPaidUsd) > 0 ? Math.round(pDec(state.debtPaidUsd) * rate()) : ''}" placeholder="أو بالليرة ل.ل. (مثال 900000)" class="px-2.5 py-2 rounded-xl bg-white border border-amber-300 text-xs font-num font-bold" />
+            </div>
+            <div id="posDebtRemInfo" class="text-[11px] font-black text-rose-700">المتبقي دين: ${fPr(Math.max(0, tot - Math.min(tot, Math.max(0, pDec(state.debtPaidUsd)))))} (${fLBP(Math.max(0, tot - Math.min(tot, Math.max(0, pDec(state.debtPaidUsd)))))})</div>
+          </div>` : ''}
+        <button type="button" id="submitInvBtn" class="w-full py-3 rounded-2xl ${state.payMethod === 'debt' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-blue-700 hover:bg-blue-800'} text-white font-black text-sm shadow-md">${state.payMethod === 'debt' ? '📒 تسجيل كدين والانتقال للديون' : '✓ تسجيل الفاتورة'}</button>`;
     }
     function renderPosInvoicePanel() {
       const panel = document.getElementById('posInvoicePanel');
@@ -239,15 +248,21 @@
     window.__cashierAddItem = function(item) {
       if (!item || !item.name) return;
       const pr = Number(item.price || 0);
+      const guardKey = (item.productId || item.name) + '|' + pr;
+      const now = Date.now();
+      if (window.__lastCashierAddKey === guardKey && (now - (window.__lastCashierAddAt || 0)) < 90) return;
+      window.__lastCashierAddKey = guardKey;
+      window.__lastCashierAddAt = now;
       const ex = state.invoiceItems.find(x => (item.productId && x.productId === item.productId) || (!item.productId && x.name === item.name && Number(x.price) === pr));
       if (ex) ex.qty += 1;
       else state.invoiceItems.push({ productId: item.productId || '', name: item.name, category: item.category || 'خدمات', price: pr, qty: 1 });
       renderPosInvoicePanel();
     };
-    window.__cashierSetLastPrice = function(p) {
+    window.__cashierSetLastPrice = function(p, c) {
       const val = Number(p || 0);
       if (val > 0 && state.invoiceItems.length) {
         state.invoiceItems[state.invoiceItems.length - 1].price = val;
+        if (c !== undefined && c !== null && c !== '') state.invoiceItems[state.invoiceItems.length - 1].costPrice = Number(c) || 0;
         renderPosInvoicePanel();
       }
     };
@@ -324,12 +339,12 @@
     function renderDebts(db) {
       const q = state.debtSearch.trim().toLowerCase();
       const debts = (db.debts || []).filter(d => !q || (d.customerName||'').toLowerCase().includes(q) || (d.customerPhone||'').includes(q) || (d.title||'').toLowerCase().includes(q));
-      return `<div class="saas-card p-5 space-y-4"><div class="flex flex-wrap justify-between gap-2"><h2 class="text-base font-black">📒 سجل الديون</h2><input id="debtSearchIn" type="search" value="${esc(state.debtSearch)}" placeholder="بحث بالاسم أو الرقم..." class="w-full sm:w-64 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" /></div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">${debts.length ? debts.map(d => `<div class="p-4 rounded-2xl border ${d.status==='settled'?'border-slate-200 bg-slate-50':'border-amber-200 bg-amber-50/30'} space-y-2"><div class="flex justify-between gap-2"><div><div class="text-xs font-black">${esc(d.customerName)} ${d.customerPhone?`(${esc(d.customerPhone)})`:''}</div><div class="text-xs font-bold text-slate-600">${esc(d.title)}</div></div><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${d.status==='settled'?'bg-emerald-100 text-emerald-700':'bg-rose-100 text-rose-700'}">${d.status==='settled'?'مسدّد':'متبقي '+fPr(d.remainingAmount)}</span></div><div class="flex justify-between text-[11px] font-bold text-slate-500"><span>الإجمالي: ${fPr(d.totalAmount)} • المدفوع: ${fPr(d.paidAmount)}</span>${d.status!=='settled'?`<button type="button" data-pdebt="${esc(d.id)}" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">💵 دفعة</button>`:''}</div></div>`).join('') : '<div class="col-span-2 py-10 text-center text-slate-400 text-sm font-bold">لا توجد سجلات</div>'}</div></div>`;
+      return `<div class="saas-card p-5 space-y-4"><div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-base font-black">📒 سجل الديون (${debts.length})</h2><div class="flex flex-wrap items-center gap-2 w-full sm:w-auto"><input id="debtSearchIn" type="search" value="${esc(state.debtSearch)}" placeholder="بحث بالاسم أو الرقم..." class="flex-1 sm:w-64 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" /><button type="button" id="cNewDebtBtn" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black whitespace-nowrap">+ إضافة دين جديد</button></div></div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">${debts.length ? debts.map(d => `<div class="p-4 rounded-2xl border ${d.status==='settled'?'border-slate-200 bg-slate-50':'border-amber-200 bg-amber-50/30'} space-y-2"><div class="flex justify-between gap-2"><div><div class="text-xs font-black">${esc(d.customerName)} ${d.customerPhone?`(${esc(d.customerPhone)})`:''}</div><div class="text-xs font-bold text-slate-600">${esc(d.title)}</div></div><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${d.status==='settled'?'bg-emerald-100 text-emerald-700':'bg-rose-100 text-rose-700'}">${d.status==='settled'?'مسدّد':'متبقي '+fPr(d.remainingAmount)}</span></div><div class="flex justify-between text-[11px] font-bold text-slate-500"><span>الإجمالي: ${fPr(d.totalAmount)} • المدفوع: ${fPr(d.paidAmount)}</span>${d.status!=='settled'?`<button type="button" data-pdebt="${esc(d.id)}" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">💵 دفعة</button>`:''}</div></div>`).join('') : '<div class="col-span-2 py-10 text-center text-slate-400 text-sm font-bold">لا توجد سجلات</div>'}</div></div>`;
     }
     function renderRepairs(db) {
       const q = state.repairSearch.trim().toLowerCase(), stg = ['تم الاستلام', 'قيد الفحص', 'قيد التصليح', 'جاهز للتسليم'];
       const reps = (db.repairs || []).filter(r => !q || (r.customerPhone||'').includes(q) || (r.deviceName||'').toLowerCase().includes(q) || (r.id||'').toLowerCase().includes(q));
-      return `<div class="saas-card p-5 space-y-4"><div class="flex flex-wrap justify-between gap-2"><h2 class="text-base font-black">🔧 متابعة الصيانة (${reps.length})</h2><input id="repSearchIn" type="search" value="${esc(state.repairSearch)}" placeholder="بحث بالرقم أو الجهاز..." class="w-full sm:w-64 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" /></div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">${reps.length ? reps.map(r => `<div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5"><div class="flex justify-between gap-2"><div><span class="font-num text-[11px] font-black px-2 py-0.5 rounded bg-slate-900 text-white">${esc(r.id)}</span> <span class="text-xs font-black">${esc(r.deviceName)}</span></div>${r.estimatedCost>0?`<span class="font-num text-xs font-black text-blue-700">${fPr(r.estimatedCost)}</span>`:''}</div><div class="text-[11px] font-bold text-slate-500">📱 ${esc(r.customerPhone)} • ${esc(r.issue)}</div><div class="flex flex-wrap gap-1.5">${stg.map((s,si)=>`<button type="button" data-rid="${esc(r.id)}" data-rst="${si}" class="rep-stg-btn px-2.5 py-1 rounded-lg text-[11px] font-black border ${Number(r.stageIndex)===si?'bg-blue-700 text-white border-blue-700':'bg-slate-50 text-slate-600 border-slate-200'}">${s}</button>`).join('')}${!r.delivered?`<button type="button" data-rdeliv="${esc(r.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 text-white mr-auto">✓ تم التسليم</button>`:'<span class="text-[11px] font-black text-emerald-700 mr-auto">✓ مُسلّم</span>'}</div></div>`).join('') : '<div class="col-span-2 py-10 text-center text-slate-400 text-sm font-bold">لا توجد تذاكر صيانة</div>'}</div></div>`;
+      return `<div class="saas-card p-5 space-y-4"><div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-base font-black">🔧 متابعة الصيانة (${reps.length})</h2><div class="flex flex-wrap items-center gap-2 w-full sm:w-auto"><input id="repSearchIn" type="search" value="${esc(state.repairSearch)}" placeholder="بحث بالرقم أو الجهاز..." class="flex-1 sm:w-64 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" /><button type="button" id="cNewRepairBtn" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-black whitespace-nowrap">+ إضافة صيانة جديدة</button></div></div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">${reps.length ? reps.map(r => `<div class="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5"><div class="flex justify-between gap-2"><div><span class="font-num text-[11px] font-black px-2 py-0.5 rounded bg-slate-900 text-white">${esc(r.id)}</span> <span class="text-xs font-black">${esc(r.deviceName)}</span></div>${r.estimatedCost>0?`<span class="font-num text-xs font-black text-blue-700">${fPr(r.estimatedCost)}</span>`:''}</div><div class="text-[11px] font-bold text-slate-500">📱 ${esc(r.customerPhone)} • ${esc(r.issue)}</div><div class="flex flex-wrap gap-1.5">${stg.map((s,si)=>`<button type="button" data-rid="${esc(r.id)}" data-rst="${si}" class="rep-stg-btn px-2.5 py-1 rounded-lg text-[11px] font-black border ${Number(r.stageIndex)===si?'bg-blue-700 text-white border-blue-700':'bg-slate-50 text-slate-600 border-slate-200'}">${s}</button>`).join('')}${!r.delivered?`<button type="button" data-rdeliv="${esc(r.id)}" class="px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 text-white mr-auto">✓ تم التسليم</button>`:'<span class="text-[11px] font-black text-emerald-700 mr-auto">✓ مُسلّم</span>'}</div></div>`).join('') : '<div class="col-span-2 py-10 text-center text-slate-400 text-sm font-bold">لا توجد تذاكر صيانة</div>'}</div></div>`;
     }
     function render() {
       if (!state.pin || !state.db) { renderLogin(); return; }
@@ -386,21 +401,47 @@
       document.querySelectorAll('[data-epr]').forEach(inp => inp.addEventListener('change', () => { const v = pDec(inp.value); if (v > 0) state.invoiceItems[Number(inp.dataset.epr)].price = v; renderPosInvoicePanel(); }));
       document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { state.invoiceItems.splice(Number(b.dataset.del), 1); renderPosInvoicePanel(); }));
       document.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', () => { state.payMethod = b.dataset.pay; renderPosInvoicePanel(); }));
+      const dUsdEl = document.getElementById('posDebtPaidUsd');
+      const dLbpEl = document.getElementById('posDebtPaidLbp');
+      const dRemEl = document.getElementById('posDebtRemInfo');
+      const refreshDebtRem = () => {
+        const tot = state.invoiceItems.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
+        const paid = Math.min(tot, Math.max(0, pDec(state.debtPaidUsd)));
+        const rem = Math.max(0, tot - paid);
+        if (dRemEl) dRemEl.textContent = `المتبقي دين: ${fPr(rem)} (${fLBP(rem)})`;
+      };
+      dUsdEl?.addEventListener('input', e => {
+        state.debtPaidUsd = e.target.value;
+        const u = Math.max(0, pDec(state.debtPaidUsd));
+        if (dLbpEl) dLbpEl.value = u > 0 ? Math.round(u * rate()) : '';
+        refreshDebtRem();
+      });
+      dLbpEl?.addEventListener('input', e => {
+        const l = Math.max(0, pDec(e.target.value));
+        const u = l > 0 ? (l / rate()).toFixed(2) : '';
+        state.debtPaidUsd = u;
+        if (dUsdEl) dUsdEl.value = u;
+        refreshDebtRem();
+      });
       document.getElementById('submitInvBtn')?.addEventListener('click', async () => {
         if (!state.invoiceItems.length) return toast('أضف منتجاً أولاً', 'error');
         const tot = state.invoiceItems.reduce((s, it) => s + it.price * it.qty, 0);
         try {
           if (state.payMethod === 'debt') {
             if (!state.selectedCustomer && !state.custQuery.trim()) return toast('حدد الزبون لتسجيل الدين', 'error');
-            await api('/api/admin/debts', 'POST', { customerPhone: state.selectedCustomer?.phone || '', customerName: state.selectedCustomer?.name || state.custQuery.trim(), title: state.invoiceItems.map(i => `${i.name} ×${i.qty}`).join(' + '), totalAmount: Number(tot.toFixed(2)), paidAmount: 0, type: 'debt' });
-            toast('✓ تم تسجيل الفاتورة كدين', 'success');
+            const paidNow = Math.min(tot, Math.max(0, pDec(state.debtPaidUsd)));
+            await api('/api/admin/debts', 'POST', { customerPhone: state.selectedCustomer?.phone || '', customerName: state.selectedCustomer?.name || state.custQuery.trim(), title: state.invoiceItems.map(i => `${i.name} ×${i.qty}`).join(' + '), totalAmount: Number(tot.toFixed(2)), paidAmount: Number(paidNow.toFixed(2)), type: 'debt', items: state.invoiceItems });
+            toast(paidNow > 0 ? `✓ تم تسجيل الدين (مدفوع $${paidNow.toFixed(2)} والباقي $${(tot - paidNow).toFixed(2)})` : '✓ تم تسجيل الفاتورة كدين', 'success');
+            state.invoiceItems = []; state.selectedCustomer = null; state.custQuery = ''; state.debtPaidUsd = ''; state.tab = 'debts';
+            await loadState(true);
+            return;
           } else {
             for (const it of state.invoiceItems) {
-              await api('/api/admin/sales', 'POST', { productId: it.productId, name: it.name, category: it.category, qty: it.qty, salePrice: it.price, costPrice: 0, customerPhone: state.selectedCustomer?.phone || '', addCashback: Boolean(state.selectedCustomer) });
+              await api('/api/admin/sales', 'POST', { productId: it.productId, name: it.name, category: it.category, qty: it.qty, salePrice: it.price, costPrice: Number(it.costPrice) || 0, customerPhone: state.selectedCustomer?.phone || '', addCashback: Boolean(state.selectedCustomer) });
             }
             toast('✓ تم تسجيل الفاتورة', 'success');
           }
-          state.invoiceItems = []; state.selectedCustomer = null; state.custQuery = ''; await loadState(true);
+          state.invoiceItems = []; state.selectedCustomer = null; state.custQuery = ''; state.debtPaidUsd = ''; await loadState(true);
         } catch (err) { toast(err.message, 'error'); }
       });
     }
@@ -434,6 +475,24 @@
       document.querySelectorAll('[data-oproc]').forEach(b => b.addEventListener('click', async () => { await api(`/api/admin/orders/${encodeURIComponent(b.dataset.oproc)}`, 'PATCH', { status: 'processing' }); toast('قيد التجهيز', 'info'); await loadState(true); }));
       document.querySelectorAll('[data-odone]').forEach(b => b.addEventListener('click', async () => { await api(`/api/admin/orders/${encodeURIComponent(b.dataset.odone)}`, 'PATCH', { status: 'completed', recordSale: true, addCashback: true }); toast('✓ تم الإتمام', 'success'); await loadState(true); }));
       document.getElementById('debtSearchIn')?.addEventListener('input', e => { state.debtSearch = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('debtSearchIn'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
+      document.getElementById('cNewDebtBtn')?.addEventListener('click', () => {
+        const custOpts = (state.db.customers || []).map(c => `<option value="${esc(c.phone)}">${esc(c.name)} (${esc(c.phone)})</option>`).join('');
+        openModal(`<div class="space-y-3 text-right"><h3 class="text-base font-black">📒 إضافة دين جديد</h3><form id="cNewDebtForm" class="space-y-2.5"><select id="cdCustSel" class="w-full px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold"><option value="">-- اختر زبون مسجّل أو اكتب بالأسفل --</option>${custOpts}</select><div class="grid grid-cols-2 gap-2"><input id="cdName" type="text" placeholder="اسم الزبون" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold" /><input id="cdPhone" type="tel" placeholder="رقم الهاتف" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num" /></div><input id="cdTitle" type="text" required placeholder="تفاصيل الدين (مثال: سنة ألفا / شاشة...)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold" /><div class="grid grid-cols-2 gap-2"><input id="cdTotUsd" type="number" step="any" min="0.01" required placeholder="الإجمالي $" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num font-bold" /><input id="cdPaidUsd" type="number" step="any" min="0" placeholder="مدفوع الآن $ (اختياري)" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num font-bold" /></div><button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 text-white text-xs font-black">✓ حفظ الدين</button></form></div>`);
+        document.getElementById('cdCustSel').onchange = e => {
+          const c = (state.db.customers || []).find(x => x.phone === e.target.value);
+          if (c) { document.getElementById('cdName').value = c.name || ''; document.getElementById('cdPhone').value = c.phone || ''; }
+        };
+        document.getElementById('cNewDebtForm').onsubmit = async ev => {
+          ev.preventDefault();
+          const nm = document.getElementById('cdName').value.trim();
+          const ph = document.getElementById('cdPhone').value.trim();
+          const tot = pDec(document.getElementById('cdTotUsd').value);
+          const paid = Math.min(tot, Math.max(0, pDec(document.getElementById('cdPaidUsd').value)));
+          if (!nm && !ph) return toast('أدخل اسم الزبون أو رقمه', 'error');
+          try { await api('/api/admin/debts', 'POST', { customerPhone: ph, customerName: nm || ph, title: document.getElementById('cdTitle').value.trim(), totalAmount: tot, paidAmount: paid, type: 'debt' }); closeModal(); toast('✓ تم تسجيل الدين', 'success'); await loadState(true); }
+          catch (err) { toast(err.message, 'error'); }
+        };
+      });
       document.querySelectorAll('[data-pdebt]').forEach(b => b.addEventListener('click', async () => {
         const d = (state.db.debts||[]).find(x => x.id === b.dataset.pdebt); if (!d) return;
         const v = prompt(`مبلغ الدفعة $ (المتبقي $${d.remainingAmount}):`, d.remainingAmount); if (v === null) return;
@@ -441,6 +500,20 @@
         try { await api(`/api/admin/debts/${encodeURIComponent(d.id)}/pay`, 'POST', { amount: amt }); toast('✓ تم التسديد', 'success'); await loadState(true); } catch (err) { toast(err.message, 'error'); }
       }));
       document.getElementById('repSearchIn')?.addEventListener('input', e => { state.repairSearch = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('repSearchIn'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
+      document.getElementById('cNewRepairBtn')?.addEventListener('click', () => {
+        const custOpts = (state.db.customers || []).map(c => `<option value="${esc(c.phone)}">${esc(c.name)} (${esc(c.phone)})</option>`).join('');
+        openModal(`<div class="space-y-3 text-right"><h3 class="text-base font-black">🔧 إضافة تذكرة صيانة جديدة</h3><form id="cNewRepairForm" class="space-y-2.5"><select id="crCustSel" class="w-full px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold"><option value="">-- اختر زبون مسجّل أو اكتب بالأسفل --</option>${custOpts}</select><div class="grid grid-cols-2 gap-2"><input id="crName" type="text" placeholder="اسم الزبون" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold" /><input id="crPhone" type="tel" required placeholder="رقم الهاتف *" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num" /></div><input id="crDev" type="text" required placeholder="اسم الجهاز (مثال: iPhone 13 Pro) *" class="w-full px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold" /><input id="crIssue" type="text" required placeholder="العطل المطلوب *" class="w-full px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold" /><div class="grid grid-cols-3 gap-2"><input id="crCost" type="number" step="any" min="0" placeholder="السعر للزبون $" class="px-2.5 py-2 rounded-xl bg-slate-50 border text-xs font-num font-bold" /><input id="crPart" type="number" step="any" min="0" placeholder="تكلفة القطعة $" class="px-2.5 py-2 rounded-xl bg-slate-50 border text-xs font-num" /><input id="crDeliv" type="number" step="any" min="0" placeholder="ديليفري $" class="px-2.5 py-2 rounded-xl bg-slate-50 border text-xs font-num" /></div><button type="submit" class="w-full py-2.5 rounded-xl bg-blue-700 text-white text-xs font-black">✓ إضافة للصيانة</button></form></div>`);
+        document.getElementById('crCustSel').onchange = e => {
+          const c = (state.db.customers || []).find(x => x.phone === e.target.value);
+          if (c) { document.getElementById('crName').value = c.name || ''; document.getElementById('crPhone').value = c.phone || ''; }
+        };
+        document.getElementById('cNewRepairForm').onsubmit = async ev => {
+          ev.preventDefault();
+          const cost = pDec(document.getElementById('crCost').value);
+          try { await api('/api/admin/repairs', 'POST', { customerPhone: document.getElementById('crPhone').value.trim(), customerName: document.getElementById('crName').value.trim() || document.getElementById('crPhone').value.trim(), deviceName: document.getElementById('crDev').value.trim(), issue: document.getElementById('crIssue').value.trim(), estimatedCost: cost, cost, partCost: pDec(document.getElementById('crPart').value), deliveryCost: pDec(document.getElementById('crDeliv').value) }); closeModal(); toast('✓ تم تسجيل تذكرة الصيانة', 'success'); await loadState(true); }
+          catch (err) { toast(err.message, 'error'); }
+        };
+      });
       document.querySelectorAll('.rep-stg-btn').forEach(b => b.addEventListener('click', async () => { await api(`/api/admin/repairs/${encodeURIComponent(b.dataset.rid)}`, 'PATCH', { stageIndex: Number(b.dataset.rst) }); toast('✓ تم التحديث', 'success'); await loadState(true); }));
       document.querySelectorAll('[data-rdeliv]').forEach(b => b.addEventListener('click', async () => { await api(`/api/admin/repairs/${encodeURIComponent(b.dataset.rdeliv)}`, 'PATCH', { stageIndex: 3, delivered: true }); toast('✓ تم التسليم', 'success'); await loadState(true); }));
     }
@@ -1203,6 +1276,8 @@
         var sb = card.querySelector('.v130-add-btn');
         sb.onclick = function(e){
           e.preventDefault(); e.stopPropagation();
+          if (e && e.timeStamp && sb.__lastTs === e.timeStamp) return;
+          if (e && e.timeStamp) sb.__lastTs = e.timeStamp;
           window.__v124LastInteract = Date.now();
           var tPhone = getTargetPhoneInput();
           var dc = extractCustomerFromDOM();
@@ -1223,21 +1298,31 @@
           }
           var finalName = it.name + (tPhone ? ' [للرقم ' + tPhone + ']' : '');
           var isDaysItem = detectSubDays(it.name) > 0 && !isUshareText(it.name);
+          var isYearlyItem = /سنوي|سنة|365/i.test(it.name);
 
           if (isCashierPos) {
             if (typeof window.__cashierAddItem === 'function') {
               window.__cashierAddItem({ productId: it.id || '', name: finalName, category: cat === 'store' ? 'إكسسوارات' : 'خدمات', price: Number(it.price || 0) });
             }
             if (isDaysItem && presetWrap) {
+              var stObj = getState();
+              var lbpR = Number((stObj.settings && stObj.settings.lbpRate) || 89500);
+              var yLbp = Number((stObj.settings && stObj.settings.yearlyTransferLbp) || localStorage.getItem('rinawi_yearly_transfer_lbp') || 1000000);
+              var yCostLbp = Number((stObj.settings && stObj.settings.yearlyTransferCostLbp) ?? localStorage.getItem('rinawi_yearly_transfer_cost_lbp') ?? 850000);
+              var yUsd = Number((yLbp / lbpR).toFixed(2));
+              var yCostUsd = Number((yCostLbp / lbpR).toFixed(2));
+              var transP = isYearlyItem ? yUsd : 2.2;
+              var transC = isYearlyItem ? yCostUsd : (Number(it.costPrice) || 0);
+              var transTxt = isYearlyItem ? (yUsd + '$ (' + yLbp.toLocaleString('en-US') + ' ل.ل — تحويل دولارات سنة)') : '2.2$ (تحويل دولارات)';
               presetWrap.style.display = 'flex';
               presetWrap.innerHTML =
-                '<span style="font-size:12px;font-weight:800;color:#854d0e;">تعديل سعر الأيام لآخر بند:</span>' +
-                '<button type="button" class="v125-preset-btn" data-p="2.2">2.2$ (تحويل دولارات)</button>' +
-                '<button type="button" class="v125-preset-btn" data-p="' + (it.price || 6) + '">' + (it.price || 6) + '$ (كارت كامل)</button>';
+                '<span style="font-size:12px;font-weight:800;color:#854d0e;">تعديل سعر ' + (isYearlyItem ? 'السنة' : 'الأيام') + ' لآخر بند:</span>' +
+                '<button type="button" class="v125-preset-btn" data-p="' + transP + '" data-c="' + transC + '">' + transTxt + '</button>' +
+                '<button type="button" class="v125-preset-btn" data-p="' + (it.price || 6) + '" data-c="' + (Number(it.costPrice) || 0) + '">' + (it.price || 6) + '$ (كارت كامل)</button>';
               presetWrap.querySelectorAll('.v125-preset-btn').forEach(function(pb){
                 pb.onclick = function(ev){
                   ev.preventDefault(); ev.stopPropagation();
-                  if (typeof window.__cashierSetLastPrice === 'function') window.__cashierSetLastPrice(pb.getAttribute('data-p'));
+                  if (typeof window.__cashierSetLastPrice === 'function') window.__cashierSetLastPrice(pb.getAttribute('data-p'), pb.getAttribute('data-c'));
                 };
               });
             } else if (presetWrap) {
@@ -1637,7 +1722,7 @@
 
           var isInvoiceDebt = isDebtEp || reqBody.isDebt === true || reqBody.paymentType === 'debt' || reqBody.payType === 'debt';
           if (isInvoiceDebt && cPhone) {
-            var amt = Number(reqBody.amount || reqBody.total || reqBody.price || 0);
+            var amt = Math.max(0, Number(reqBody.totalAmount || reqBody.amount || reqBody.total || reqBody.price || 0) - Number(reqBody.paidAmount || 0));
             var desc = reqBody.note || reqBody.details || reqBody.title || reqBody.name || 'فاتورة مشتريات';
             var waKey = cPhone + '|' + desc + '|' + amt;
             if (!__v124DebtWaSent.has(waKey)) {

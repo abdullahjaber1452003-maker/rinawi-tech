@@ -208,6 +208,7 @@
           <select id="qiCust" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 font-bold text-slate-900">
             ${custs.length ? custs.map(c => `<option value="${esc(c.phone)}">${esc(c.name)} (${/^00\d{6}$/.test(c.phone) ? 'بدون رقم' : esc(c.phone)} • ${esc(c.id || '')}) — $${Number(c.balance || 0).toFixed(2)}</option>`).join('') : '<option value="">لا يوجد زبائن مسجلون بعد</option>'}
           </select>
+          <div id="qiCustDebtSummary" class="text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700"></div>
         </div>
         <div id="qiNewWrap" class="hidden space-y-2 p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
           <input id="qiNewName" type="text" placeholder="اسم الزبون الجديد (مطلوب)" class="w-full px-3 py-2.5 rounded-xl bg-white border border-emerald-300 font-bold text-slate-900" />
@@ -293,9 +294,25 @@
         </div>
 
         <input id="qiTtl" type="text" placeholder="وصف الفاتورة (يتعبأ تلقائياً أو اكتب يدوياً)" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold" />
+        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-black text-amber-950">💳 طريقة الدفع:</span>
+            <div class="flex gap-1.5">
+              <button type="button" id="qiPayCashBtn" class="px-3 py-1 rounded-lg text-[11px] font-black bg-blue-600 text-white">✓ كاش</button>
+              <button type="button" id="qiPayDebtBtn" class="px-3 py-1 rounded-lg text-[11px] font-black bg-white border border-amber-300 text-amber-900">📒 دين / دفعة جزئية</button>
+            </div>
+          </div>
+          <div id="qiDebtPayBox" class="hidden space-y-1.5 pt-1 border-t border-amber-200">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="qiDebtPaidUsd" type="text" inputmode="decimal" placeholder="مدفوع الآن $ (اختياري)" class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-num font-bold text-slate-900" />
+              <input id="qiDebtPaidLbp" type="text" inputmode="decimal" placeholder="أو بالليرة ل.ل. (مثال 900000)" class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-num font-bold text-slate-900" />
+            </div>
+            <div id="qiDebtRemPreview" class="text-[11px] font-black text-rose-700"></div>
+          </div>
+        </div>
         <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer"><input id="qiSt" type="checkbox" checked class="rounded" /> ⭐ إضافة +1 ختم تلقائياً مع الفاتورة</label>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-          <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-black text-sm shadow-sm">✓ تسجيل الفاتورة وتحديث الرصيد</button>
+          <button type="submit" id="qiCashSubmitBtn" class="sm:col-span-2 py-2.5 rounded-xl bg-gradient-to-l from-blue-700 to-sky-600 hover:from-blue-800 hover:to-sky-700 text-white font-black text-sm shadow-sm">✓ تسجيل الفاتورة وتحديث الرصيد</button>
           <button type="button" id="qiDebtSubmitBtn" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm shadow-sm">📒 تسجيل كدين</button>
         </div>
       </form>
@@ -317,6 +334,43 @@
     const netCashEl = document.getElementById('qiNetCash');
 
     const getCurCust = () => custMode === 'existing' ? custs.find(c => c.phone === sel.value) : null;
+    const debtSummaryEl = document.getElementById('qiCustDebtSummary');
+    const debtPaidUsdIn = document.getElementById('qiDebtPaidUsd');
+    const debtPaidLbpIn = document.getElementById('qiDebtPaidLbp');
+    const debtRemPreview = document.getElementById('qiDebtRemPreview');
+    const debtPayBox = document.getElementById('qiDebtPayBox');
+    let qiPayMode = 'cash';
+    const getLbpRate = () => Number(STATE?.settings?.lbpRate) || 89500;
+
+    const updateCustDebtSummary = () => {
+      if (!debtSummaryEl) return;
+      const c = getCurCust();
+      if (!c) { debtSummaryEl.textContent = ''; debtSummaryEl.classList.add('hidden'); return; }
+      debtSummaryEl.classList.remove('hidden');
+      const normP = p => String(p || '').replace(/\D/g, '').replace(/^961/, '').replace(/^0+/, '');
+      const cp = normP(c.phone);
+      const cDebts = (STATE?.debts || []).filter(d => (cp && normP(d.customerPhone) === cp) || (c.name && d.customerName === c.name));
+      if (!cDebts.length) {
+        debtSummaryEl.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800';
+        debtSummaryEl.textContent = '✓ لا توجد ديون مسجلة على هذا الزبون';
+        return;
+      }
+      const paidTot = cDebts.reduce((s, d) => s + Number(d.status === 'settled' || d.paid ? (d.totalAmount || d.amount || 0) : (d.paidAmount || 0)), 0);
+      const remTot = cDebts.reduce((s, d) => (d.status === 'settled' || d.paid) ? s : s + Math.max(0, Number(d.remainingAmount ?? ((d.totalAmount || d.amount || 0) - (d.paidAmount || 0)))), 0);
+      debtSummaryEl.className = remTot > 0
+        ? 'text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex flex-wrap gap-2 justify-between'
+        : 'text-[11px] font-extrabold px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex flex-wrap gap-2 justify-between';
+      debtSummaryEl.innerHTML = `<span>📒 ديون سابقة: <b>${cDebts.length}</b> • متبقي: <b>$${remTot.toFixed(2)}</b></span><span class="text-emerald-700">مدفوع سابقاً: <b>$${paidTot.toFixed(2)}</b></span>`;
+    };
+
+    const updateDebtRem = () => {
+      if (!debtRemPreview) return;
+      const tot = parseDec(amtIn.value);
+      const paid = Math.min(tot, Math.max(0, parseDec(debtPaidUsdIn?.value)));
+      const rem = Math.max(0, tot - paid);
+      const rLbp = Math.round(rem * getLbpRate()).toLocaleString('en-US');
+      debtRemPreview.textContent = `المدفوع الآن: $${paid.toFixed(2)} • المتبقي كدين: $${rem.toFixed(2)} (${rLbp} ل.ل.)`;
+    };
 
     const recalc = () => {
       const c = getCurCust();
@@ -333,6 +387,8 @@
         ? Math.max(0, parseDec(fixIn.value))
         : Math.max(0, net * (Math.max(0, parseDec(pctIn.value)) / 100));
       prevVal.textContent = '$' + credit.toFixed(2);
+      updateCustDebtSummary();
+      updateDebtRem();
     };
 
     document.getElementById('qiTabExist').onclick = () => {
@@ -431,16 +487,30 @@
       if (ex) ex.qty += 1;
       else cart.push({ id: item.id || '', name: finalName, price: Number(item.price) || 0, qty: 1, cashback: Number(item.cashback) || 0 });
       syncCartUI();
+      const isYearlyItem = /سنوي|سنة|365/i.test(item.name);
       if (isDaysItem && daysPresetWrap) {
         daysPresetWrap.classList.remove('hidden');
         daysPresetWrap.classList.add('flex');
+        const yLbp = Number(STATE?.settings?.yearlyTransferLbp || localStorage.getItem('rinawi_yearly_transfer_lbp') || 1000000);
+        const yCostLbp = Number(STATE?.settings?.yearlyTransferCostLbp ?? localStorage.getItem('rinawi_yearly_transfer_cost_lbp') ?? 850000);
+        const yUsd = Number((yLbp / getLbpRate()).toFixed(2));
+        const yCostUsd = Number((yCostLbp / getLbpRate()).toFixed(2));
+        const transPrice = isYearlyItem ? yUsd : 2.2;
+        const transCost = isYearlyItem ? yCostUsd : Number(item.costPrice || 0);
+        const transLabel = isYearlyItem
+          ? `${yUsd}$ (${yLbp.toLocaleString('en-US')} ل.ل — تحويل دولارات سنة)`
+          : '2.2$ (تحويل دولارات)';
         daysPresetWrap.innerHTML = `
-          <span class="font-black text-amber-900">تعديل سعر الأيام لآخر بند:</span>
-          <button type="button" data-dp="2.2" class="qi-dp-btn px-2 py-0.5 rounded-lg bg-white border border-amber-400 font-black text-amber-900">2.2$ (تحويل دولارات)</button>
-          <button type="button" data-dp="${Number(item.price) || 6}" class="qi-dp-btn px-2 py-0.5 rounded-lg bg-white border border-amber-400 font-black text-amber-900">${Number(item.price) || 6}$ (كارت كامل)</button>
+          <span class="font-black text-amber-900">تعديل سعر ${isYearlyItem ? 'السنة' : 'الأيام'} لآخر بند:</span>
+          <button type="button" data-dp="${transPrice}" data-dc="${transCost}" class="qi-dp-btn px-2 py-0.5 rounded-lg bg-white border border-amber-400 font-black text-amber-900">${transLabel}</button>
+          <button type="button" data-dp="${Number(item.price) || 6}" data-dc="${Number(item.costPrice) || 0}" class="qi-dp-btn px-2 py-0.5 rounded-lg bg-white border border-amber-400 font-black text-amber-900">${Number(item.price) || 6}$ (كارت كامل)</button>
         `;
         daysPresetWrap.querySelectorAll('.qi-dp-btn').forEach(pb => pb.onclick = () => {
-          if (cart.length) { cart[cart.length - 1].price = Number(pb.dataset.dp) || 0; syncCartUI(); }
+          if (cart.length) {
+            cart[cart.length - 1].price = Number(pb.dataset.dp) || 0;
+            cart[cart.length - 1].costPrice = Number(pb.dataset.dc) || 0;
+            syncCartUI();
+          }
         });
       } else if (daysPresetWrap) {
         daysPresetWrap.classList.add('hidden');
@@ -509,7 +579,7 @@
           if (!qSubCat || !subDefs.some(d => d.id === qSubCat)) qSubCat = subDefs[0].id;
           subCatRow.className = 'flex flex-wrap gap-1.5';
           subCatRow.innerHTML = subDefs.map(sd => `<button type="button" data-qsub="${sd.id}" class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${qSubCat === sd.id ? 'bg-blue-800 text-white border-blue-800' : 'bg-white text-slate-700 border-slate-300'}">${sd.label}</button>`).join('');
-          subCatRow.querySelectorAll('[data-qsub]').forEach(sb => sb.onclick = () => { qSubCat = sb.dataset.qsub; renderProdList(); });
+          subCatRow.querySelectorAll('[data-qsub]').forEach(sb => sb.onclick = () => { qSubCat = sb.dataset.qsub; updateCatTabs(); });
           baseList = baseList.filter(i => classifySub(i) === qSubCat);
         } else {
           subCatRow.className = 'hidden';
@@ -517,6 +587,12 @@
       } else {
         subCatRow.className = 'hidden';
       }
+      if ((qCat === 'alfa' || qCat === 'touch') && qSubCat === 'dollars' && !pq) {
+        pList.innerHTML = '';
+        pList.classList.add('hidden');
+        return;
+      }
+      pList.classList.remove('hidden');
       let list = baseList;
       if (pq) list = list.filter(p => (p.name || '').toLowerCase().includes(pq) || (p.category || '').toLowerCase().includes(pq) || (p.specs || '').toLowerCase().includes(pq));
       if (!list.length) {
@@ -551,13 +627,13 @@
         const colors = { ushare: 'bg-purple-600 text-white shadow-sm', alfa: 'bg-rose-600 text-white shadow-sm', touch: 'bg-sky-600 text-white shadow-sm', store: 'bg-slate-800 text-white shadow-sm' };
         b.className = 'qi-cat-btn py-2 px-1 rounded-lg font-black ' + (active ? colors[b.dataset.qcat] : 'bg-transparent text-slate-700 hover:bg-slate-100');
       });
+      renderProdList();
       if (usdWrap) {
-        const showUsd = qCat === 'alfa' || qCat === 'touch';
+        const showUsd = (qCat === 'alfa' || qCat === 'touch') && qSubCat === 'dollars';
         usdWrap.classList.toggle('hidden', !showUsd);
         if (usdInfo) usdInfo.classList.add('hidden');
         if (showUsd && usdLbl) usdLbl.textContent = qCat === 'alfa' ? '🔴 تعبئة دولارات ألفا (اضغط لإضافة للفاتورة):' : '🔵 تعبئة دولارات تاتش (اضغط لإضافة للفاتورة):';
       }
-      renderProdList();
     };
     document.querySelectorAll('.qi-cat-btn').forEach(b => {
       b.onclick = () => { qCat = b.dataset.qcat; qSubCat = ''; updateCatTabs(); };
@@ -606,9 +682,34 @@
     [pctIn, fixIn, amtIn, deductIn].forEach(el => el.oninput = recalc);
     recalc();
 
-    document.getElementById('qiDebtSubmitBtn').onclick = async () => {
+    document.getElementById('qiPayCashBtn')?.addEventListener('click', () => {
+      qiPayMode = 'cash';
+      document.getElementById('qiPayCashBtn').className = 'px-3 py-1 rounded-lg text-[11px] font-black bg-blue-600 text-white';
+      document.getElementById('qiPayDebtBtn').className = 'px-3 py-1 rounded-lg text-[11px] font-black bg-white border border-amber-300 text-amber-900';
+      debtPayBox?.classList.add('hidden');
+    });
+    document.getElementById('qiPayDebtBtn')?.addEventListener('click', () => {
+      qiPayMode = 'debt';
+      document.getElementById('qiPayDebtBtn').className = 'px-3 py-1 rounded-lg text-[11px] font-black bg-amber-500 text-white';
+      document.getElementById('qiPayCashBtn').className = 'px-3 py-1 rounded-lg text-[11px] font-black bg-white border border-slate-300 text-slate-700';
+      debtPayBox?.classList.remove('hidden');
+      updateDebtRem();
+    });
+    debtPaidUsdIn?.addEventListener('input', () => {
+      const u = Math.max(0, parseDec(debtPaidUsdIn.value));
+      if (debtPaidLbpIn) debtPaidLbpIn.value = u > 0 ? Math.round(u * getLbpRate()) : '';
+      updateDebtRem();
+    });
+    debtPaidLbpIn?.addEventListener('input', () => {
+      const l = Math.max(0, parseDec(debtPaidLbpIn.value));
+      if (debtPaidUsdIn) debtPaidUsdIn.value = l > 0 ? (l / getLbpRate()).toFixed(2) : '';
+      updateDebtRem();
+    });
+
+    const submitAsDebt = async () => {
       const amount = parseDec(amtIn.value);
       if (amount <= 0) return toast('أدخل قيمة الفاتورة', 'error');
+      const paidNow = Math.min(amount, Math.max(0, parseDec(debtPaidUsdIn?.value)));
       const title = ttlIn.value.trim() || 'فاتورة مشتريات';
       let customerPhone = '', customerName = '';
       if (custMode === 'new') {
@@ -627,19 +728,21 @@
           customerName,
           title,
           totalAmount: Number(amount.toFixed(2)),
-          paidAmount: 0,
+          paidAmount: Number(paidNow.toFixed(2)),
           type: 'debt',
           items: cart.length ? cart : undefined
         });
         window.__v94InvoiceItems = [];
-        toast('📒 تم تسجيل الفاتورة كدين بنجاح ✓');
+        toast(paidNow > 0 ? `📒 تم تسجيل الدين (مدفوع $${paidNow.toFixed(2)} والباقي $${(amount - paidNow).toFixed(2)}) ✓` : '📒 تم تسجيل الفاتورة كدين بنجاح ✓');
         closeBox();
         triggerRefresh();
       } catch (e) { toast(e.message, 'error'); }
     };
+    document.getElementById('qiDebtSubmitBtn').onclick = submitAsDebt;
 
     document.getElementById('v31QInvF').onsubmit = async (ev) => {
       ev.preventDefault();
+      if (qiPayMode === 'debt') return submitAsDebt();
       const amount = parseDec(amtIn.value);
       if (amount <= 0) return toast('أدخل قيمة الفاتورة', 'error');
       const payload = {
