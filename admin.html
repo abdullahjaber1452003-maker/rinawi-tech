@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v115';
+  var CUR = 'v116';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -225,7 +225,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '115';
+    const APP_VERSION = '116';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4671,7 +4671,7 @@
     box.className = 'mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-right';
     box.innerHTML = `
       <div class="text-[11px] font-black text-slate-700">أقسام وأعطال إضافية لنفس الجهاز:</div>
-      <div class="flex flex-wrap gap-1.5">${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c => `<button type="button" data-v115-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700">${c}</button>`).join('')}</div>
+      <div class="flex flex-wrap gap-1.5">${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c => `<button type="button" data-v116-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700">${c}</button>`).join('')}</div>
       <div class="flex gap-1.5">
         <input id="v89ExtraIssueTitle" type="text" placeholder="عطل إضافي (مثال: تبديل بطارية)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs" />
         <input id="v89ExtraIssuePrice" type="number" step="0.01" min="0" placeholder="$" class="w-20 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-num" />
@@ -4689,8 +4689,8 @@
       const tot = Number(costIn?.value || 0), pc = Number(document.getElementById('v89PartCost')?.value || 0), dc = Number(document.getElementById('v89DeliveryCost')?.value || 0);
       document.getElementById('v89ProfitPreview').innerHTML = `الإجمالي للزبون: <b class="font-num">$${tot.toFixed(2)}</b> • التكلفة المخفية: <b class="font-num text-rose-700">$${(pc+dc).toFixed(2)}</b> • صافي الربح: <b class="font-num">$${(tot-pc-dc).toFixed(2)}</b>`;
     };
-    box.querySelectorAll('[data-v115-cat]').forEach(ch => ch.onclick = () => {
-      const c = ch.getAttribute('data-v115-cat'), i = window.__v94PendingRepairCats.indexOf(c);
+    box.querySelectorAll('[data-v116-cat]').forEach(ch => ch.onclick = () => {
+      const c = ch.getAttribute('data-v116-cat'), i = window.__v94PendingRepairCats.indexOf(c);
       if (i >= 0) { window.__v94PendingRepairCats.splice(i, 1); ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700'; }
       else { window.__v94PendingRepairCats.push(c); ch.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold border border-blue-600 bg-blue-600 text-white'; }
     });
@@ -4744,7 +4744,7 @@
     document.querySelectorAll('button').forEach(btn => {
       if (btn.textContent.trim() !== 'حذف') return;
       const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
-      if (!card || card.querySelector('.v115-repair-profit-badge')) return;
+      if (!card || card.querySelector('.v116-repair-profit-badge')) return;
       const txt = card.textContent || '';
       if (!txt.includes('تم الاستلام') && !txt.includes('قيد الفحص') && !txt.includes('جاهز للتسليم') && !txt.includes('مسلّم')) return;
       const rep = reps.find(r => r.deviceName && txt.includes(r.deviceName) && (!r.customerName || txt.includes(r.customerName)));
@@ -4752,7 +4752,7 @@
       const pc = Number(rep.partCost || 0), dc = Number(rep.deliveryCost || 0), price = Number(rep.cost || rep.price || 0);
       if (pc > 0 || dc > 0) {
         const badge = document.createElement('div');
-        badge.className = 'v115-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+        badge.className = 'v116-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
         badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${(price-pc-dc).toFixed(2)}</b></span>`;
         card.appendChild(badge);
       }
@@ -4860,11 +4860,11 @@
 
     const rows = [...main.querySelectorAll('tr, .saas-card div[class*="border"], .clean-card div[class*="border"]')].filter(el => {
       const t = el.textContent || '';
-      return t.includes('$') && !el.querySelector('canvas') && !el.id?.includes('v115') && el.children.length >= 2 && el.children.length <= 8;
+      return t.includes('$') && !el.querySelector('canvas') && !el.id?.includes('v116') && el.children.length >= 2 && el.children.length <= 8;
     });
 
     rows.forEach(row => {
-      if (row.querySelector('.v115-sale-cust-badge')) return;
+      if (row.querySelector('.v116-sale-cust-badge')) return;
       const rTxt = row.textContent || '';
       const tx = txs.find(t => { if (t.id && __v109UsedTx.has(t.id)) return false;
         const amtStr = Number(t.amount || 0).toFixed(2);
@@ -4879,15 +4879,15 @@
       const cPhone = tx.customerPhone || c?.phone || '';
 
       const bar = document.createElement('div');
-      bar.className = 'v115-sale-cust-badge flex items-center gap-2 mt-1 flex-wrap';
+      bar.className = 'v116-sale-cust-badge flex items-center gap-2 mt-1 flex-wrap';
       bar.innerHTML = `
         <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold">👤 ${cName}${cPhone ? ' • ' + cPhone : ''}</span>
-        ${tx.id ? `<button type="button" class="v115-del-tx px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🗑️ حذف</button>` : ''}
+        ${tx.id ? `<button type="button" class="v116-del-tx px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🗑️ حذف</button>` : ''}
       `;
       const targetCell = row.tagName === 'TR' ? (row.querySelector('td') || row) : row;
       targetCell.appendChild(bar);
 
-      const delBtn = bar.querySelector('.v115-del-tx');
+      const delBtn = bar.querySelector('.v116-del-tx');
       if (delBtn) {
         delBtn.onclick = async (e) => {
           e.stopPropagation();
@@ -5013,7 +5013,7 @@
       if (innerItems.length >= 2) {
         c.dataset.v98Compact = '1';
         const bodyWrap = document.createElement('div');
-        bodyWrap.className = 'v115-debt-details hidden mt-2 pt-2 border-t border-slate-100 space-y-1.5';
+        bodyWrap.className = 'v116-debt-details hidden mt-2 pt-2 border-t border-slate-100 space-y-1.5';
         innerItems.slice(1).forEach(el => bodyWrap.appendChild(el));
         c.appendChild(bodyWrap);
         const toggleHint = document.createElement('div');
@@ -5254,7 +5254,7 @@
       wrap.className = 'col-span-full flex flex-wrap items-center gap-1.5 py-1';
       const cats = ['شاشات', 'بطاريات', 'شحن ومداخل', 'سوفتوير', 'لابتوب', 'أخرى'];
       wrap.innerHTML = `<span class="text-[11px] font-black text-slate-600 ml-1">القسم:</span>` +
-        cats.map(c => `<button type="button" data-v115-cat="${c}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${catSelect.value === c ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50'}">${c}</button>`).join('');
+        cats.map(c => `<button type="button" data-v116-cat="${c}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${catSelect.value === c ? 'bg-blue-700 text-white border-blue-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50'}">${c}</button>`).join('');
       catSelect.parentElement.insertBefore(wrap, catSelect);
 
       window.__v94PendingRepairCats = window.__v94PendingRepairCats || [];
@@ -5262,9 +5262,9 @@
         window.__v94PendingRepairCats = [catSelect.value];
       }
 
-      wrap.querySelectorAll('[data-v115-cat]').forEach(btn => {
+      wrap.querySelectorAll('[data-v116-cat]').forEach(btn => {
         btn.onclick = () => {
-          const c = btn.getAttribute('data-v115-cat');
+          const c = btn.getAttribute('data-v116-cat');
           const list = window.__v94PendingRepairCats || [];
           const idx = list.indexOf(c);
           if (idx >= 0 && list.length > 1) {
@@ -5289,7 +5289,7 @@
       extraBox.dataset.v101Cleaned = '1';
       [...extraBox.children].forEach(ch => {
         const t = ch.textContent || '';
-        if (t.includes('أقسام وأعطال إضافية') || ch.querySelector('#v89ExtraIssueTitle') || ch.id === 'v89IssuesList' || ch.querySelector('[data-v115-cat]')) {
+        if (t.includes('أقسام وأعطال إضافية') || ch.querySelector('#v89ExtraIssueTitle') || ch.id === 'v89IssuesList' || ch.querySelector('[data-v116-cat]')) {
           ch.style.display = 'none';
         }
       });
@@ -5388,24 +5388,24 @@
           <div class="col-span-12 sm:col-span-3 text-xs font-black text-blue-900">🔧 ${c}</div>
           <div class="col-span-4 sm:col-span-3">
             <label class="block text-[10px] font-bold text-slate-600">على الزبون ($)</label>
-            <input type="number" step="0.01" min="0" data-v115-cat="${c}" data-v115-field="cust" value="${cur.cust}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-blue-200 text-xs font-num" />
+            <input type="number" step="0.01" min="0" data-v116-cat="${c}" data-v116-field="cust" value="${cur.cust}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-blue-200 text-xs font-num" />
           </div>
           <div class="col-span-4 sm:col-span-3">
             <label class="block text-[10px] font-bold text-rose-700">علينا / قطعة ($)</label>
-            <input type="number" step="0.01" min="0" data-v115-cat="${c}" data-v115-field="part" value="${cur.part}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
+            <input type="number" step="0.01" min="0" data-v116-cat="${c}" data-v116-field="part" value="${cur.part}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
           </div>
           <div class="col-span-4 sm:col-span-3">
             <label class="block text-[10px] font-bold text-rose-700">ديليفري ($)</label>
-            <input type="number" step="0.01" min="0" data-v115-cat="${c}" data-v115-field="deliv" value="${cur.deliv}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
+            <input type="number" step="0.01" min="0" data-v116-cat="${c}" data-v116-field="deliv" value="${cur.deliv}" placeholder="0" class="w-full px-2 py-1 rounded-lg bg-white border border-rose-200 text-xs font-num" />
           </div>
         </div>
       `;
     }).join('');
 
-    rowsBox.querySelectorAll('input[data-v115-cat]').forEach(inp => {
+    rowsBox.querySelectorAll('input[data-v116-cat]').forEach(inp => {
       inp.addEventListener('input', () => {
-        const c = inp.getAttribute('data-v115-cat');
-        const f = inp.getAttribute('data-v115-field');
+        const c = inp.getAttribute('data-v116-cat');
+        const f = inp.getAttribute('data-v116-field');
         window.__v102CatPricing[c] = window.__v102CatPricing[c] || { cust: '', part: '', deliv: '' };
         window.__v102CatPricing[c][f] = inp.value;
         syncTotalsFromPerCat(card);
@@ -5528,7 +5528,7 @@
     if (e.target && e.target.dataset && e.target.dataset.v102Cat) applyV103Sync();
   }, true);
   document.addEventListener('click', (e) => {
-    if (e.target && e.target.closest && e.target.closest('[data-v115-cat]')) setTimeout(applyV103Sync, 60);
+    if (e.target && e.target.closest && e.target.closest('[data-v116-cat]')) setTimeout(applyV103Sync, 60);
   }, true);
 
   let __v103T = null;
@@ -5579,7 +5579,7 @@
       }) || reps.find(r => r.customerName && txt.includes(r.customerName) && r.deviceName && txt.includes(r.deviceName));
 
       // Remove old inaccurate badge & render accurate one
-      card.querySelectorAll('.v115-repair-profit-badge').forEach(x => x.remove());
+      card.querySelectorAll('.v116-repair-profit-badge').forEach(x => x.remove());
       if (rep) {
         const pc = Math.max(0, Number(rep.partCost || 0));
         const dc = Math.max(0, Number(rep.deliveryCost || 0));
@@ -5591,7 +5591,7 @@
         if (pc > 0 || dc > 0) {
           const profit = price - pc - dc;
           const badge = document.createElement('div');
-          badge.className = 'v115-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+          badge.className = 'v116-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
           badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="${profit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
           card.appendChild(badge);
         }
@@ -5602,7 +5602,7 @@
     // Group multiple active repairs for the SAME customer into one unified card
     const byCust = new Map();
     repairCards.forEach(item => {
-      if (item.card.closest('.v115-cust-group')) return;
+      if (item.card.closest('.v116-cust-group')) return;
       if (!item.card.textContent.includes('تسليم + كاش باك')) return; // only active repairs
       const key = String(item.rep.customerPhone || item.rep.customerName || '').trim().toLowerCase();
       if (!key) return;
@@ -5619,7 +5619,7 @@
       const totalCust = items.reduce((s, x) => s + x.price, 0);
       const custName = items[0].rep.customerName || 'زبون';
       const groupWrap = document.createElement('div');
-      groupWrap.className = 'v115-cust-group p-3 rounded-2xl border-2 border-blue-200 bg-blue-50/40 space-y-2';
+      groupWrap.className = 'v116-cust-group p-3 rounded-2xl border-2 border-blue-200 bg-blue-50/40 space-y-2';
       groupWrap.innerHTML = `
         <div class="flex items-center justify-between px-1">
           <span class="text-xs font-black text-blue-900">👤 ${custName} — ${items.length} صيانات قيد العمل معاً</span>
@@ -5700,7 +5700,7 @@
       const card = findCustomerCard(btn);
       if (!card || card.dataset.v108Done) return;
 
-      const kids = [...card.children].filter(ch => !ch.classList.contains('v115-toggle-bar'));
+      const kids = [...card.children].filter(ch => !ch.classList.contains('v116-toggle-bar'));
       if (kids.length < 2) return;
 
       const headerEl = kids[0];
@@ -5711,7 +5711,7 @@
 
       headerEl.style.cursor = 'pointer';
       const hint = document.createElement('div');
-      hint.className = 'v115-toggle-bar text-[11px] font-bold text-blue-700 mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between cursor-pointer select-none';
+      hint.className = 'v116-toggle-bar text-[11px] font-bold text-blue-700 mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between cursor-pointer select-none';
       hint.innerHTML = '<span>▾ اضغط لعرض الخدمات المتدينة</span><span class="text-[10px] text-slate-400">مخفي</span>';
       card.insertBefore(hint, detailEls[0]);
 
@@ -5900,59 +5900,36 @@
 
 
 
-<!-- RINAWI_V115_START -->
+
+<!-- RINAWI_V116_START -->
 <style>
-#v115QuickTabsBox {
+#v116QuickTabsBox {
   margin: 8px 0 12px;
   padding: 10px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
 }
-.v115-cat-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+.v116-cat-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.v116-cat-btn {
+  flex: 1; min-width: 90px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid #cbd5e1; background: #fff; font-weight: 800; font-size: 13px; cursor: pointer;
 }
-.v115-cat-btn {
-  flex: 1;
-  min-width: 90px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  font-weight: 800;
-  font-size: 13px;
-  cursor: pointer;
+.v116-cat-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+#v116QuickSubList {
+  display: none; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-height: 170px; overflow-y: auto;
 }
-.v115-cat-btn.active {
-  background: #0f172a;
-  color: #fff;
-  border-color: #0f172a;
+.v116-sub-btn {
+  padding: 6px 10px; border-radius: 8px; border: 1px solid #cbd5e1;
+  background: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
 }
-#v115QuickSubList {
-  display: none;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-  max-height: 170px;
-  overflow-y: auto;
-}
-.v115-sub-btn {
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.v115-sub-btn:hover { background: #eff6ff; border-color: #3b82f6; }
+.v116-sub-btn:hover { background: #eff6ff; border-color: #3b82f6; }
 </style>
 <script>
 (function(){
-  if (window.__rinawiV115Loaded) return;
-  window.__rinawiV115Loaded = true;
+  if (window.__rinawiV116Loaded) return;
+  window.__rinawiV116Loaded = true;
+  var __v116AddedSubKeys = new Set();
 
   function normPhone(p) {
     var d = String(p || '').replace(/\D/g, '');
@@ -5976,17 +5953,19 @@
     return Math.floor((e - now) / 86400000);
   }
   function getState() { return window.__rinawiState || window.state || {}; }
-  function getUshareList() {
+  function getSubsList() {
     var s = getState();
-    var arr = s.ushare || s.subscriptions || s.ushareSubscriptions || [];
+    var arr = s.subscriptions || s.ushare || s.ushareSubscriptions || [];
     return Array.isArray(arr) ? arr : [];
   }
   function findActiveUshare(custId, custPhone, custName) {
-    var list = getUshareList();
+    var list = getSubsList();
     var np = normPhone(custPhone), nn = normName(custName);
     for (var i = 0; i < list.length; i++) {
       var sub = list[i];
       if (!sub || sub.cancelled || sub.active === false) continue;
+      var txt = (sub.planName || sub.plan || sub.service || sub.type || '') + ' ' + (sub.provider || '');
+      if (sub.type === 'days' && !isUshareText(txt)) continue;
       if (daysRemaining(sub) <= 0) continue;
       if (custId && sub.customerId && String(sub.customerId) === String(custId)) return sub;
       if (np && normPhone(sub.customerPhone || sub.phone) === np) return sub;
@@ -6010,38 +5989,45 @@
         break;
       }
     }
-    var nameInp = document.querySelector('input[placeholder*="اسم الزبون"]');
-    var phoneInp = document.querySelector('input[placeholder*="الهاتف"], input[placeholder*="الرقم"]');
+    var searchCust = document.querySelector('input[placeholder*="ابحث برقم الهاتف"], input[placeholder*="اسم الزبون"]');
+    if (searchCust && searchCust.offsetParent && searchCust.value.trim()) {
+      var v = searchCust.value.trim();
+      var m = v.match(/(\d{7,12})/);
+      if (m) custPhone = m[1];
+      if (!custName) custName = v.replace(/\d{7,12}/g, '').replace(/[•\-|]/g, ' ').trim();
+    }
+    var nameInp = document.querySelector('#ncN, input[placeholder*="اسم الزبون"]');
+    var phoneInp = document.querySelector('#ncP, input[placeholder*="الهاتف"], input[placeholder*="الرقم"]');
     if (nameInp && nameInp.offsetParent && nameInp.value.trim()) custName = nameInp.value.trim();
     if (phoneInp && phoneInp.offsetParent && phoneInp.value.trim()) custPhone = phoneInp.value.trim();
     return { customerId: custId, customerName: custName, customerPhone: custPhone };
   }
   function showUshareWarning(sub, onConfirmReplace) {
-    var old = document.getElementById('v115UshareWarnModal');
+    var old = document.getElementById('v116UshareWarnModal');
     if (old) old.remove();
     var wrap = document.createElement('div');
-    wrap.id = 'v115UshareWarnModal';
+    wrap.id = 'v116UshareWarnModal';
     wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:inherit;';
     var rem = daysRemaining(sub);
-    var plan = sub.plan || sub.packageName || sub.service || 'Ushare';
+    var plan = sub.planName || sub.plan || sub.packageName || sub.service || 'Ushare 1323';
     var end = sub.endDate || sub.expiresAt || '';
     wrap.innerHTML =
       '<div style="background:#fff;border-radius:16px;max-width:440px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.25);border:2px solid #ef4444;">' +
         '<div style="font-size:18px;font-weight:800;color:#b91c1c;margin-bottom:8px;">⚠️ تنبيه: يوجد اشتراك Ushare شغال</div>' +
         '<div style="font-size:14px;color:#334155;line-height:1.7;margin-bottom:14px;">' +
-          'هذا الزبون (<b>' + (sub.customerName || sub.name || 'الزبون') + '</b>) لديه خدمة Ushare مفعّلة حالياً:<br>' +
+          'هذا الزبون (<b>' + (sub.customerName || sub.name || sub.customerPhone || 'الزبون') + '</b>) لديه خدمة Ushare مفعّلة حالياً:<br>' +
           '• الباقة: <b>' + plan + '</b><br>' +
           '• متبقي: <b>' + rem + ' يوم</b>' + (end ? ' (ينتهي: <b>' + end + '</b>)' : '') + '<br><br>' +
           'لا يمكن تفعيل خدمة ثانية فوقها. يجب إلغاء الخدمة القديمة أولاً.' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">' +
-          '<button id="v115WarnCancel" style="padding:9px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-weight:700;cursor:pointer;">إغلاق</button>' +
-          '<button id="v115WarnReplace" style="padding:9px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إلغاء الخدمة القديمة والمتابعة</button>' +
+          '<button id="v116WarnCancel" style="padding:9px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-weight:700;cursor:pointer;">إغلاق</button>' +
+          '<button id="v116WarnReplace" style="padding:9px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إلغاء الخدمة القديمة والمتابعة</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(wrap);
-    document.getElementById('v115WarnCancel').onclick = function(){ wrap.remove(); };
-    document.getElementById('v115WarnReplace').onclick = function(){
+    document.getElementById('v116WarnCancel').onclick = function(){ wrap.remove(); };
+    document.getElementById('v116WarnReplace').onclick = function(){
       wrap.remove();
       if (typeof onConfirmReplace === 'function') onConfirmReplace(sub);
     };
@@ -6055,7 +6041,7 @@
     var out = [];
     all.forEach(function(item){
       if (!item) return;
-      var name = item.name || item.title || item.plan || '';
+      var name = item.name || item.title || item.planName || item.plan || '';
       var catTxt = item.category || item.provider || item.type || '';
       if (!name) return;
       if (cat === 'ushare' && !isUshareText(name + ' ' + catTxt)) return;
@@ -6072,40 +6058,54 @@
   }
 
   function injectQuickTabsOnce() {
-    // تنظيف أي أشرطة قديمة مكررة
-    document.querySelectorAll('#v111CashierQuickBar,#v112CashierQuickBar,#v113CashierQuickBar,#v114CashierQuickBar').forEach(function(el){ el.remove(); });
-    if (document.getElementById('v115QuickTabsBox')) return;
+    document.querySelectorAll('#v111CashierQuickBar,#v112CashierQuickBar,#v113CashierQuickBar,#v114CashierQuickBar,#v115QuickTabsBox').forEach(function(el){ el.remove(); });
+    if (document.getElementById('v116QuickTabsBox')) return;
 
-    // البحث عن نافذة تسجيل الفاتورة الظاهرة فقط (عنصر واحد)
-    var modalTitle = null;
-    document.querySelectorAll('h2,h3,div,span').forEach(function(el){
-      if (!modalTitle && el.offsetParent && /تسجيل فاتورة/.test(el.textContent || '') && el.children.length <= 2) {
-        modalTitle = el;
+    // 1) في صفحة الكاشير (cashier.html): داخل صندوق إضافة منتج من المتجر
+    var targetBox = null;
+    var isCashierPos = false;
+    document.querySelectorAll('div,section').forEach(function(el){
+      if (!targetBox && el.offsetParent && /إضافة منتج من المتجر/.test(el.textContent || '') && el.querySelector('input')) {
+        if (el.querySelectorAll('input').length <= 4) {
+          targetBox = el;
+          isCashierPos = true;
+        }
       }
     });
-    if (!modalTitle) return;
-    var modalBox = modalTitle.closest('.fixed, .modal, form, div[class*="rounded"]');
-    if (!modalBox || modalBox.querySelector('#v115QuickTabsBox')) return;
 
-    var formTarget = modalBox.querySelector('form') || modalBox.querySelector('.overflow-y-auto') || modalBox;
+    // 2) في نافذة تسجيل الفاتورة في admin.html
+    if (!targetBox) {
+      var modalTitle = null;
+      document.querySelectorAll('h2,h3,div,span').forEach(function(el){
+        if (!modalTitle && el.offsetParent && /تسجيل فاتورة/.test(el.textContent || '') && el.children.length <= 2) {
+          modalTitle = el;
+        }
+      });
+      if (modalTitle) {
+        var mb = modalTitle.closest('.fixed, .modal, form, div[class*="rounded"]');
+        if (mb) targetBox = mb.querySelector('form') || mb.querySelector('.overflow-y-auto') || mb;
+      }
+    }
+    if (!targetBox) return;
+
     var box = document.createElement('div');
-    box.id = 'v115QuickTabsBox';
+    box.id = 'v116QuickTabsBox';
     box.innerHTML =
       '<div style="font-size:12px;font-weight:800;color:#475569;margin-bottom:6px;">اختر القسم لإضافة خدمة للفاتورة:</div>' +
-      '<div class="v115-cat-row">' +
-        '<button type="button" class="v115-cat-btn" data-cat="alfa">🔴 ألفا</button>' +
-        '<button type="button" class="v115-cat-btn" data-cat="touch">🔵 تاتش</button>' +
-        '<button type="button" class="v115-cat-btn" data-cat="ushare">📡 يوشير (1323)</button>' +
+      '<div class="v116-cat-row">' +
+        '<button type="button" class="v116-cat-btn" data-cat="alfa">🔴 ألفا</button>' +
+        '<button type="button" class="v116-cat-btn" data-cat="touch">🔵 تاتش</button>' +
+        '<button type="button" class="v116-cat-btn" data-cat="ushare">📡 يوشير (1323)</button>' +
       '</div>' +
-      '<div id="v115QuickSubList"></div>';
-    formTarget.prepend(box);
+      '<div id="v116QuickSubList"></div>';
+    targetBox.prepend(box);
 
-    var subList = box.querySelector('#v115QuickSubList');
-    box.querySelectorAll('.v115-cat-btn').forEach(function(btn){
+    var subList = box.querySelector('#v116QuickSubList');
+    box.querySelectorAll('.v116-cat-btn').forEach(function(btn){
       btn.onclick = function(){
         var cat = btn.getAttribute('data-cat');
         var wasActive = btn.classList.contains('active');
-        box.querySelectorAll('.v115-cat-btn').forEach(function(b){ b.classList.remove('active'); });
+        box.querySelectorAll('.v116-cat-btn').forEach(function(b){ b.classList.remove('active'); });
         if (wasActive) { subList.style.display = 'none'; return; }
         btn.classList.add('active');
         var items = getCatalogForCategory(cat);
@@ -6116,17 +6116,37 @@
           items.forEach(function(it){
             var sb = document.createElement('button');
             sb.type = 'button';
-            sb.className = 'v115-sub-btn';
+            sb.className = 'v116-sub-btn';
             sb.textContent = it.name + (it.price ? ' (' + it.price + '$)' : '');
             sb.onclick = function(){
-              var txtInp = modalBox.querySelector('input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"], input[type="text"]');
-              var numInp = modalBox.querySelector('input[placeholder*="السعر"], input[placeholder*="المبلغ"], input[type="number"]');
-              if (txtInp) { txtInp.value = it.name; txtInp.dispatchEvent(new Event('input', {bubbles:true})); }
-              if (numInp && it.price) { numInp.value = it.price; numInp.dispatchEvent(new Event('input', {bubbles:true})); }
               if (cat === 'ushare') {
                 var dc = extractCustomerFromDOM();
                 var act = findActiveUshare(dc.customerId, dc.customerPhone, dc.customerName);
-                if (act) showUshareWarning(act, function(){ window.__v115ForceReplaceUshare = true; });
+                if (act) {
+                  showUshareWarning(act, async function(){
+                    window.__v116ForceReplaceUshare = true;
+                    if (act.id) {
+                      await fetch('/api/admin/subscriptions/' + encodeURIComponent(act.id), {
+                        method: 'DELETE',
+                        headers: window.__v116LastAdminHeaders || {}
+                      }).catch(function(){});
+                    }
+                  });
+                  return;
+                }
+              }
+              if (isCashierPos) {
+                var manualName = targetBox.querySelector('input[placeholder*="بند/خدمة يدوية"], input[placeholder*="خدمة يدوية"]');
+                var manualPrice = targetBox.querySelector('input[placeholder*="السعر"]');
+                var addBtn = Array.from(targetBox.querySelectorAll('button')).find(function(b){ return /\+?\s*إضافة/.test(b.textContent || ''); });
+                if (manualName) { manualName.value = it.name; manualName.dispatchEvent(new Event('input', {bubbles:true})); }
+                if (manualPrice && it.price) { manualPrice.value = it.price; manualPrice.dispatchEvent(new Event('input', {bubbles:true})); }
+                if (addBtn) addBtn.click();
+              } else {
+                var txtInp = targetBox.querySelector('input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"], input[type="text"]');
+                var numInp = targetBox.querySelector('input[placeholder*="السعر"], input[placeholder*="المبلغ"], input[type="number"]');
+                if (txtInp) { txtInp.value = it.name; txtInp.dispatchEvent(new Event('input', {bubbles:true})); }
+                if (numInp && it.price) { numInp.value = it.price; numInp.dispatchEvent(new Event('input', {bubbles:true})); }
               }
             };
             subList.appendChild(sb);
@@ -6142,27 +6162,31 @@
   window.fetch = async function(input, init) {
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     var method = ((init && init.method) || 'GET').toUpperCase();
+    if (url.includes('/api/admin/') && init && init.headers) {
+      window.__v116LastAdminHeaders = init.headers;
+    }
 
-    if (method === 'POST' && /\/api\/admin\/(transactions|invoices|sales|ushare)/i.test(url)) {
+    if (method === 'POST' && /\/api\/admin\/(invoices|sales|earn|subscriptions)/i.test(url)) {
       var bodyObj = null;
       try { if (init && typeof init.body === 'string') bodyObj = JSON.parse(init.body); } catch(e){}
       if (bodyObj) {
-        var isUshareEndpoint = /\/api\/admin\/ushare/i.test(url);
+        var isSubEp = /\/api\/admin\/subscriptions/i.test(url);
         var items = Array.isArray(bodyObj.items) ? bodyObj.items : [];
         var ushareItems = items.filter(function(it){
           return isUshareText((it && (it.name || it.title || it.productName || it.service || it.category)) || '');
         });
-        var singleUshare = isUshareText(bodyObj.productName || bodyObj.itemName || bodyObj.serviceName || bodyObj.plan || bodyObj.description || '');
-        if ((isUshareEndpoint || ushareItems.length > 0 || singleUshare) && !window.__v115ForceReplaceUshare && !bodyObj.forceReplace) {
+        var singleUshare = isUshareText(bodyObj.name || bodyObj.productName || bodyObj.itemName || bodyObj.planName || bodyObj.plan || bodyObj.description || bodyObj.title || '');
+        if ((isSubEp || ushareItems.length > 0 || singleUshare) && !window.__v116ForceReplaceUshare && !bodyObj.forceReplace) {
           var domCust = extractCustomerFromDOM();
           var activeSub = findActiveUshare(bodyObj.customerId || domCust.customerId, bodyObj.customerPhone || bodyObj.phone || domCust.customerPhone, bodyObj.customerName || bodyObj.name || domCust.customerName);
           if (activeSub) {
             return await new Promise(function(resolve) {
               showUshareWarning(activeSub, async function() {
-                window.__v115ForceReplaceUshare = true;
+                window.__v116ForceReplaceUshare = true;
                 try {
                   if (activeSub.id) {
-                    await origFetch(url.replace(/\/api\/admin\/.*$/, '/api/admin/ushare/' + encodeURIComponent(activeSub.id)), {
+                    var apiBase = url.split('/api/admin/')[0];
+                    await origFetch(apiBase + '/api/admin/subscriptions/' + encodeURIComponent(activeSub.id), {
                       method: 'DELETE',
                       headers: (init && init.headers) || {}
                     }).catch(function(){});
@@ -6171,7 +6195,7 @@
                   var newInit = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
                   resolve(await origFetch(input, newInit));
                 } finally {
-                  setTimeout(function(){ window.__v115ForceReplaceUshare = false; }, 1500);
+                  setTimeout(function(){ window.__v116ForceReplaceUshare = false; }, 1500);
                 }
               });
             });
@@ -6183,46 +6207,52 @@
     var res = await origFetch(input, init);
 
     try {
-      if (res.ok && /\/api\/admin\/(data|ushare)/i.test(url) && method === 'GET') {
+      if (res.ok && /\/api\/admin\/state/i.test(url) && method === 'GET') {
         res.clone().json().then(function(d){
           var payload = (d && (d.data || d.db || d.state)) || d;
-          if (payload && typeof payload === 'object') window.__rinawiState = Object.assign(window.__rinawiState || {}, payload);
+          if (payload && typeof payload === 'object') {
+            window.__rinawiState = Object.assign(window.__rinawiState || {}, payload);
+          }
         }).catch(function(){});
       }
-      if (res.ok && method === 'POST' && /\/api\/admin\/(transactions|invoices|sales)/i.test(url)) {
+
+      if (res.ok && method === 'POST' && /\/api\/admin\/(invoices|sales|earn)/i.test(url)) {
         var reqBody = null;
         try { if (init && typeof init.body === 'string') reqBody = JSON.parse(init.body); } catch(e){}
         res.clone().json().then(async function(resData){
           if (!reqBody) return;
-          var rd = (resData && (resData.data || resData.transaction || resData.invoice)) || resData || {};
+          var rd = (resData && (resData.data || resData.invoice || resData.sale)) || resData || {};
           var items = Array.isArray(reqBody.items) ? reqBody.items : [];
           var matched = items.filter(function(it){
             return isUshareText((it && (it.name || it.title || it.productName || it.service || it.category)) || '');
           });
-          if (matched.length === 0 && isUshareText(reqBody.productName || reqBody.itemName || reqBody.serviceName || reqBody.description || '')) {
+          var singleName = reqBody.name || reqBody.productName || reqBody.itemName || reqBody.title || reqBody.description || '';
+          if (matched.length === 0 && isUshareText(singleName + ' ' + (reqBody.category || ''))) {
             matched = [{
-              name: reqBody.productName || reqBody.itemName || reqBody.serviceName || reqBody.description,
-              price: reqBody.total || reqBody.amount || reqBody.sellPrice || 0,
+              name: singleName,
+              price: reqBody.price || reqBody.total || reqBody.amount || 0,
               costPrice: reqBody.costPrice || reqBody.cost || 0
             }];
           }
           if (matched.length > 0) {
             var domCust = extractCustomerFromDOM();
-            var cId = rd.customerId || reqBody.customerId || domCust.customerId || '';
-            var cName = rd.customerName || reqBody.customerName || reqBody.name || domCust.customerName || '';
             var cPhone = rd.customerPhone || reqBody.customerPhone || reqBody.phone || domCust.customerPhone || '';
-            var baseUrl = url.replace(/\/api\/admin\/.*$/, '');
+            var cName = rd.customerName || reqBody.customerName || domCust.customerName || '';
+            var apiBase = url.split('/api/admin/')[0];
             for (var k = 0; k < matched.length; k++) {
               var m = matched[k];
-              await origFetch(baseUrl + '/api/admin/ushare', {
+              var planName = m.name || m.title || m.productName || 'Ushare 1323';
+              var dedupKey = normPhone(cPhone) + '|' + planName + '|' + todayISO();
+              if (__v116AddedSubKeys.has(dedupKey)) continue;
+              __v116AddedSubKeys.add(dedupKey);
+              await origFetch(apiBase + '/api/admin/subscriptions', {
                 method: 'POST',
                 headers: Object.assign({ 'Content-Type': 'application/json' }, (init && init.headers) || {}),
                 body: JSON.stringify({
-                  customerId: cId,
-                  customerName: cName,
                   customerPhone: cPhone,
-                  plan: m.name || m.title || m.productName || 'Ushare 1323',
-                  sellPrice: Number(m.price || m.sellPrice || 0),
+                  customerName: cName,
+                  planName: planName,
+                  price: Number(m.price || m.sellPrice || 0),
                   costPrice: Number(m.costPrice || m.cost || 0),
                   days: 30,
                   startDate: todayISO(),
@@ -6242,6 +6272,6 @@
   };
 })();
 </script>
-<!-- RINAWI_V115_END -->
+<!-- RINAWI_V116_END -->
 </body>
 </html>
