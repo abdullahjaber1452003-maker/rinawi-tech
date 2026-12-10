@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v126';
+  var CUR = 'v127';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -225,7 +225,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '126';
+    const APP_VERSION = '127';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -6427,21 +6427,21 @@
 
   // لوحة الاشتراكات الموحّدة (صفحة واحدة كما في التصميم المعتمد)
   function renderUnifiedSubsPage() {
-    var subsHeading = null;
+    var subsHeading = null, card = null;
     document.querySelectorAll('h1,h2,h3').forEach(function(el){
-      if (!subsHeading && el.offsetParent && /اشتراكات Ushare وتجديدها الشهري/.test(el.textContent || '')) {
-        if (el.tagName === 'H1' || el.tagName === 'H2' || el.tagName === 'H3' || el.children.length <= 4) {
+      if (!subsHeading && /اشتراكات Ushare وتجديدها الشهري/.test(el.textContent || '')) {
+        var c = el.closest('.bg-white, .saas-card, .rounded-2xl, .rounded-xl') || el.parentElement.parentElement || el.parentElement;
+        if (c && c.offsetParent !== null) {
           subsHeading = el;
+          card = c;
         }
       }
     });
     var board = document.getElementById('v125AllSubsBoard');
-    if (!subsHeading) {
+    if (!subsHeading || !card) {
       if (board) board.style.display = 'none';
       return;
     }
-
-    var card = subsHeading.closest('.bg-white, .saas-card, .rounded-2xl, .rounded-xl') || subsHeading.parentElement.parentElement || subsHeading.parentElement;
     document.querySelectorAll('.bg-white, .saas-card, #v109DaysSubCard, [id*="DaysSubCard"]').forEach(function(el){ if (el !== card && /اشتراكات أيام ألفا وتاتش/.test(el.textContent || '')) el.style.display = 'none'; });
     // إخفاء القائمة المكررة القديمة والنموذج إلا عند الضغط على "إضافة اشتراك جديد"
     Array.from(card.children).forEach(function(ch){
