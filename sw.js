@@ -1,71 +1,16 @@
-const CACHE_NAME = 'rinawi-pwa-v110';
-const STATIC_ASSETS = [
-  './assets/logo.png',
-  './assets/logo-192.png',
-  './assets/logo-512.png',
-  './manifest.json',
-  './admin-manifest.json'
-];
-
-self.addEventListener('install', (event) => {
-  self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(STATIC_ASSETS).catch(() => {}))
-      .catch(() => {})
-  );
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+const CACHE_NAME = 'rinawi-v111';
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then(keys => Promise.all(keys.map(k => k !== CACHE_NAME ? caches.delete(k) : null)))
       .then(() => self.clients.claim())
-      .catch(() => {})
   );
 });
-
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-
-  const isDynamic = req.mode === 'navigate' || /\.(html|js|json)$/i.test(url.pathname) || url.pathname.endsWith('/');
-  if (isDynamic) {
-    event.respondWith(
-      fetch(new Request(req, { cache: 'no-store' })).catch(() => caches.match(req))
-    );
+self.addEventListener('fetch', (e) => {
+  const url = e.request.url;
+  if (e.request.method !== 'GET' || /\.(html|js|json)(\?|$)/i.test(url) || url.includes('/api/')) {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).catch(() => caches.match(e.request)));
     return;
   }
-
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req))
-  );
-});
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) ? event.notification.data.url : './index.html';
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      for (const client of clients) {
-        if ('focus' in client) {
-          if (targetUrl && targetUrl !== './index.html' && 'navigate' in client) {
-            return client.navigate(targetUrl).then((c) => (c && c.focus ? c.focus() : client.focus())).catch(() => client.focus());
-          }
-          return client.focus();
-        }
-      }
-      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
-    })
-  );
+  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
 });

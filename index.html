@@ -104,7 +104,7 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="assets/logo.png" alt="Rinawi Tech" class="w-9 h-9 rounded-xl border border-slate-200 shadow-sm shrink-0 object-cover" />
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v110</span></div>
+          <div class="flex items-center gap-1.5"><h1 id="hdrShopName" class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 truncate">&#x0631;&#x064a;&#x0646;&#x0627;&#x0648;&#x064a; &#x062a;&#x0643;</h1><span id="custVerBadge" class="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-num text-[10px] font-black shrink-0">v111</span></div>
           <p id="hdrShopTag" class="text-[11px] text-slate-500 truncate">موبايلات • صيانة • كارت الولاء</p>
         </div>
       </div>
@@ -2701,16 +2701,16 @@ document.getElementById('submitCartOrderBtn')?.addEventListener('click', async (
     allCards.forEach(c => {
       const t = c.textContent || '';
       if (!(t.includes('تجديد خدمة اليوشير') || (t.includes('يوشير') && t.includes('ثانية')))) return;
-      const renewBtn = [...c.querySelectorAll('button')].find(b => b.textContent.includes('تجديد') && !b.classList.contains('v110-early-renew'));
+      const renewBtn = [...c.querySelectorAll('button')].find(b => b.textContent.includes('تجديد') && !b.classList.contains('v111-early-renew'));
       if (!renewBtn) return;
 
       const isExpired = t.includes('منتهي') || t.includes('انتهى') || (t.includes('00') && c.querySelectorAll('.font-num').length >= 4 && [...c.querySelectorAll('.font-num')].slice(0,4).every(x => x.textContent.trim() === '0' || x.textContent.trim() === '00'));
       if (!isExpired && !renewBtn.dataset.v93Unlocked) {
         renewBtn.style.display = 'none';
-        if (!c.querySelector('.v110-early-renew')) {
+        if (!c.querySelector('.v111-early-renew')) {
           const link = document.createElement('button');
           link.type = 'button';
-          link.className = 'v110-early-renew mt-2 text-[11px] font-bold text-sky-200 underline hover:text-white';
+          link.className = 'v111-early-renew mt-2 text-[11px] font-bold text-sky-200 underline hover:text-white';
           link.textContent = 'انتهت الباقة عندك قبل موعدها؟ اضغط للإلغاء وطلب تجديد';
           link.onclick = () => {
             if (confirm('هل انتهت باقة اليوشير عندك وتريد إلغاء الحالية وطلب تجديد؟')) {
