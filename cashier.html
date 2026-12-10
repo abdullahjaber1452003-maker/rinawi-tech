@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v133';
+  var CUR = 'v134';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -90,7 +90,7 @@
   </div>
   <div id="app"></div>
   <script>
-    const APP_VERSION = '132';
+    const APP_VERSION = '134';
     const API_BASE = (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) || 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const PIN_KEY = 'rinawi_cashier_pin';
     const state = {
@@ -100,7 +100,19 @@
       invoiceItems: [], payMethod: 'cash', debtPaidUsd: '', debtPaidCurrency: 'USD', debtPaidLbp: '', debtSearch: '', repairSearch: ''
     };
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    const pDec = v => { const n = Number(String(v ?? '').replace(',', '.').trim()); return Number.isFinite(n) ? n : 0; };
+    const pDec = v => {
+      if (v === null || v === undefined) return 0;
+      let s = String(v).trim()
+        .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+        .replace(/[۰-۹]/g, d => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)])
+        .replace(/[٫٬،]/g, m => (m === '٫' ? '.' : ','))
+        .replace(/\s+/g, '');
+      if (s.includes('.') && s.includes(',')) s = s.replace(/,/g, '');
+      else if (s.includes(',')) s = /,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
+      s = s.replace(/[^0-9.\-]/g, '');
+      const n = Number(s);
+      return Number.isFinite(n) ? n : 0;
+    };
     const rate = () => Number(state.db?.settings?.lbpRate) || 89500;
     const fUSD = n => '$' + (Number(n) || 0).toFixed(2).replace(/\.00$/, '');
     const fLBP = u => Math.round((Number(u) || 0) * rate()).toLocaleString('en-US') + ' ل.ل.';
@@ -232,8 +244,8 @@
           <div id="posDebtPayBox" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
             <div class="text-[11px] font-black text-amber-950">💵 مبلغ مدفوع الآن من الدين (اختياري):</div>
             <div class="grid grid-cols-2 gap-2">
-              <input id="posDebtPaidUsd" type="number" step="any" min="0" value="${esc(state.debtPaidUsd)}" placeholder="مدفوع الآن $" class="px-2.5 py-2 rounded-xl bg-white border border-amber-300 text-xs font-num font-bold" />
-              <input id="posDebtPaidLbp" type="number" step="1000" min="0" value="${pDec(state.debtPaidUsd) > 0 ? Math.round(pDec(state.debtPaidUsd) * rate()) : ''}" placeholder="أو بالليرة ل.ل. (مثال 900000)" class="px-2.5 py-2 rounded-xl bg-white border border-amber-300 text-xs font-num font-bold" />
+              <input id="posDebtPaidUsd" type="text" inputmode="decimal" autocomplete="off" value="${esc(state.debtPaidUsd)}" placeholder="مدفوع الآن $" class="px-2.5 py-2 rounded-xl bg-white border border-amber-300 text-xs font-num font-bold" />
+              <input id="posDebtPaidLbp" type="text" inputmode="decimal" autocomplete="off" value="${pDec(state.debtPaidUsd) > 0 ? Math.round(pDec(state.debtPaidUsd) * rate()) : ''}" placeholder="أو بالليرة ل.ل. (مثال 900000)" class="px-2.5 py-2 rounded-xl bg-white border border-amber-300 text-xs font-num font-bold" />
             </div>
             <div id="posDebtRemInfo" class="text-[11px] font-black text-rose-700">المتبقي دين: ${fPr(Math.max(0, tot - Math.min(tot, Math.max(0, pDec(state.debtPaidUsd)))))} (${fLBP(Math.max(0, tot - Math.min(tot, Math.max(0, pDec(state.debtPaidUsd)))))})</div>
           </div>` : ''}
@@ -322,10 +334,10 @@
               <h3 class="text-sm font-black">📒 إضافة سريعة للديون</h3>
               <form id="qDebtForm" class="space-y-2.5">
                 <div class="grid grid-cols-2 gap-2">
-                  <input id="qdCust" type="text" required placeholder="اسم الزبون أو رقمه" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" />
-                  <input id="qdAmt" type="number" step="any" min="0.01" required placeholder="المبلغ $" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-num font-bold" />
+                  <input id="qdCust" type="text" placeholder="اسم الزبون أو رقمه" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold" />
+                  <input id="qdAmt" type="text" inputmode="decimal" autocomplete="off" placeholder="المبلغ $" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-num font-bold" />
                 </div>
-                <textarea id="qdTitle" rows="2" required placeholder="تفاصيل الدين..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
+                <textarea id="qdTitle" rows="2" placeholder="تفاصيل الدين..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"></textarea>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-700 text-white text-xs font-black">إضافة الدين</button>
               </form>
             </div>
@@ -472,6 +484,9 @@
       document.getElementById('qDebtForm')?.addEventListener('submit', async e => {
         e.preventDefault();
         const raw = document.getElementById('qdCust').value.trim(), amt = pDec(document.getElementById('qdAmt').value), title = document.getElementById('qdTitle').value.trim();
+        if (!raw) return toast('أدخل اسم الزبون أو رقمه', 'error');
+        if (!(amt > 0)) return toast('أدخل مبلغ الدين بالأرقام', 'error');
+        if (!title) return toast('أدخل تفاصيل الدين', 'error');
         const m = (state.db.customers||[]).find(c => c.phone === raw || (c.name||'').toLowerCase() === raw.toLowerCase());
         try { await api('/api/admin/debts', 'POST', { customerPhone: m ? m.phone : (/^\d+$/.test(raw) ? raw : ''), customerName: m ? m.name : raw, title, totalAmount: amt, paidAmount: 0, type: 'debt' }); toast('✓ تم تسجيل الدين', 'success'); await loadState(true); }
         catch (err) { toast(err.message, 'error'); }
@@ -481,7 +496,7 @@
       document.getElementById('debtSearchIn')?.addEventListener('input', e => { state.debtSearch = e.target.value; const p = e.target.selectionStart; render(); const el = document.getElementById('debtSearchIn'); if (el) { el.focus(); el.setSelectionRange(p, p); } });
       document.getElementById('cNewDebtBtn')?.addEventListener('click', () => {
         const custOpts = (state.db.customers || []).map(c => `<option value="${esc(c.phone)}">${esc(c.name)} (${esc(c.phone)})</option>`).join('');
-        openModal(`<div class="space-y-3 text-right"><h3 class="text-base font-black">📒 إضافة دين جديد</h3><form id="cNewDebtForm" class="space-y-2.5"><select id="cdCustSel" class="w-full px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold"><option value="">-- اختر زبون مسجّل أو اكتب بالأسفل --</option>${custOpts}</select><div class="grid grid-cols-2 gap-2"><input id="cdName" type="text" placeholder="اسم الزبون" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold" /><input id="cdPhone" type="tel" placeholder="رقم الهاتف" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num" /></div><input id="cdTitle" type="text" required placeholder="تفاصيل الدين (مثال: سنة ألفا / شاشة...)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold" /><div class="grid grid-cols-2 gap-2"><input id="cdTotUsd" type="number" step="any" min="0.01" required placeholder="الإجمالي $" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num font-bold" /><input id="cdPaidUsd" type="number" step="any" min="0" placeholder="مدفوع الآن $ (اختياري)" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num font-bold" /></div><button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 text-white text-xs font-black">✓ حفظ الدين</button></form></div>`);
+        openModal(`<div class="space-y-3 text-right"><h3 class="text-base font-black">📒 إضافة دين جديد</h3><form id="cNewDebtForm" class="space-y-2.5"><select id="cdCustSel" class="w-full px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold"><option value="">-- اختر زبون مسجّل أو اكتب بالأسفل --</option>${custOpts}</select><div class="grid grid-cols-2 gap-2"><input id="cdName" type="text" placeholder="اسم الزبون" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold" /><input id="cdPhone" type="tel" placeholder="رقم الهاتف" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num" /></div><input id="cdTitle" type="text" placeholder="تفاصيل الدين (مثال: سنة ألفا / شاشة...)" class="w-full px-3 py-2 rounded-xl bg-slate-50 border text-xs font-bold" /><div class="grid grid-cols-2 gap-2"><input id="cdTotUsd" type="text" inputmode="decimal" autocomplete="off" placeholder="الإجمالي $" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num font-bold" /><input id="cdPaidUsd" type="text" inputmode="decimal" autocomplete="off" placeholder="مدفوع الآن $ (اختياري)" class="px-3 py-2 rounded-xl bg-slate-50 border text-xs font-num font-bold" /></div><button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 text-white text-xs font-black">✓ حفظ الدين</button></form></div>`);
         document.getElementById('cdCustSel').onchange = e => {
           const c = (state.db.customers || []).find(x => x.phone === e.target.value);
           if (c) { document.getElementById('cdName').value = c.name || ''; document.getElementById('cdPhone').value = c.phone || ''; }
@@ -492,8 +507,11 @@
           const ph = document.getElementById('cdPhone').value.trim();
           const tot = pDec(document.getElementById('cdTotUsd').value);
           const paid = Math.min(tot, Math.max(0, pDec(document.getElementById('cdPaidUsd').value)));
+          const title = document.getElementById('cdTitle').value.trim();
           if (!nm && !ph) return toast('أدخل اسم الزبون أو رقمه', 'error');
-          try { await api('/api/admin/debts', 'POST', { customerPhone: ph, customerName: nm || ph, title: document.getElementById('cdTitle').value.trim(), totalAmount: tot, paidAmount: paid, type: 'debt' }); closeModal(); toast('✓ تم تسجيل الدين', 'success'); await loadState(true); }
+          if (!(tot > 0)) return toast('أدخل مبلغ الدين بالأرقام', 'error');
+          if (!title) return toast('أدخل تفاصيل الدين', 'error');
+          try { await api('/api/admin/debts', 'POST', { customerPhone: ph, customerName: nm || ph, title: title, totalAmount: tot, paidAmount: paid, type: 'debt' }); closeModal(); toast('✓ تم تسجيل الدين', 'success'); await loadState(true); }
           catch (err) { toast(err.message, 'error'); }
         };
       });

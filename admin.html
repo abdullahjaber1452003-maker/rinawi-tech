@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v133';
+  var CUR = 'v134';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -262,7 +262,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '133';
+    const APP_VERSION = '134';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -1034,7 +1034,7 @@
               </div>
               <span class="text-xs font-black px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">الإجمالي المتبقي: ${formatUSDFixed(totalOpenRem)}</span>
             </div>
-            <form id="addDebtForm" class="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+            <form id="addDebtForm" novalidate class="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
               <select id="dbtCustPhone" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold"><option value="">— اختر زبون مسجل (أو اكتب اسمه) —</option>${custs.map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('')}</select>
               <input id="dbtCustName" type="text" placeholder="اسم الزبون (إذا غير مسجل)" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
               <select id="dbtType" class="col-span-2 bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold"><option value="debt">دين / حساب مفتوح</option><option value="deposit">عربون طلب / صيانة</option></select>
@@ -1335,24 +1335,24 @@
           </div>
 
           <!-- Recent Transactions -->
-          <div class="saas-card rounded-2xl p-5">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">آخر حركات الكاش باك والفواتير</h3>
-              <button type="button" data-go="customers" class="go-btn text-xs font-bold text-blue-600 hover:underline">عرض كل الزبائن ←</button>
+          <div class="saas-card rounded-2xl p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">آخر حركات الكاش باك والفواتير</h3>
+              <button type="button" data-go="customers" class="go-btn text-[11px] font-bold text-blue-600 hover:underline">عرض كل الزبائن ←</button>
             </div>
             ${recentTx.length ? `
               <div class="divide-y divide-slate-100">
                 ${recentTx.map(t => `
-                  <div class="py-3 flex items-center justify-between gap-3">
+                  <div class="py-1.5 flex items-center justify-between gap-3">
                     <div class="min-w-0">
-                      <div class="text-sm font-bold text-slate-800 truncate">${escapeHtml(t.title)}</div>
-                      <div class="text-xs text-slate-500 font-num">هاتف: ${escapeHtml(t.customerPhone)} • ${escapeHtml(t.date)}</div>
+                      <div class="text-[12px] font-bold text-slate-800 truncate">${escapeHtml(t.title)}</div>
+                      <div class="text-[11px] text-slate-500 font-num">هاتف: ${escapeHtml(t.customerPhone)} • ${escapeHtml(t.date)}</div>
                     </div>
-                    <span class="font-num text-sm font-black shrink-0 ${t.creditDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${t.creditDelta >= 0 ? '+' : '-'}${formatUSDFixed(Math.abs(t.creditDelta))}</span>
+                    <span class="font-num text-xs font-black shrink-0 ${t.creditDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${t.creditDelta >= 0 ? '+' : '-'}${formatUSDFixed(Math.abs(t.creditDelta))}</span>
                   </div>
                 `).join('')}
               </div>
-            ` : '<p class="text-xs text-slate-400 text-center py-8">لا توجد حركات مسجلة بعد — ابدأ بتسجيل أول زبون أو فاتورة</p>'}
+            ` : '<p class="text-[11px] text-slate-400 text-center py-5">لا توجد حركات مسجلة بعد — ابدأ بتسجيل أول زبون أو فاتورة</p>'}
           </div>
         </div>
       `;
@@ -4591,8 +4591,8 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=132"></script>
-  <script src="v36_debts.js?v=82"></script>
+  <script src="v30_admin.js?v=134"></script>
+  <script src="v36_debts.js?v=134"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=82').catch(()=>{});}</script>
 <script id="rinawiUiV94">
 (function() {

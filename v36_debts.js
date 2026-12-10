@@ -109,6 +109,25 @@
     return isNaN(n) ? 0 : n;
   }
 
+  // Tolerant amount parser: accepts Arabic/Persian digits, comma/dot separators and spaces.
+  function parseAmt(v) {
+    if (v === null || v === undefined) return 0;
+    var s = String(v).trim()
+      .replace(/[\u0660-\u0669]/g, function(d){ return '0123456789'['\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d)]; })
+      .replace(/[\u06f0-\u06f9]/g, function(d){ return '0123456789'['\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9'.indexOf(d)]; })
+      .replace(/[\u066b\u060c]/g, ',')
+      .replace(/\u066c/g, ',')
+      .replace(/\s+/g, '');
+    if (s.indexOf('.') !== -1 && s.indexOf(',') !== -1) {
+      s = s.replace(/,/g, '');
+    } else if (s.indexOf(',') !== -1) {
+      s = /,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
+    }
+    s = s.replace(/[^0-9.\-]/g, '');
+    var n = parseFloat(s);
+    return isFinite(n) ? n : 0;
+  }
+
   function rawUsdTotal(d) {
     if (!d) return 0;
     if (d.totalAmount != null && d.totalAmount !== '') return num(d.totalAmount);
@@ -284,8 +303,8 @@
     st.id = 'v55DebtsStyle';
     st.textContent = ''
       + '#v36DebtsRoot{direction:rtl;font-family:inherit;max-width:1180px;margin:0 auto;}'
-      + '.v55-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px;box-shadow:0 2px 10px rgba(15,23,42,.04);}'
-      + '.v55-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}'
+      + '.v55-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;box-shadow:0 2px 10px rgba(15,23,42,.04);}'
+      + '.v55-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;}'
       + '.v55-totals{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}'
       + '.v55-pill-usd{background:#ffe4e6;color:#be123c;font-weight:800;padding:7px 14px;border-radius:999px;font-size:14px;}'
       + '.v55-pill-lbp{background:#fef3c7;color:#b45309;font-weight:800;padding:7px 14px;border-radius:999px;font-size:14px;}'
@@ -304,14 +323,18 @@
       + '.v55-sug{position:absolute;top:100%;right:0;left:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.12);z-index:50;max-height:210px;overflow-y:auto;display:none;margin-top:4px;}'
       + '.v55-sug-item{padding:8px 12px;cursor:pointer;display:flex;justify-content:space-between;font-size:13px;border-bottom:1px solid #f1f5f9;}'
       + '.v55-sug-item:hover{background:#eff6ff;}'
-      + '.v55-tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}'
-      + '.v55-tab{border:1px solid #cbd5e1;background:#fff;color:#334155;padding:7px 14px;border-radius:10px;font-weight:800;cursor:pointer;font-size:13px;}'
+      + '.v55-tabs{display:flex;gap:6px;flex-wrap:wrap;}'
+      + '.v55-tab{border:1px solid #cbd5e1;background:#fff;color:#334155;padding:6px 12px;border-radius:10px;font-weight:800;cursor:pointer;font-size:12px;}'
       + '.v55-tab.active-open{background:#e11d48;color:#fff;border-color:#e11d48;}'
       + '.v55-tab.active-paid{background:#15803d;color:#fff;border-color:#15803d;}'
-      + '.v55-toolbar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;}'
-      + '.v55-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}'
+      + '.v55-topbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}'
+      + '.v55-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0;}'
+      + '.v55-search{flex:1;min-width:190px;}'
+      + '.v55-sort{width:auto;min-width:160px;}'
+      + '.v55-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}'
+      + '@media(min-width:1280px){.v55-cards{grid-template-columns:repeat(3,minmax(0,1fr));}}'
       + '@media(max-width:860px){.v55-cards{grid-template-columns:1fr;}}'
-      + '.v55-cust{border:1px solid #fecdd3;background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;}'
+      + '.v55-cust{border:1px solid #fecdd3;background:#fff;border-radius:12px;padding:11px;display:flex;flex-direction:column;gap:7px;}'
       + '.v55-cust.paid-card{border-color:#bbf7d0;background:#f0fdf4;}'
       + '.v55-cust-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;}'
       + '.v55-cust-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}'
@@ -324,12 +347,22 @@
       + '.v55-btn-wa{background:#16a34a;color:#fff;text-decoration:none;display:inline-flex;align-items:center;padding:5px 9px;border-radius:8px;font-size:13px;}'
       + '.v55-btn-edit{background:#dbeafe;color:#1d4ed8;}'
       + '.v55-btn-del{background:#fee2e2;color:#b91c1c;}'
-      + '.v55-item{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fafafa;}'
+      + '.v55-item{border:1px solid #e2e8f0;border-radius:9px;padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;background:#fafafa;}'
       + '.v55-item-lbp{border-right:4px solid #f59e0b;}'
       + '.v55-item-usd{border-right:4px solid #e11d48;}'
       + '.v55-item-paid{border-right:4px solid #16a34a;background:#fff;}'
       + '.v55-modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;z-index:9999;padding:14px;direction:rtl;}'
-      + '.v55-modal{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:460px;max-height:88vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.25);}';
+      + '.v55-modal{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:460px;max-height:88vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.25);}'
+      + '.v55-modal .v55-grid{grid-template-columns:1fr 1fr;gap:8px;}'
+      + '.v55-col-2{grid-column:1/-1;}'
+      + '.v55-modal .v55-form{padding:0;border:none;background:transparent;}'
+      + '.v58-chartbox{border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;margin-top:10px;padding:7px 12px;}'
+      + '.v58-chartbox summary{cursor:pointer;font-size:12px;font-weight:800;color:#0f172a;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;list-style:none;}'
+      + '.v58-chartbox summary::-webkit-details-marker{display:none;}'
+      + '.v58-chartbox summary:before{content:"\\25BE";font-size:11px;color:#64748b;margin-left:2px;transition:transform .15s;display:inline-block;}'
+      + '.v58-chartbox[open] summary:before{transform:rotate(180deg);}'
+      + '.v58-chartwrap{position:relative;height:140px;margin-top:6px;}'
+      + '@media(max-width:600px){.v58-chartwrap{height:120px;}}';
     document.head.appendChild(st);
   }
 
@@ -343,11 +376,9 @@
     if (bLbp) bLbp.className = 'v55-cur-btn' + (formCurrency === 'LBP' ? ' active-lbp' : '');
     if (tot) {
       tot.placeholder = formCurrency === 'LBP' ? '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a (\u0644.\u0644)' : '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a $';
-      tot.step = formCurrency === 'LBP' ? '1000' : '0.01';
     }
     if (paid) {
       paid.placeholder = formCurrency === 'LBP' ? '\u0627\u0644\u0645\u062f\u0641\u0648\u0639 \u0644.\u0644 (0)' : '\u0627\u0644\u0645\u062f\u0641\u0648\u0639 $ (0)';
-      paid.step = formCurrency === 'LBP' ? '1000' : '0.01';
     }
     if (hint) {
       hint.textContent = formCurrency === 'LBP'
@@ -358,95 +389,102 @@
   }
 
   function buildShell(root) {
+    root.innerHTML = ''
+      + '<div class="v55-card">'
+      + '  <div class="v55-head">'
+      + '    <div>'
+      + '      <div style="font-size:18px;font-weight:900;color:#0f172a;">\ud83d\udcd2 \u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646 \u0648\u0627\u0644\u0639\u0631\u0627\u0628\u064a\u0646</div>'
+      + '      <div style="font-size:11px;color:#64748b;">\u0627\u0644\u062f\u0648\u0644\u0627\u0631 \u0644\u062d\u0627\u0644 \u0648\u0627\u0644\u0644\u0628\u0646\u0627\u0646\u064a \u0644\u062d\u0627\u0644 \u2022 \u062d\u0641\u0638 \u062a\u0644\u0642\u0627\u0626\u064a \u0644\u0644\u0623\u0633\u0645\u0627\u0621 \u2022 \u0633\u062c\u0644 \u0643\u0627\u0645\u0644 \u0644\u0644\u062f\u0641\u0639\u0627\u062a</div>'
+      + '    </div>'
+      + '    <div class="v55-totals" id="v55TotalsBar"></div>'
+      + '  </div>'
+      + '  <div class="v55-topbar">'
+      + '    <div class="v55-tabs">'
+      + '      <button type="button" id="v55TabOpen" class="v55-tab">\ud83d\udd34 \u0627\u0644\u062f\u064a\u0648\u0646 \u0627\u0644\u0645\u0641\u062a\u0648\u062d\u0629</button>'
+      + '      <button type="button" id="v55TabPaid" class="v55-tab">\u2705 \u0627\u0644\u0645\u062f\u0641\u0648\u0639\u0629 \u0648\u0627\u0644\u0633\u062c\u0644</button>'
+      + '    </div>'
+      + '    <div class="v55-toolbar">'
+      + '      <input id="v36Search" class="v55-in v55-search" value="' + esc(searchQuery) + '" placeholder="\ud83d\udd0d \u0627\u0628\u062d\u062b \u0628\u0627\u0644\u0627\u0633\u0645 \u0623\u0648 \u0627\u0644\u0647\u0627\u062a\u0641 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646...">'
+      + '      <select id="v36Sort" class="v55-in v55-sort">'
+      + '        <option value="newest"' + (sortBy === 'newest' ? ' selected' : '') + '>\ud83d\udd52 \u0627\u0644\u0623\u062d\u062f\u062b \u0625\u0636\u0627\u0641\u0629\u064b</option>'
+      + '        <option value="oldest"' + (sortBy === 'oldest' ? ' selected' : '') + '>\ud83d\udcc5 \u0627\u0644\u0623\u0642\u062f\u0645 \u0625\u0636\u0627\u0641\u0629\u064b</option>'
+      + '        <option value="desc"' + (sortBy === 'desc' ? ' selected' : '') + '>\u2b07\ufe0f \u0645\u0646 \u0627\u0644\u0623\u0643\u062b\u0631 \u0644\u0644\u0623\u0642\u0644</option>'
+      + '        <option value="asc"' + (sortBy === 'asc' ? ' selected' : '') + '>\u2b06\ufe0f \u0645\u0646 \u0627\u0644\u0623\u0642\u0644 \u0644\u0644\u0623\u0643\u062b\u0631</option>'
+      + '        <option value="name"' + (sortBy === 'name' ? ' selected' : '') + '>\ud83d\udd24 \u062d\u0633\u0628 \u0627\u0644\u0627\u0633\u0645 (\u0623 - \u064a)</option>'
+      + '      </select>'
+      + '      <button type="button" id="v55AddBtn" class="v55-btn-add">+ \u0625\u0636\u0627\u0641\u0629 \u062f\u064a\u0646 / \u0639\u0631\u0628\u0648\u0646</button>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="v55-cards" id="v55Cards"></div>'
+      + '  <details class="v58-chartbox" id="v58ChartBox">'
+      + '    <summary><span>\ud83d\udcca \u0627\u0644\u0631\u0633\u0645 \u0627\u0644\u0628\u064a\u0627\u0646\u064a \u0627\u0644\u064a\u0648\u0645\u064a (\u0622\u062e\u0631 14 \u064a\u0648\u0645)</span><span id="v58ChartSum"></span></summary>'
+      + '    <div class="v58-chartwrap"><canvas id="v58DebtsChart"></canvas></div>'
+      + '  </details>'
+      + '</div>';
+
+    bindShellEvents();
+    renderBodyOnly();
+  }
+
+  function buildAddFormHtml() {
     var contacts = getSavedContacts();
     var opts = '<option value="">\u2014 \u0627\u062e\u062a\u0631 \u0627\u0633\u0645\u0627\u064b \u0645\u062d\u0641\u0648\u0638\u0627\u064b (' + contacts.length + ') \u2014</option>'
       + contacts.map(function(c){
           return '<option value="' + esc(c.name) + '" data-phone="' + esc(c.phone) + '">' + esc(c.name) + (c.phone ? ' (' + esc(c.phone) + ')' : '') + '</option>';
         }).join('');
+    return ''
+      + '<div class="v55-cur-bar">'
+      + '  <div style="font-weight:800;color:#0f172a;font-size:14px;">+ \u0625\u0636\u0627\u0641\u0629 \u062f\u064a\u0646 \u0623\u0648 \u0639\u0631\u0628\u0648\u0646 \u062c\u062f\u064a\u062f</div>'
+      + '  <div class="v55-cur-tog">'
+      + '    <button type="button" id="v36CurUsd" class="v55-cur-btn">$ \u062f\u0648\u0644\u0627\u0631</button>'
+      + '    <button type="button" id="v36CurLbp" class="v55-cur-btn">\u0644.\u0644 \u0644\u0628\u0646\u0627\u0646\u064a</button>'
+      + '  </div>'
+      + '</div>'
+      + '<div class="v55-grid">'
+      + '  <select id="v36Sel" class="v55-in v55-col-2">' + opts + '</select>'
+      + '  <div class="v55-sug-wrap v55-col-2">'
+      + '    <input id="v36Name" class="v55-in" autocomplete="off" placeholder="\u0623\u0648 \u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0632\u0628\u0648\u0646 (\u064a\u0642\u062a\u0631\u062d \u0644\u0643 \u0627\u0644\u0623\u0642\u0631\u0628 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b)...">'
+      + '    <div id="v36NameSug" class="v55-sug"></div>'
+      + '  </div>'
+      + '  <input id="v36Phone" class="v55-in" inputmode="tel" placeholder="\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)">'
+      + '  <select id="v36Type" class="v55-in">'
+      + '    <option value="debt">\u062f\u064a\u0646 / \u062d\u0633\u0627\u0628 \u0645\u0641\u062a\u0648\u062d</option>'
+      + '    <option value="deposit">\u0639\u0631\u0628\u0648\u0646 / \u062f\u0641\u0639\u0629 \u0645\u0633\u0628\u0642\u0629</option>'
+      + '  </select>'
+      + '  <input id="v36Title" class="v55-in v55-col-2" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a: \u0644\u0627\u0628\u062a\u0648\u0628\u060c \u0634\u0627\u0634\u0629...)">'
+      + '  <input id="v36Note" class="v55-in v55-col-2" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)...">'
+      + '  <input id="v36Total" type="text" inputmode="decimal" autocomplete="off" class="v55-in" placeholder="\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a $">'
+      + '  <input id="v36Paid" type="text" inputmode="decimal" autocomplete="off" class="v55-in" placeholder="\u0627\u0644\u0645\u062f\u0641\u0648\u0639 (0)">'
+      + '  <input id="v36Due" type="date" class="v55-in">'
+      + '  <button type="submit" class="v55-btn-add">+ \u062a\u0633\u062c\u064a\u0644 \u0641\u064a \u0627\u0644\u062f\u0641\u062a\u0631</button>'
+      + '</div>'
+      + '<div id="v36CurHint" class="v55-col-2" style="font-size:12px;margin-top:8px;font-weight:700;"></div>';
+  }
 
-    root.innerHTML = ''
-      + '<div class="v55-card">'
-      + '  <div class="v55-head">'
-      + '    <div>'
-      + '      <div style="font-size:20px;font-weight:900;color:#0f172a;">\ud83d\udcd2 \u062f\u0641\u062a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646 \u0648\u0627\u0644\u0639\u0631\u0627\u0628\u064a\u0646</div>'
-      + '      <div style="font-size:12px;color:#64748b;">\u0627\u0644\u062f\u0648\u0644\u0627\u0631 \u0644\u062d\u0627\u0644 \u0648\u0627\u0644\u0644\u0628\u0646\u0627\u0646\u064a \u0644\u062d\u0627\u0644 \u2022 \u062d\u0641\u0638 \u062a\u0644\u0642\u0627\u0626\u064a \u0644\u0644\u0623\u0633\u0645\u0627\u0621 \u2022 \u0633\u062c\u0644 \u0643\u0627\u0645\u0644 \u0644\u0644\u062f\u0641\u0639\u0627\u062a</div>'
-      + '    </div>'
-      + '    <div class="v55-totals" id="v55TotalsBar"></div>'
+  function openAddModal() {
+    closeModal();
+    formCurrency = 'USD';
+    var bg = document.createElement('div');
+    bg.id = 'v55ModalBg';
+    bg.className = 'v55-modal-bg';
+    bg.innerHTML = ''
+      + '<div class="v55-modal">'
+      + '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">'
+      + '    <strong style="font-size:16px;">\ud83d\udcd2 \u0625\u0636\u0627\u0641\u0629 \u062f\u064a\u0646 \u0623\u0648 \u0639\u0631\u0628\u0648\u0646</strong>'
+      + '    <button type="button" id="v55MClose" style="border:none;background:none;font-size:20px;cursor:pointer;">\u00d7</button>'
       + '  </div>'
-      + '  <form class="v55-form" id="v36AddForm" novalidate>'
-      + '    <div class="v55-cur-bar">'
-      + '      <div style="font-weight:800;color:#0f172a;font-size:14px;">+ \u0625\u0636\u0627\u0641\u0629 \u062f\u064a\u0646 \u0623\u0648 \u0639\u0631\u0628\u0648\u0646 \u062c\u062f\u064a\u062f</div>'
-      + '      <div class="v55-cur-tog">'
-      + '        <button type="button" id="v36CurUsd" class="v55-cur-btn">$ \u062f\u0648\u0644\u0627\u0631</button>'
-      + '        <button type="button" id="v36CurLbp" class="v55-cur-btn">\u0644.\u0644 \u0644\u0628\u0646\u0627\u0646\u064a</button>'
-      + '      </div>'
-      + '    </div>'
-      + '    <div class="v55-grid">'
-      + '      <select id="v36Sel" class="v55-in">' + opts + '</select>'
-      + '      <div class="v55-sug-wrap">'
-      + '        <input id="v36Name" class="v55-in" autocomplete="off" placeholder="\u0623\u0648 \u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0632\u0628\u0648\u0646 (\u064a\u0642\u062a\u0631\u062d \u0644\u0643 \u0627\u0644\u0623\u0642\u0631\u0628 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b)...">'
-      + '        <div id="v36NameSug" class="v55-sug"></div>'
-      + '      </div>'
-      + '      <input id="v36Phone" class="v55-in" placeholder="\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a - \u0644\u0644\u0648\u0627\u062a\u0633\u0627\u0628)">'
-      + '      <select id="v36Type" class="v55-in">'
-      + '        <option value="debt">\u062f\u064a\u0646 / \u062d\u0633\u0627\u0628 \u0645\u0641\u062a\u0648\u062d</option>'
-      + '        <option value="deposit">\u0639\u0631\u0628\u0648\u0646 / \u062f\u0641\u0639\u0629 \u0645\u0633\u0628\u0642\u0629</option>'
-      + '      </select>'
-      + '      <input id="v36Title" class="v55-in" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a: \u0644\u0627\u0628\u062a\u0648\u0628\u060c \u0634\u0627\u0634\u0629...)">'
-      + '      <input id="v36Note" class="v55-in" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)...">'
-      + '      <input id="v36Total" type="number" min="0" step="0.01" class="v55-in" placeholder="\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a $">'
-      + '      <input id="v36Paid" type="number" min="0" step="0.01" class="v55-in" value="" placeholder="\u0627\u0644\u0645\u062f\u0641\u0648\u0639 (0)">'
-      + '      <div style="display:flex;gap:8px;">'
-      + '        <input id="v36Due" type="date" class="v55-in" style="flex:1;">'
-      + '        <button type="submit" class="v55-btn-add">+ \u062a\u0633\u062c\u064a\u0644 \u0641\u064a \u0627\u0644\u062f\u0641\u062a\u0631</button>'
-      + '      </div>'
-      + '    </div>'
-      + '    <div id="v36CurHint" style="font-size:12px;margin-top:8px;font-weight:700;"></div>'
-      + '  </form>'
-      + '  <div class="v55-tabs">'
-      + '    <button type="button" id="v55TabOpen" class="v55-tab">\ud83d\udd34 \u0627\u0644\u062f\u064a\u0648\u0646 \u0627\u0644\u0645\u0641\u062a\u0648\u062d\u0629</button>'
-      + '    <button type="button" id="v55TabPaid" class="v55-tab">\u2705 \u0627\u0644\u0645\u062f\u0641\u0648\u0639\u0629 \u0648\u0627\u0644\u0633\u062c\u0644</button>'
-      + '  </div>'
-      + '  <div class="v55-toolbar">'
-      + '    <input id="v36Search" class="v55-in" style="flex:1;min-width:220px;" value="' + esc(searchQuery) + '" placeholder="\ud83d\udd0d \u0627\u0628\u062d\u062b \u0628\u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646 \u0623\u0648 \u0627\u0644\u0647\u0627\u062a\u0641 \u0623\u0648 \u0627\u0644\u0628\u064a\u0627\u0646...">'
-      + '    <select id="v36Sort" class="v55-in" style="width:auto;min-width:190px;">'
-      + '      <option value="newest"' + (sortBy === 'newest' ? ' selected' : '') + '>\ud83d\udd52 \u0627\u0644\u0623\u062d\u062f\u062b \u0625\u0636\u0627\u0641\u0629\u064b</option>'
-      + '      <option value="oldest"' + (sortBy === 'oldest' ? ' selected' : '') + '>\ud83d\udcc5 \u0627\u0644\u0623\u0642\u062f\u0645 \u0625\u0636\u0627\u0641\u0629\u064b</option>'
-      + '      <option value="desc"' + (sortBy === 'desc' ? ' selected' : '') + '>\u2b07\ufe0f \u0645\u0646 \u0627\u0644\u0623\u0643\u062b\u0631 \u0644\u0644\u0623\u0642\u0644</option>'
-      + '      <option value="asc"' + (sortBy === 'asc' ? ' selected' : '') + '>\u2b06\ufe0f \u0645\u0646 \u0627\u0644\u0623\u0642\u0644 \u0644\u0644\u0623\u0643\u062b\u0631</option>'
-      + '      <option value="name"' + (sortBy === 'name' ? ' selected' : '') + '>\ud83d\udd24 \u062d\u0633\u0628 \u0627\u0644\u0627\u0633\u0645 (\u0623 - \u064a)</option>'
-      + '    </select>'
-      + '  </div>'
-      + '  <div id="v58ChartBox" style="margin-bottom:14px;padding:12px;border:1px solid #e2e8f0;border-radius:14px;background:#f8fafc;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;"><strong style="font-size:13px;color:#0f172a;">\ud83d\udcca \u0627\u0644\u0631\u0633\u0645 \u0627\u0644\u0628\u064a\u0627\u0646\u064a \u0627\u0644\u064a\u0648\u0645\u064a: \u0627\u0644\u062f\u064a\u0648\u0646 \u0627\u0644\u0645\u0633\u062c\u0644\u0629 \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u062f\u0641\u0639\u0627\u062a (\u0622\u062e\u0631 14 \u064a\u0648\u0645)</strong><span id="v58ChartSum" style="font-size:12px;font-weight:700;color:#475569;"></span></div><div style="height:190px;position:relative;"><canvas id="v58DebtsChart"></canvas></div></div><div class="v55-cards" id="v55Cards"></div>'
+      + '  <form id="v36AddForm" class="v55-form" novalidate>' + buildAddFormHtml() + '</form>'
       + '</div>';
+    document.body.appendChild(bg);
+    document.getElementById('v55MClose').onclick = closeModal;
+    bg.onclick = function(e){ if (e.target === bg) closeModal(); };
 
     updateFormCurrencyUI();
-    bindShellEvents();
-    renderBodyOnly();
-  }
 
-  function refreshSavedDropdown() {
-    var sel = document.getElementById('v36Sel');
-    if (!sel) return;
-    var curVal = sel.value;
-    var contacts = getSavedContacts();
-    sel.innerHTML = '<option value="">\u2014 \u0627\u062e\u062a\u0631 \u0627\u0633\u0645\u0627\u064b \u0645\u062d\u0641\u0648\u0638\u0627\u064b (' + contacts.length + ') \u2014</option>'
-      + contacts.map(function(c){
-          return '<option value="' + esc(c.name) + '" data-phone="' + esc(c.phone) + '">' + esc(c.name) + (c.phone ? ' (' + esc(c.phone) + ')' : '') + '</option>';
-        }).join('');
-    if (curVal) sel.value = curVal;
-  }
-
-  function bindShellEvents() {
     var bUsd = document.getElementById('v36CurUsd');
     var bLbp = document.getElementById('v36CurLbp');
     if (bUsd) bUsd.onclick = function(){ formCurrency = 'USD'; updateFormCurrencyUI(); };
     if (bLbp) bLbp.onclick = function(){ formCurrency = 'LBP'; updateFormCurrencyUI(); };
-
-    var tOpen = document.getElementById('v55TabOpen');
-    var tPaid = document.getElementById('v55TabPaid');
-    if (tOpen) tOpen.onclick = function(){ activeTab = 'open'; renderBodyOnly(); };
-    if (tPaid) tPaid.onclick = function(){ activeTab = 'paid'; renderBodyOnly(); };
 
     var sel = document.getElementById('v36Sel');
     var nameIn = document.getElementById('v36Name');
@@ -495,27 +533,19 @@
       nameIn.onblur = function(){ setTimeout(function(){ sugBox.style.display = 'none'; }, 160); };
     }
 
-    var searchIn = document.getElementById('v36Search');
-    if (searchIn) searchIn.oninput = function(){
-      searchQuery = searchIn.value;
-      renderBodyOnly();
-    };
-
-    var sortSel = document.getElementById('v36Sort');
-    if (sortSel) sortSel.onchange = function(){
-      sortBy = sortSel.value;
-      localStorage.setItem('rinawi_debts_sort', sortBy);
-      renderBodyOnly();
-    };
-
     var form = document.getElementById('v36AddForm');
     if (form) form.onsubmit = function(ev){
       ev.preventDefault();
       var cname = (nameIn.value || sel.value || '').trim();
-      var totalVal = Number(document.getElementById('v36Total').value || 0);
-      var paidVal = Number(document.getElementById('v36Paid').value || 0);
+      var totalVal = parseAmt(document.getElementById('v36Total').value);
+      var paidVal = parseAmt(document.getElementById('v36Paid').value);
       if (!cname) { alert('\u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646 \u0623\u0648 \u0627\u062e\u062a\u0631\u0647 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629.'); return; }
-      if (!(totalVal > 0)) { alert('\u0623\u062f\u062e\u0644 \u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a.'); return; }
+      if (!(totalVal > 0)) {
+        document.getElementById('v36Total').focus();
+        alert('\u0623\u062f\u062e\u0644 \u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645 (\u0645\u062b\u0627\u0644: 1500000).');
+        return;
+      }
+      if (paidVal > totalVal) paidVal = totalVal;
       var type = document.getElementById('v36Type').value || 'debt';
       var title = (document.getElementById('v36Title').value || '').trim()
         || (type === 'deposit' ? '\u0639\u0631\u0628\u0648\u0646' : '\u062f\u064a\u0646 \u0639\u0627\u0645');
@@ -544,27 +574,60 @@
       var btn = form.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
       apiReq('/api/admin/debts', 'POST', payload).then(function(){
-        if (sel) sel.value = ''; nameIn.value = ''; phoneIn.value = ''; document.getElementById('v36Title').value = '';
-        document.getElementById('v36Note').value = '';
-        document.getElementById('v36Total').value = '';
-        document.getElementById('v36Paid').value = '';
-        document.getElementById('v36Due').value = '';
+        closeModal();
         activeTab = 'open';
         return reloadState();
-      }).then(function(){
-        refreshSavedDropdown();
       }).catch(function(err){
         alert(err.message || 'Error');
-      }).finally(function(){
         if (btn) btn.disabled = false;
       });
     };
+
+    setTimeout(function(){ if (nameIn) nameIn.focus(); }, 80);
+  }
+
+  function refreshSavedDropdown() {
+    var sel = document.getElementById('v36Sel');
+    if (!sel) return;
+    var curVal = sel.value;
+    var contacts = getSavedContacts();
+    sel.innerHTML = '<option value="">\u2014 \u0627\u062e\u062a\u0631 \u0627\u0633\u0645\u0627\u064b \u0645\u062d\u0641\u0648\u0638\u0627\u064b (' + contacts.length + ') \u2014</option>'
+      + contacts.map(function(c){
+          return '<option value="' + esc(c.name) + '" data-phone="' + esc(c.phone) + '">' + esc(c.name) + (c.phone ? ' (' + esc(c.phone) + ')' : '') + '</option>';
+        }).join('');
+    if (curVal) sel.value = curVal;
+  }
+
+  function bindShellEvents() {
+    var tOpen = document.getElementById('v55TabOpen');
+    var tPaid = document.getElementById('v55TabPaid');
+    if (tOpen) tOpen.onclick = function(){ activeTab = 'open'; renderBodyOnly(); };
+    if (tPaid) tPaid.onclick = function(){ activeTab = 'paid'; renderBodyOnly(); };
+
+    var searchIn = document.getElementById('v36Search');
+    if (searchIn) searchIn.oninput = function(){
+      searchQuery = searchIn.value;
+      renderBodyOnly();
+    };
+
+    var sortSel = document.getElementById('v36Sort');
+    if (sortSel) sortSel.onchange = function(){
+      sortBy = sortSel.value;
+      localStorage.setItem('rinawi_debts_sort', sortBy);
+      renderBodyOnly();
+    };
+
+    var addBtn = document.getElementById('v55AddBtn');
+    if (addBtn) addBtn.onclick = openAddModal;
+
+    var chartBox = document.getElementById('v58ChartBox');
+    if (chartBox) chartBox.ontoggle = function(){ renderBodyOnly(); };
   }
 
   function renderBodyOnly() {
     try {
       var cEl = document.getElementById('v58DebtsChart');
-      if (cEl && window.Chart) {
+      if (cEl && STATE) {
         var days = [], dMap = {}, pMap = {};
         for (var di = 13; di >= 0; di--) {
           var dt = new Date(Date.now() - di * 86400000).toISOString().slice(0, 10);
@@ -586,18 +649,20 @@
           var td = dArr.reduce(function(a,b){return a+b;},0), tp = pArr.reduce(function(a,b){return a+b;},0);
           sumEl.textContent = '\u062a\u0633\u062c\u064a\u0644: $' + td.toFixed(2) + ' \u2022 \u062f\u0641\u0639\u0627\u062a: $' + tp.toFixed(2) + ' \u2022 \u0627\u0644\u0641\u0631\u0642: $' + (td - tp).toFixed(2);
         }
-        if (window.__v58DebtChartInst) window.__v58DebtChartInst.destroy();
-        window.__v58DebtChartInst = new window.Chart(cEl, {
-          data: {
-            labels: days.map(function(k){ return k.slice(5); }),
-            datasets: [
-              { type: 'bar', label: '\u062f\u064a\u0648\u0646 \u062c\u062f\u064a\u062f\u0629 ($)', data: dArr, backgroundColor: 'rgba(225,29,72,0.8)', borderRadius: 4 },
-              { type: 'bar', label: '\u062f\u0641\u0639\u0627\u062a \u0645\u062d\u0635\u0644\u0629 ($)', data: pArr, backgroundColor: 'rgba(22,163,74,0.8)', borderRadius: 4 },
-              { type: 'line', label: '\u0627\u0644\u0641\u0631\u0642 \u0627\u0644\u064a\u0648\u0645\u064a ($)', data: netArr, borderColor: '#2563eb', tension: 0.3, pointRadius: 3 }
-            ]
-          },
-          options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
-        });
+        if (window.__v58DebtChartInst) { window.__v58DebtChartInst.destroy(); window.__v58DebtChartInst = null; }
+        if (cEl.offsetWidth > 0 && window.Chart) {
+          window.__v58DebtChartInst = new window.Chart(cEl, {
+            data: {
+              labels: days.map(function(k){ return k.slice(5); }),
+              datasets: [
+                { type: 'bar', label: '\u062f\u064a\u0648\u0646 \u062c\u062f\u064a\u062f\u0629 ($)', data: dArr, backgroundColor: 'rgba(225,29,72,0.8)', borderRadius: 4 },
+                { type: 'bar', label: '\u062f\u0641\u0639\u0627\u062a \u0645\u062d\u0635\u0644\u0629 ($)', data: pArr, backgroundColor: 'rgba(22,163,74,0.8)', borderRadius: 4 },
+                { type: 'line', label: '\u0627\u0644\u0641\u0631\u0642 \u0627\u0644\u064a\u0648\u0645\u064a ($)', data: netArr, borderColor: '#2563eb', tension: 0.3, pointRadius: 3 }
+              ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { y: { beginAtZero: true } } }
+          });
+        }
       }
     } catch(e){}
     var totalsBar = document.getElementById('v55TotalsBar');
@@ -812,7 +877,7 @@
       + '    <button type="button" id="v55PCurLbp" class="v55-cur-btn">\u0644.\u0644 \u0644\u0628\u0646\u0627\u0646\u064a</button>'
       + '  </div>'
       + '  <div style="display:flex;flex-direction:column;gap:10px;">'
-      + '    <input id="v55PAmt" type="number" min="0" step="0.01" class="v55-in" placeholder="\u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629">'
+      + '    <input id="v55PAmt" type="text" inputmode="decimal" autocomplete="off" class="v55-in" placeholder="\u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629">'
       + '    <input id="v55PNote" class="v55-in" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)...">'
       + '    <button type="button" id="v55PSave" class="v55-btn-add" style="background:#15803d;">\u2705 \u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062f\u0641\u0639\u0629</button>'
       + '  </div>'
@@ -823,7 +888,6 @@
       document.getElementById('v55PCurUsd').className = 'v55-cur-btn' + (payCur === 'USD' ? ' active-usd' : '');
       document.getElementById('v55PCurLbp').className = 'v55-cur-btn' + (payCur === 'LBP' ? ' active-lbp' : '');
       var a = document.getElementById('v55PAmt');
-      a.step = payCur === 'LBP' ? '1000' : '0.01';
       a.placeholder = payCur === 'LBP' ? '\u0627\u0644\u0645\u0628\u0644\u063a \u0628\u0627\u0644\u0644\u064a\u0631\u0629 (\u0644.\u0644)' : '\u0627\u0644\u0645\u0628\u0644\u063a \u0628\u0627\u0644\u062f\u0648\u0644\u0627\u0631 ($)';
     }
     updPayCur();
@@ -833,8 +897,8 @@
     bg.onclick = function(e){ if (e.target === bg) closeModal(); };
 
     document.getElementById('v55PSave').onclick = function(){
-      var amt = Number(document.getElementById('v55PAmt').value || 0);
-      if (!(amt > 0)) { alert('\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629.'); return; }
+      var amt = parseAmt(document.getElementById('v55PAmt').value);
+      if (!(amt > 0)) { alert('\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629 \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645.'); return; }
       var note = (document.getElementById('v55PNote').value || '').trim();
       var rate = getRate();
       var saveBtn = document.getElementById('v55PSave');
@@ -897,8 +961,8 @@
       + '    <input id="v55ETitle" class="v55-in" value="' + esc(d.title || '') + '" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646">'
       + '    <input id="v55ENote" class="v55-in" value="' + esc(debtNotes(d)) + '" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629">'
       + '    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
-      + '      <div><div style="font-size:11px;color:#64748b;margin-bottom:3px;">\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a</div><input id="v55ETotal" type="number" min="0" step="0.01" class="v55-in" value="' + esc(debtTotal(d)) + '"></div>'
-      + '      <div><div style="font-size:11px;color:#64748b;margin-bottom:3px;">\u0627\u0644\u0645\u062f\u0641\u0648\u0639</div><input id="v55EPaid" type="number" min="0" step="0.01" class="v55-in" value="' + esc(debtPaid(d)) + '"></div>'
+      + '      <div><div style="font-size:11px;color:#64748b;margin-bottom:3px;">\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a</div><input id="v55ETotal" type="text" inputmode="decimal" autocomplete="off" class="v55-in" value="' + esc(debtTotal(d)) + '"></div>'
+      + '      <div><div style="font-size:11px;color:#64748b;margin-bottom:3px;">\u0627\u0644\u0645\u062f\u0641\u0648\u0639</div><input id="v55EPaid" type="text" inputmode="decimal" autocomplete="off" class="v55-in" value="' + esc(debtPaid(d)) + '"></div>'
       + '    </div>'
       + '    <input id="v55EDue" type="date" class="v55-in" value="' + esc(d.dueDate || '') + '">'
       + '    <button type="button" id="v55ESave" class="v55-btn-add" style="background:#2563eb;">\ud83d\udcbe \u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644\u0627\u062a</button>'
@@ -909,8 +973,6 @@
     function updECur() {
       document.getElementById('v55ECurUsd').className = 'v55-cur-btn' + (editCur === 'USD' ? ' active-usd' : '');
       document.getElementById('v55ECurLbp').className = 'v55-cur-btn' + (editCur === 'LBP' ? ' active-lbp' : '');
-      document.getElementById('v55ETotal').step = editCur === 'LBP' ? '1000' : '0.01';
-      document.getElementById('v55EPaid').step = editCur === 'LBP' ? '1000' : '0.01';
     }
     updECur();
     document.getElementById('v55ECurUsd').onclick = function(){ editCur = 'USD'; updECur(); };
@@ -919,8 +981,10 @@
     bg.onclick = function(e){ if (e.target === bg) closeModal(); };
 
     document.getElementById('v55ESave').onclick = function(){
-      var tot = Number(document.getElementById('v55ETotal').value || 0);
-      var pd = Number(document.getElementById('v55EPaid').value || 0);
+      var tot = parseAmt(document.getElementById('v55ETotal').value);
+      var pd = parseAmt(document.getElementById('v55EPaid').value);
+      if (!(tot > 0)) { alert('\u0623\u062f\u062e\u0644 \u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645.'); return; }
+      if (pd > tot) pd = tot;
       var rate = getRate();
       var nt = (document.getElementById('v55ENote').value || '').trim();
       var payload = {
