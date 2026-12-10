@@ -1722,7 +1722,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           return json({ ok: true, ...res });
         }
 
-            if (request.method === 'POST' && path === '/api/admin/v124-invoice-debt-wa') {
+            if (request.method === 'POST' && path === '/api/admin/v125-invoice-debt-wa') {
       const b121 = await request.json().catch(() => ({}));
       const p121 = String(b121.customerPhone || '').replace(/\D/g, '');
       if (p121 && env.WASENDER_TOKEN) {
@@ -1736,7 +1736,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
       }
       return json({ ok: true });
     }
-        if (request.method === 'POST' && path === '/api/admin/v124-debt-pay-wa') {
+        if (request.method === 'POST' && path === '/api/admin/v125-debt-pay-wa') {
       const b122 = await request.json().catch(() => ({}));
       const p122 = String(b122.customerPhone || '').replace(/\D/g, '');
       if (p122 && env.WASENDER_TOKEN) {
@@ -1754,7 +1754,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
       }
       return json({ ok: true });
     }
-        if (request.method === 'POST' && path === '/api/admin/v124-sub-remind-wa') {
+        if (request.method === 'POST' && path === '/api/admin/v125-sub-remind-wa') {
       const b124 = await request.json().catch(() => ({}));
       const p124 = String(b124.customerPhone || '').replace(/\D/g, '');
       if (p124 && env.WASENDER_TOKEN) {
