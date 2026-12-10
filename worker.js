@@ -1722,7 +1722,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           return json({ ok: true, ...res });
         }
 
-            if (request.method === 'POST' && path === '/api/admin/v121-invoice-debt-wa') {
+            if (request.method === 'POST' && path === '/api/admin/v122-invoice-debt-wa') {
       const b121 = await request.json().catch(() => ({}));
       const p121 = String(b121.customerPhone || '').replace(/\D/g, '');
       if (p121 && env.WASENDER_TOKEN) {
@@ -1732,6 +1732,24 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + env.WASENDER_TOKEN, 'Content-Type': 'application/json' },
           body: JSON.stringify({ to: to121, text: msg121 })
+        }).catch(() => {});
+      }
+      return json({ ok: true });
+    }
+        if (request.method === 'POST' && path === '/api/admin/v122-debt-pay-wa') {
+      const b122 = await request.json().catch(() => ({}));
+      const p122 = String(b122.customerPhone || '').replace(/\D/g, '');
+      if (p122 && env.WASENDER_TOKEN) {
+        const to122 = p122.startsWith('961') ? p122 : '961' + p122.replace(/^0+/, '');
+        const paid122 = Number(b122.paidAmount || 0).toFixed(2);
+        const rem122 = Number(b122.remainingTotal || 0);
+        const msg122 = rem122 <= 0.01
+          ? `✅ *إشعار تسديد دين — ريناوي تك*\nمرحباً ${b122.customerName || ''}\nتم استلام دفعة بقيمة *${paid122}*.\n🎉 *تم تسديد كامل حسابك ولم يعد عليك أي دين.*`
+          : `💵 *إشعار دفعة على الحساب — ريناوي تك*\nمرحباً ${b122.customerName || ''}\nتم استلام دفعة بقيمة *${paid122}*.\n📌 *المتبقي عليك حالياً:* ${rem122.toFixed(2)}`;
+        await fetch('https://www.wasenderapi.com/api/send-message', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + env.WASENDER_TOKEN, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: to122, text: msg122 })
         }).catch(() => {});
       }
       return json({ ok: true });
