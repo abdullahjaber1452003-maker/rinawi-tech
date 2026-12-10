@@ -1,6 +1,36 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<!-- RINAWI_HEAD_NOCACHE_START -->
+<script>
+(function(){
+  var CUR = 'v113';
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
+        reg.update().catch(function(){});
+      }).catch(function(){});
+    }
+    fetch('./version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(async function(v){
+        if (!v || !v.version) return;
+        if (v.version !== CUR) {
+          if ('caches' in window) {
+            var ks = await caches.keys();
+            await Promise.all(ks.map(function(k){ return caches.delete(k); }));
+          }
+          var key = 'rinawi_bust_' + v.version;
+          if (!sessionStorage.getItem(key)) {
+            sessionStorage.setItem(key, '1');
+            location.replace(location.pathname + '?v=' + encodeURIComponent(v.version));
+          }
+        }
+      }).catch(function(){});
+  } catch(e){}
+})();
+</script>
+<!-- RINAWI_HEAD_NOCACHE_END -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>نقطة الكاشير | Rinawi Tech</title>
@@ -442,7 +472,7 @@
       <div class="text-[11px] font-black text-slate-700">أقسام وأعطال إضافية لنفس الجهاز (اختياري):</div>
       <div id="v89CatChips" class="flex flex-wrap gap-1.5">
         ${['شاشات','بطاريات','شحن ومداخل','سوفتوير','لابتوب','أخرى'].map(c =>
-          `<button type="button" data-v112-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
+          `<button type="button" data-v113-cat="${c}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 bg-white text-slate-700 hover:bg-blue-50">${c}</button>`
         ).join('')}
       </div>
       <div class="flex gap-1.5 items-center">
@@ -465,9 +495,9 @@
     `;
     addBtn.parentElement.insertBefore(box, addBtn);
 
-    box.querySelectorAll('[data-v112-cat]').forEach(ch => {
+    box.querySelectorAll('[data-v113-cat]').forEach(ch => {
       ch.addEventListener('click', () => {
-        const c = ch.getAttribute('data-v112-cat');
+        const c = ch.getAttribute('data-v113-cat');
         const idx = window.__v89PendingRepairCats.indexOf(c);
         if (idx >= 0) {
           window.__v89PendingRepairCats.splice(idx, 1);
@@ -531,12 +561,12 @@
           <span class="font-bold text-slate-800">${it.name}</span>
           <div class="flex items-center gap-2">
             <span class="font-num font-bold text-emerald-700">$${Number(it.price).toFixed(2)}</span>
-            <button type="button" data-v112-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
+            <button type="button" data-v113-rm-inv="${idx}" class="text-rose-600 font-black">✕</button>
           </div>
         </div>`
       ).join('');
-      listEl.querySelectorAll('[data-v112-rm-inv]').forEach(b => {
-        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v112-rm-inv')), 1); syncInvTotals(); };
+      listEl.querySelectorAll('[data-v113-rm-inv]').forEach(b => {
+        b.onclick = () => { window.__v89InvoiceItems.splice(Number(b.getAttribute('data-v113-rm-inv')), 1); syncInvTotals(); };
       });
       if (window.__v89InvoiceItems.length > 0) {
         const sum = window.__v89InvoiceItems.reduce((s, x) => s + Number(x.price || 0), 0);
@@ -616,7 +646,7 @@
     document.querySelectorAll('button').forEach(btn => {
       if (!btn.textContent.includes('تسليم + كاش باك')) return;
       const card = btn.closest('.rounded-xl, .rounded-2xl, div[class*="border"]');
-      if (!card || card.querySelector('.v112-repair-profit-badge')) return;
+      if (!card || card.querySelector('.v113-repair-profit-badge')) return;
       const txt = card.textContent || '';
       const rep = reps.find(r => r.deviceName && txt.includes(r.deviceName) && (!r.customerName || txt.includes(r.customerName)));
       if (!rep) return;
@@ -626,7 +656,7 @@
       if (pc > 0 || dc > 0) {
         const profit = price - pc - dc;
         const badge = document.createElement('div');
-        badge.className = 'v112-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
+        badge.className = 'v113-repair-profit-badge mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 flex flex-wrap gap-2';
         badge.innerHTML = `<span>🔒 قطعة: <b class="font-num">$${pc.toFixed(2)}</b></span><span>🚚 ديليفري: <b class="font-num">$${dc.toFixed(2)}</b></span><span class="text-emerald-700">📈 صافي الربح: <b class="font-num">$${profit.toFixed(2)}</b></span>`;
         card.appendChild(badge);
       }
@@ -645,5 +675,274 @@
   setTimeout(enhanceAdminUI, 300);
 })();
 </script>
+<!-- RINAWI_V113_START -->
+<style>
+#v113CashierQuickBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.v113-qbtn {
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.v113-qbtn:hover { background: #eff6ff; border-color: #3b82f6; }
+</style>
+<script>
+(function(){
+  if (window.__rinawiV113Loaded) return;
+  window.__rinawiV113Loaded = true;
+
+  function normPhone(p) {
+    var d = String(p || '').replace(/\D/g, '');
+    return d.length > 8 ? d.slice(-8) : d;
+  }
+  function normName(n) { return String(n || '').trim().toLowerCase(); }
+  function isUshareText(t) { return /ushare|يوشير|يو\s*شير|1323/i.test(String(t || '')); }
+  function todayISO() { return new Date().toISOString().slice(0, 10); }
+  function addDaysISO(days) {
+    var d = new Date(); d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + Number(days || 30));
+    return d.toISOString().slice(0, 10);
+  }
+  function daysRemaining(sub) {
+    if (!sub) return 0;
+    if (typeof sub.daysLeft === 'number') return sub.daysLeft;
+    var end = sub.endDate || sub.expiresAt || sub.expiryDate;
+    if (!end) return 0;
+    var now = new Date(); now.setHours(0,0,0,0);
+    var e = new Date(end); e.setHours(0,0,0,0);
+    return Math.floor((e - now) / 86400000);
+  }
+  function getUshareList() {
+    var s = window.__rinawiState || window.state || {};
+    var arr = s.ushare || s.subscriptions || s.ushareSubscriptions || [];
+    return Array.isArray(arr) ? arr : [];
+  }
+  function findActiveUshare(custId, custPhone, custName) {
+    var list = getUshareList();
+    var np = normPhone(custPhone), nn = normName(custName);
+    for (var i = 0; i < list.length; i++) {
+      var sub = list[i];
+      if (!sub || sub.cancelled || sub.active === false) continue;
+      if (daysRemaining(sub) <= 0) continue;
+      if (custId && sub.customerId && String(sub.customerId) === String(custId)) return sub;
+      if (np && normPhone(sub.customerPhone || sub.phone) === np) return sub;
+      if (nn && normName(sub.customerName || sub.name) === nn) return sub;
+    }
+    return null;
+  }
+  function extractCustomerFromDOM() {
+    var custId = '', custName = '', custPhone = '';
+    var selects = document.querySelectorAll('select');
+    for (var i = 0; i < selects.length; i++) {
+      var sel = selects[i];
+      if (!sel.offsetParent || !sel.value) continue;
+      var opt = sel.options[sel.selectedIndex];
+      var txt = opt ? (opt.textContent || '') : '';
+      if (/\d{7,12}/.test(txt) || /CUST-/i.test(txt) || /زبون/i.test(sel.id + sel.name)) {
+        custId = sel.value;
+        var pm = txt.match(/(\d{7,12})/);
+        if (pm) custPhone = pm[1];
+        custName = txt.replace(/\(.*?\)/g, '').replace(/\d{7,12}/g, '').replace(/[•\-|]/g, ' ').trim();
+        break;
+      }
+    }
+    var nameInp = document.querySelector('input[placeholder*="اسم الزبون"]');
+    var phoneInp = document.querySelector('input[placeholder*="الهاتف"], input[placeholder*="الرقم"]');
+    if (nameInp && nameInp.offsetParent && nameInp.value.trim()) custName = nameInp.value.trim();
+    if (phoneInp && phoneInp.offsetParent && phoneInp.value.trim()) custPhone = phoneInp.value.trim();
+    return { customerId: custId, customerName: custName, customerPhone: custPhone };
+  }
+  function showUshareWarning(sub, onConfirmReplace) {
+    var old = document.getElementById('v113UshareWarnModal');
+    if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.id = 'v113UshareWarnModal';
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:inherit;';
+    var rem = daysRemaining(sub);
+    var plan = sub.plan || sub.packageName || sub.service || 'Ushare';
+    var end = sub.endDate || sub.expiresAt || '';
+    wrap.innerHTML =
+      '<div style="background:#fff;border-radius:16px;max-width:440px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.25);border:2px solid #ef4444;">' +
+        '<div style="font-size:18px;font-weight:800;color:#b91c1c;margin-bottom:8px;">⚠️ تنبيه: يوجد اشتراك Ushare شغال</div>' +
+        '<div style="font-size:14px;color:#334155;line-height:1.7;margin-bottom:14px;">' +
+          'هذا الزبون (<b>' + (sub.customerName || sub.name || 'الزبون') + '</b>) لديه خدمة Ushare مفعّلة حالياً:<br>' +
+          '• الباقة: <b>' + plan + '</b><br>' +
+          '• متبقي: <b>' + rem + ' يوم</b>' + (end ? ' (ينتهي: <b>' + end + '</b>)' : '') + '<br><br>' +
+          'لا يمكن تفعيل خدمة ثانية فوقها. يجب إلغاء الخدمة القديمة أولاً.' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">' +
+          '<button id="v113WarnCancel" style="padding:9px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-weight:700;cursor:pointer;">إغلاق</button>' +
+          '<button id="v113WarnReplace" style="padding:9px 14px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إلغاء الخدمة القديمة والمتابعة</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.getElementById('v113WarnCancel').onclick = function(){ wrap.remove(); };
+    document.getElementById('v113WarnReplace').onclick = function(){
+      wrap.remove();
+      if (typeof onConfirmReplace === 'function') onConfirmReplace(sub);
+    };
+  }
+
+  function enhanceInvoiceAndCashier() {
+    var candidates = document.querySelectorAll('form, .modal-body, [id*="invoice" i], [id*="cashier" i]');
+    candidates.forEach(function(box){
+      if (!box.offsetParent) return;
+      var txt = box.textContent || '';
+      if ((/فاتورة|تسجيل فاتورة|إضافة صنف/i.test(txt)) && !box.querySelector('#v113CashierQuickBar')) {
+        var bar = document.createElement('div');
+        bar.id = 'v113CashierQuickBar';
+        bar.innerHTML =
+          '<span style="width:100%;font-size:12px;font-weight:800;color:#475569;">⚡ إضافة سريعة للفاتورة (ألفا / تاتش / يوشير 1323):</span>' +
+          '<button type="button" class="v113-qbtn" data-qitem="تشريج ألفا 1$" data-qprice="1.5">🔴 ألفا 1$</button>' +
+          '<button type="button" class="v113-qbtn" data-qitem="تشريج ألفا 2$" data-qprice="2.5">🔴 ألفا 2$</button>' +
+          '<button type="button" class="v113-qbtn" data-qitem="تشريج ألفا 3$" data-qprice="3.5">🔴 ألفا 3$</button>' +
+          '<button type="button" class="v113-qbtn" data-qitem="تشريج تاتش 1$" data-qprice="1.5">🔵 تاتش 1$</button>' +
+          '<button type="button" class="v113-qbtn" data-qitem="تشريج تاتش 2$" data-qprice="2.5">🔵 تاتش 2$</button>' +
+          '<button type="button" class="v113-qbtn" data-qitem="تشريج تاتش 3$" data-qprice="3.5">🔵 تاتش 3$</button>' +
+          '<button type="button" class="v113-qbtn" data-qitem="اشتراك Ushare 11GB (1323)" data-qprice="13.5">📡 يوشير 11GB</button>' +
+          '<button type="button" class="v113-qbtn" data-qitem="اشتراك Ushare 22GB (1323)" data-qprice="20">📡 يوشير 22GB</button>';
+        box.prepend(bar);
+        bar.querySelectorAll('.v113-qbtn').forEach(function(btn){
+          btn.onclick = function(){
+            var name = btn.getAttribute('data-qitem');
+            var price = btn.getAttribute('data-qprice');
+            var inputs = box.querySelectorAll('input[type="text"], input:not([type])');
+            var numInputs = box.querySelectorAll('input[type="number"]');
+            if (inputs[0]) { inputs[0].value = name; inputs[0].dispatchEvent(new Event('input', {bubbles:true})); }
+            if (numInputs[0]) { numInputs[0].value = price; numInputs[0].dispatchEvent(new Event('input', {bubbles:true})); }
+            if (isUshareText(name)) {
+              var dc = extractCustomerFromDOM();
+              var act = findActiveUshare(dc.customerId, dc.customerPhone, dc.customerName);
+              if (act) showUshareWarning(act, function(){ window.__v113ForceReplaceUshare = true; });
+            }
+          };
+        });
+      }
+    });
+    document.querySelectorAll('button, [role="button"]').forEach(function(b){
+      if (/تم الاستلام|قيد الفحص|قيد التصليح|جاهز للتسليم|تسليم|دفعة|تعديل|حذف|واتساب/.test(b.textContent || '')) {
+        if (b.style.display === 'none') b.style.display = '';
+      }
+    });
+  }
+  setInterval(enhanceInvoiceAndCashier, 1200);
+
+  var origFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var method = ((init && init.method) || 'GET').toUpperCase();
+
+    if (method === 'POST' && /\/api\/admin\/(transactions|invoices|sales|ushare)/i.test(url)) {
+      var bodyObj = null;
+      try { if (init && typeof init.body === 'string') bodyObj = JSON.parse(init.body); } catch(e){}
+      if (bodyObj) {
+        var isUshareEndpoint = /\/api\/admin\/ushare/i.test(url);
+        var items = Array.isArray(bodyObj.items) ? bodyObj.items : [];
+        var ushareItems = items.filter(function(it){
+          return isUshareText((it && (it.name || it.title || it.productName || it.service || it.category)) || '');
+        });
+        var singleUshare = isUshareText(bodyObj.productName || bodyObj.itemName || bodyObj.serviceName || bodyObj.plan || bodyObj.description || '');
+        if ((isUshareEndpoint || ushareItems.length > 0 || singleUshare) && !window.__v113ForceReplaceUshare && !bodyObj.forceReplace) {
+          var domCust = extractCustomerFromDOM();
+          var activeSub = findActiveUshare(bodyObj.customerId || domCust.customerId, bodyObj.customerPhone || bodyObj.phone || domCust.customerPhone, bodyObj.customerName || bodyObj.name || domCust.customerName);
+          if (activeSub) {
+            return await new Promise(function(resolve) {
+              showUshareWarning(activeSub, async function() {
+                window.__v113ForceReplaceUshare = true;
+                try {
+                  if (activeSub.id) {
+                    await origFetch(url.replace(/\/api\/admin\/.*$/, '/api/admin/ushare/' + encodeURIComponent(activeSub.id)), {
+                      method: 'DELETE',
+                      headers: (init && init.headers) || {}
+                    }).catch(function(){});
+                  }
+                  bodyObj.forceReplace = true;
+                  var newInit = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
+                  resolve(await origFetch(input, newInit));
+                } finally {
+                  setTimeout(function(){ window.__v113ForceReplaceUshare = false; }, 1500);
+                }
+              });
+            });
+          }
+        }
+      }
+    }
+
+    var res = await origFetch(input, init);
+
+    try {
+      if (res.ok && /\/api\/admin\/(data|ushare)/i.test(url) && method === 'GET') {
+        res.clone().json().then(function(d){
+          var payload = (d && (d.data || d.db || d.state)) || d;
+          if (payload && typeof payload === 'object') window.__rinawiState = Object.assign(window.__rinawiState || {}, payload);
+        }).catch(function(){});
+      }
+      if (res.ok && method === 'POST' && /\/api\/admin\/(transactions|invoices|sales)/i.test(url)) {
+        var reqBody = null;
+        try { if (init && typeof init.body === 'string') reqBody = JSON.parse(init.body); } catch(e){}
+        res.clone().json().then(async function(resData){
+          if (!reqBody) return;
+          var rd = (resData && (resData.data || resData.transaction || resData.invoice)) || resData || {};
+          var items = Array.isArray(reqBody.items) ? reqBody.items : [];
+          var matched = items.filter(function(it){
+            return isUshareText((it && (it.name || it.title || it.productName || it.service || it.category)) || '');
+          });
+          if (matched.length === 0 && isUshareText(reqBody.productName || reqBody.itemName || reqBody.serviceName || reqBody.description || '')) {
+            matched = [{
+              name: reqBody.productName || reqBody.itemName || reqBody.serviceName || reqBody.description,
+              price: reqBody.total || reqBody.amount || reqBody.sellPrice || 0,
+              costPrice: reqBody.costPrice || reqBody.cost || 0
+            }];
+          }
+          if (matched.length > 0) {
+            var domCust = extractCustomerFromDOM();
+            var cId = rd.customerId || reqBody.customerId || domCust.customerId || '';
+            var cName = rd.customerName || reqBody.customerName || reqBody.name || domCust.customerName || '';
+            var cPhone = rd.customerPhone || reqBody.customerPhone || reqBody.phone || domCust.customerPhone || '';
+            var baseUrl = url.replace(/\/api\/admin\/.*$/, '');
+            for (var k = 0; k < matched.length; k++) {
+              var m = matched[k];
+              await origFetch(baseUrl + '/api/admin/ushare', {
+                method: 'POST',
+                headers: Object.assign({ 'Content-Type': 'application/json' }, (init && init.headers) || {}),
+                body: JSON.stringify({
+                  customerId: cId,
+                  customerName: cName,
+                  customerPhone: cPhone,
+                  plan: m.name || m.title || m.productName || 'Ushare 1323',
+                  sellPrice: Number(m.price || m.sellPrice || 0),
+                  costPrice: Number(m.costPrice || m.cost || 0),
+                  days: 30,
+                  startDate: todayISO(),
+                  endDate: addDaysISO(30),
+                  fromInvoice: true,
+                  forceReplace: true
+                })
+              }).catch(function(){});
+            }
+            if (typeof window.loadData === 'function') window.loadData();
+          }
+        }).catch(function(){});
+      }
+    } catch(e){}
+
+    return res;
+  };
+})();
+</script>
+<!-- RINAWI_V113_END -->
 </body>
 </html>
