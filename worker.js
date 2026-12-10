@@ -1722,7 +1722,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           return json({ ok: true, ...res });
         }
 
-            if (request.method === 'POST' && path === '/api/admin/v123-invoice-debt-wa') {
+            if (request.method === 'POST' && path === '/api/admin/v124-invoice-debt-wa') {
       const b121 = await request.json().catch(() => ({}));
       const p121 = String(b121.customerPhone || '').replace(/\D/g, '');
       if (p121 && env.WASENDER_TOKEN) {
@@ -1736,7 +1736,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
       }
       return json({ ok: true });
     }
-        if (request.method === 'POST' && path === '/api/admin/v123-debt-pay-wa') {
+        if (request.method === 'POST' && path === '/api/admin/v124-debt-pay-wa') {
       const b122 = await request.json().catch(() => ({}));
       const p122 = String(b122.customerPhone || '').replace(/\D/g, '');
       if (p122 && env.WASENDER_TOKEN) {
@@ -1750,6 +1750,21 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + env.WASENDER_TOKEN, 'Content-Type': 'application/json' },
           body: JSON.stringify({ to: to122, text: msg122 })
+        }).catch(() => {});
+      }
+      return json({ ok: true });
+    }
+        if (request.method === 'POST' && path === '/api/admin/v124-sub-remind-wa') {
+      const b124 = await request.json().catch(() => ({}));
+      const p124 = String(b124.customerPhone || '').replace(/\D/g, '');
+      if (p124 && env.WASENDER_TOKEN) {
+        const to124 = p124.startsWith('961') ? p124 : '961' + p124.replace(/^0+/, '');
+        const rem124 = Number(b124.daysLeft || 0);
+        const msg124 = `🔔 *تذكير باشتراكك — ريناوي تك*\nمرحباً ${b124.customerName || ''}\n• الباقة: *${b124.planName || ''}*\n• متبقي على الانتهاء: *${rem124} يوم*\nللتجديد قبل الانقطاع يرجى التواصل معنا.`;
+        await fetch('https://www.wasenderapi.com/api/send-message', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + env.WASENDER_TOKEN, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: to124, text: msg124 })
         }).catch(() => {});
       }
       return json({ ok: true });
