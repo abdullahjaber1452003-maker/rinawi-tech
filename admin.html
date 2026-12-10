@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v129';
+  var CUR = 'v130';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -209,6 +209,43 @@
   };
 })();
 </script>
+<style id="v130Style">
+#v124QuickTabsBox {
+  background: #f8fafc !important; border: 1px solid #cbd5e1 !important; border-radius: 16px !important;
+  padding: 14px !important; margin: 10px 0 14px !important; direction: rtl !important;
+  box-shadow: 0 4px 16px rgba(15,23,42,.06) !important;
+}
+.v125-cat-row {
+  display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important;
+  background: #fff !important; padding: 5px !important; border-radius: 12px !important; border: 1px solid #e2e8f0 !important;
+}
+.v125-cat-btn {
+  padding: 8px 6px !important; border-radius: 9px !important; border: none !important; background: transparent !important;
+  color: #334155 !important; font-weight: 800 !important; font-size: 13px !important; cursor: pointer !important;
+}
+.v125-cat-btn.active { background: #2563eb !important; color: #fff !important; box-shadow: 0 2px 8px rgba(37,99,235,.25) !important; }
+.v125-subcat-row { display: flex !important; gap: 6px !important; flex-wrap: wrap !important; margin-top: 10px !important; }
+.v125-subcat-btn {
+  padding: 5px 12px !important; border-radius: 999px !important; border: 1px solid #cbd5e1 !important;
+  background: #fff !important; color: #334155 !important; font-weight: 700 !important; font-size: 12px !important; cursor: pointer !important;
+}
+.v125-subcat-btn.active { background: #1e40af !important; color: #fff !important; border-color: #1e40af !important; }
+#v124QuickSubList {
+  display: grid !important; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)) !important;
+  gap: 8px !important; margin-top: 10px !important; max-height: 240px !important; overflow-y: auto !important; padding: 2px !important;
+}
+.v128-item-card {
+  display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important;
+  background: #fff !important; border: 1px solid #e2e8f0 !important; border-radius: 12px !important; padding: 10px 12px !important;
+  box-shadow: 0 1px 3px rgba(15,23,42,.04) !important;
+}
+.v128-item-card:hover { border-color: #60a5fa !important; box-shadow: 0 3px 10px rgba(37,99,235,.1) !important; }
+.v128-add-btn {
+  padding: 6px 12px !important; border-radius: 9px !important; border: none !important; background: #10b981 !important; color: #fff !important;
+  font-size: 12px !important; font-weight: 800 !important; cursor: pointer !important; white-space: nowrap !important; flex-shrink: 0 !important;
+}
+.v128-add-btn:hover { background: #059669 !important; }
+</style>
 </head>
 <body class="min-h-screen bg-[#f4f7fb] text-slate-900">
   <div id="appShell" class="min-h-screen"></div>
@@ -225,7 +262,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '129';
+    const APP_VERSION = '130';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -6265,7 +6302,7 @@
     var items = getCatalogForCategory(cat);
     if (cat === 'ushare' || cat === 'store') {
       subCatRow.style.display = 'none';
-      var qEl0 = box.querySelector('#v129QuickSearch');
+      var qEl0 = box.querySelector('#v130QuickSearch');
       var q0 = qEl0 ? qEl0.value.trim().toLowerCase() : '';
       var f0 = q0 ? items.filter(function(i){ return i.name.toLowerCase().includes(q0); }) : items;
       renderItemsButtons(subList, f0, cat, targetBox, isCashierPos, box);
@@ -6301,7 +6338,7 @@
       subCatRow.appendChild(sb);
     });
     subCatRow.style.display = 'flex';
-    var qEl = box.querySelector('#v129QuickSearch');
+    var qEl = box.querySelector('#v130QuickSearch');
     var q = qEl ? qEl.value.trim().toLowerCase() : '';
     var filtered = items.filter(function(i){
       var okSub = (cat === 'ushare' || cat === 'store' || i.subCat === window.__v124ActiveSubCat);
@@ -6312,7 +6349,7 @@
   }
 
   function renderV128Cart(box, targetBox) {
-    var el = box ? box.querySelector('#v129CartPreview') : document.getElementById('v129CartPreview');
+    var el = box ? box.querySelector('#v130CartPreview') : document.getElementById('v130CartPreview');
     if (!el) return;
     var arr = window.__v94InvoiceItems || [];
     if (!arr.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
@@ -6323,12 +6360,12 @@
       arr.map(function(x, idx){
         return '<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;font-weight:700;color:#1e3a8a;">' +
           x.name + ' (' + Number(x.price || 0).toFixed(2) + '$)' +
-          '<button type="button" data-v129-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
+          '<button type="button" data-v130-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
       }).join('') + '</div>';
-    el.querySelectorAll('[data-v129-rm]').forEach(function(b){
+    el.querySelectorAll('[data-v130-rm]').forEach(function(b){
       b.onclick = function(ev){
         ev.preventDefault(); ev.stopPropagation();
-        var i = Number(b.getAttribute('data-v129-rm'));
+        var i = Number(b.getAttribute('data-v130-rm'));
         window.__v94InvoiceItems.splice(i, 1);
         var s2 = window.__v94InvoiceItems.reduce(function(acc, x){ return acc + (Number(x.price) || 0); }, 0);
         var txtInp = targetBox.querySelector('input[id="invTitle"], input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"], input[type="text"]:not([placeholder*="ابحث"])');
@@ -6340,7 +6377,7 @@
     });
   }
   function renderV128Cart(box, targetBox) {
-    var el = box ? box.querySelector('#v129CartPreview') : document.getElementById('v129CartPreview');
+    var el = box ? box.querySelector('#v130CartPreview') : document.getElementById('v130CartPreview');
     if (!el) return;
     var arr = window.__v94InvoiceItems || [];
     if (!arr.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
@@ -6353,12 +6390,12 @@
       arr.map(function(x, idx){
         return '<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;font-weight:700;color:#1e3a8a;">' +
           x.name + ' ($' + Number(x.price || 0).toFixed(2) + ')' +
-          '<button type="button" data-v129-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
+          '<button type="button" data-v130-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
       }).join('') + '</div>';
-    el.querySelectorAll('[data-v129-rm]').forEach(function(b){
+    el.querySelectorAll('[data-v130-rm]').forEach(function(b){
       b.onclick = function(ev){
         ev.preventDefault(); ev.stopPropagation();
-        var i = Number(b.getAttribute('data-v129-rm'));
+        var i = Number(b.getAttribute('data-v130-rm'));
         window.__v94InvoiceItems.splice(i, 1);
         var s2 = window.__v94InvoiceItems.reduce(function(acc, x){ return acc + (Number(x.price) || 0); }, 0);
         var txtInp = targetBox.querySelector('input[id="invTitle"], input[placeholder*="وصف الفاتورة"], input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"]');
@@ -6370,7 +6407,7 @@
     });
   }
   function renderV128Cart(box, targetBox) {
-    var el = box ? box.querySelector('#v129CartPreview') : document.getElementById('v129CartPreview');
+    var el = box ? box.querySelector('#v130CartPreview') : document.getElementById('v130CartPreview');
     if (!el) return;
     var arr = window.__v94InvoiceItems || [];
     if (!arr.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
@@ -6383,12 +6420,12 @@
       arr.map(function(x, idx){
         return '<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;background:#eff6ff;border:1px solid #93c5fd;font-size:12px;font-weight:700;color:#1e3a8a;">' +
           x.name + ' ($' + Number(x.price || 0).toFixed(2) + ')' +
-          '<button type="button" data-v129-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
+          '<button type="button" data-v130-rm="' + idx + '" style="border:none;background:transparent;color:#dc2626;font-weight:900;cursor:pointer;">×</button></span>';
       }).join('') + '</div>';
-    el.querySelectorAll('[data-v129-rm]').forEach(function(b){
+    el.querySelectorAll('[data-v130-rm]').forEach(function(b){
       b.onclick = function(ev){
         ev.preventDefault(); ev.stopPropagation();
-        var i = Number(b.getAttribute('data-v129-rm'));
+        var i = Number(b.getAttribute('data-v130-rm'));
         window.__v94InvoiceItems.splice(i, 1);
         var s2 = window.__v94InvoiceItems.reduce(function(acc, x){ return acc + (Number(x.price) || 0); }, 0);
         var txtInp = targetBox.querySelector('input[id="invTitle"], input[placeholder*="وصف الفاتورة"], input[placeholder*="الصنف"], input[placeholder*="المنتج"], input[placeholder*="الخدمة"]');
@@ -6407,14 +6444,14 @@
     } else {
       items.forEach(function(it){
         var card = document.createElement('div');
-        card.className = 'v129-item-card';
+        card.className = 'v130-item-card';
         card.innerHTML =
           '<div style="min-width:0;">' +
             '<div style="font-size:12px;font-weight:800;color:#0f172a;line-height:1.3;">' + it.name + '</div>' +
             '<div style="font-size:12px;font-weight:900;color:#2563eb;margin-top:2px;">$' + Number(it.price || 0).toFixed(2) + '</div>' +
           '</div>' +
-          '<button type="button" class="v129-add-btn">+ إضافة</button>';
-        var sb = card.querySelector('.v129-add-btn');
+          '<button type="button" class="v130-add-btn">+ إضافة</button>';
+        var sb = card.querySelector('.v130-add-btn');
         sb.onclick = function(e){
           e.preventDefault(); e.stopPropagation();
           window.__v124LastInteract = Date.now();
@@ -6444,23 +6481,26 @@
             var addBtn = document.getElementById('addManualBtn');
             if (manualName) { manualName.value = finalName; manualName.dispatchEvent(new Event('input', {bubbles:true})); }
             if (manualPrice && it.price) { manualPrice.value = it.price; manualPrice.dispatchEvent(new Event('input', {bubbles:true})); }
+            if (addBtn) setTimeout(function(){ addBtn.click(); }, 30);
             if (isDaysItem && presetWrap) {
               presetWrap.style.display = 'flex';
               presetWrap.innerHTML =
-                '<span style="font-size:12px;font-weight:800;color:#854d0e;">سعر الأيام:</span>' +
+                '<span style="font-size:12px;font-weight:800;color:#854d0e;">تعديل سعر الأيام لآخر بند:</span>' +
                 '<button type="button" class="v125-preset-btn" data-p="2.2">2.2$ (تحويل دولارات)</button>' +
-                '<button type="button" class="v125-preset-btn" data-p="' + (it.price || 6) + '">' + (it.price || 6) + '$ (كارت كامل)</button>' +
-                '<span style="font-size:11px;color:#713f12;">عدّل السعر ثم اضغط + إضافة</span>';
+                '<button type="button" class="v125-preset-btn" data-p="' + (it.price || 6) + '">' + (it.price || 6) + '$ (كارت كامل)</button>';
               presetWrap.querySelectorAll('.v125-preset-btn').forEach(function(pb){
                 pb.onclick = function(ev){
                   ev.preventDefault(); ev.stopPropagation();
-                  if (manualPrice) { manualPrice.value = pb.getAttribute('data-p'); manualPrice.dispatchEvent(new Event('input', {bubbles:true})); }
+                  var eprs = document.querySelectorAll('[data-epr]');
+                  if (eprs.length) {
+                    var lastP = eprs[eprs.length - 1];
+                    lastP.value = pb.getAttribute('data-p');
+                    lastP.dispatchEvent(new Event('change', {bubbles:true}));
+                  }
                 };
               });
-              if (manualPrice) manualPrice.focus();
-            } else {
-              if (presetWrap) presetWrap.style.display = 'none';
-              if (addBtn) setTimeout(function(){ addBtn.click(); }, 30);
+            } else if (presetWrap) {
+              presetWrap.style.display = 'none';
             }
           } else {
             window.__v94InvoiceItems = window.__v94InvoiceItems || [];
@@ -6502,7 +6542,7 @@
 
   function injectQuickTabsOnce() {
     var existing = document.getElementById('v124QuickTabsBox');
-    if (existing && existing.offsetParent) return;
+    if (existing && existing.getBoundingClientRect().width > 0) return;
     if (existing) existing.remove();
 
     var targetBox = null;
@@ -6517,7 +6557,7 @@
     });
     if (!targetBox) {
       var mc = document.getElementById('modalContent');
-      if (mc && mc.offsetParent && /تسجيل فاتورة/.test(mc.textContent || '')) {
+      var ov = document.getElementById('modalOverlay'); if (mc && (!ov || !ov.classList.contains('hidden')) && mc.getBoundingClientRect().width > 0 && /تسجيل فاتورة/.test(mc.textContent || '')) {
         targetBox = mc.querySelector('form') || mc;
       }
     }
@@ -6539,7 +6579,7 @@
       '<div id="v124SubCatRow" class="v125-subcat-row" style="display:none;"></div>' +
       '<div id="v124QuickSubList"></div>' +
       '<div id="v124PricePresetWrap"></div>' +
-      '<div id="v129CartPreview" style="display:none;margin-top:8px;padding:8px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;"></div>';
+      '<div id="v130CartPreview" style="display:none;margin-top:8px;padding:8px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;"></div>';
     targetBox.prepend(box);
 
     box.querySelectorAll('.v125-cat-btn').forEach(function(btn){
@@ -6615,8 +6655,8 @@
         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
           '<button type="button" id="v124ToggleAddBtn" style="padding:8px 14px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">' + (window.__v125ShowAddForm ? '✖ إغلاق نموذج الإضافة' : '➕ إضافة اشتراك جديد') + '</button>' +
           '<button type="button" id="v124SyncTodayBtn" style="padding:8px 14px;border-radius:10px;border:none;background:#0d9488;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">🔄 مزامنة مبيعات اليوم</button>' +
-          '<button type="button" id="v129CleanDupBtn" style="padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:800;cursor:pointer;">🧹 حذف المكرر</button>' +
-          '<button type="button" id="v129CleanDupBtn" style="padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:800;cursor:pointer;">🧹 حذف المكرر</button>' +
+          '<button type="button" id="v130CleanDupBtn" style="padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:800;cursor:pointer;">🧹 حذف المكرر</button>' +
+          '<button type="button" id="v130CleanDupBtn" style="padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:800;cursor:pointer;">🧹 حذف المكرر</button>' +
           '<span style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;">🔔 تذكير تلقائي قبل بيوم</span>' +
         '</div>' +
         '<div style="font-size:16px;font-weight:800;color:#0f172a;">الاشتراكات والتذكير</div>' +
@@ -6666,7 +6706,7 @@
     document.getElementById('v124SyncTodayBtn').onclick = function(){
       syncTodaySalesToSubs(true).then(renderUnifiedSubsPage);
     };
-    document.getElementById('v129CleanDupBtn').onclick = async function(){
+    document.getElementById('v130CleanDupBtn').onclick = async function(){
       var allSubs = (getState().subscriptions || []).filter(function(s){ return s && !s.cancelled; });
       var seen = new Set(), dups = [];
       allSubs.forEach(function(s){
@@ -6686,7 +6726,7 @@
       showToastNotice('🧹 تم حذف ' + dups.length + ' اشتراك مكرر');
       renderUnifiedSubsPage();
     };
-    document.getElementById('v129CleanDupBtn').onclick = async function(){
+    document.getElementById('v130CleanDupBtn').onclick = async function(){
       var allSubs = (getState().subscriptions || []).filter(function(s){ return s && !s.cancelled; });
       var seen = new Set(), dups = [];
       allSubs.forEach(function(s){
