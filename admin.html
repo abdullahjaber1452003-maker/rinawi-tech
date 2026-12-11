@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v138';
+  var CUR = 'v139';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -45,7 +45,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="config.js?v=138"></script>
+  <script src="config.js?v=139"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
@@ -262,7 +262,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '138';
+    const APP_VERSION = '139';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4591,9 +4591,9 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=138"></script>
-  <script src="v36_debts.js?v=138"></script>
-  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=138').catch(()=>{});}</script>
+  <script src="v30_admin.js?v=139"></script>
+  <script src="v36_debts.js?v=139"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=139').catch(()=>{});}</script>
 <script id="rinawiUiV94">
 (function() {
   function normPhone(p) {
@@ -6991,35 +6991,128 @@
 })();
 </script>
 <!-- RINAWI_V124_END -->
-<style id="v138SalesCss">
-  .v138-sales-active .bg-white.rounded-2xl,
-  .v138-sales-active .bg-white.rounded-xl {
+<style id="v139ModernCss">
+  body { background: #f4f7fb !important; }
+  main .bg-white.rounded-2xl, main .bg-white.rounded-xl, #mainContent .bg-white.rounded-2xl {
     border-radius: 18px !important;
     border-color: #e2e8f0 !important;
-    box-shadow: 0 6px 22px -6px rgba(15, 23, 42, 0.07) !important;
-    transition: transform .18s ease, box-shadow .18s ease;
+    box-shadow: 0 6px 22px -6px rgba(15, 23, 42, 0.06) !important;
   }
-  .v138-sales-active .grid > .bg-white.rounded-2xl:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 26px -8px rgba(37, 99, 235, 0.12) !important;
+  .v139-clickable-cat {
+    cursor: pointer !important;
+    transition: transform .15s ease, border-color .15s ease, background .15s ease !important;
   }
-  .v138-sales-active table thead th {
-    background: #f8fafc !important;
-    color: #475569 !important;
-    font-weight: 800 !important;
-    border-bottom: 2px solid #e2e8f0 !important;
-  }
-  .v138-sales-active table tbody tr:hover {
-    background: #f8fafc !important;
+  .v139-clickable-cat:hover {
+    border-color: #3b82f6 !important;
+    background: #eff6ff !important;
+    transform: translateY(-1px);
   }
   .v138-top-cust-row {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 10px 12px; border-radius: 14px; background: #f8fafc; border: 1px solid #e2e8f0;
+    cursor: pointer; transition: all .15s ease;
   }
-  .v138-top-cust-row:hover { border-color: #93c5fd; background: #eff6ff; }
+  .v138-top-cust-row:hover { border-color: #3b82f6; background: #eff6ff; transform: translateY(-1px); }
 </style>
-<script id="v138SalesFix">
+<script id="v139InteractiveFix">
 (function(){
+  function escH(s){ return String(s||'').replace(/[&<>"']/g, function(m){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m]; }); }
+
+  function openDrillModal(title, rowsHtml, summaryHtml) {
+    var old = document.getElementById('v139DrillModal');
+    if (old) old.remove();
+    var ov = document.createElement('div');
+    ov.id = 'v139DrillModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML =
+      '<div dir="rtl" style="width:min(760px,96vw);max-height:86vh;display:flex;flex-direction:column;background:#fff;border-radius:22px;box-shadow:0 24px 60px rgba(15,23,42,.25);overflow:hidden;">' +
+        '<div style="padding:16px 20px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f8fafc;">' +
+          '<h3 style="margin:0;font-size:16px;font-weight:900;color:#0f172a;">' + escH(title) + '</h3>' +
+          '<button type="button" id="v139CloseModal" style="border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;">\u2715 \u0625\u063a\u0644\u0627\u0642</button>' +
+        '</div>' +
+        '<div style="padding:12px 20px;border-bottom:1px solid #f1f5f9;">' +
+          '<input id="v139DrillSearch" type="text" placeholder="\ud83d\udd0d \u0627\u0628\u062d\u062b \u062f\u0627\u062e\u0644 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644..." style="width:100%;padding:9px 14px;border-radius:12px;border:1px solid #cbd5e1;font-size:13px;font-weight:700;outline:none;" />' +
+        '</div>' +
+        '<div id="v139DrillBody" style="padding:14px 20px;overflow-y:auto;flex:1;space-y:8px;">' + rowsHtml + '</div>' +
+        '<div style="padding:12px 20px;border-top:1px solid #e2e8f0;background:#f8fafc;font-size:12px;font-weight:800;color:#0f172a;display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;">' + summaryHtml + '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
+    document.getElementById('v139CloseModal').onclick = function(){ ov.remove(); };
+    document.getElementById('v139DrillSearch').oninput = function(e){
+      var q = e.target.value.trim().toLowerCase();
+      ov.querySelectorAll('[data-drill-item]').forEach(function(r){
+        r.style.display = (!q || (r.getAttribute('data-drill-item') || '').toLowerCase().indexOf(q) !== -1) ? 'flex' : 'none';
+      });
+    };
+  }
+
+  function showCategoryDrill(catName) {
+    var sales = (window.__rinawiState && window.__rinawiState.sales) || [];
+    var matched = sales.filter(function(s){ return String(s.category || '').trim() === catName; });
+    var map = {};
+    var totQty = 0, totSale = 0, totCost = 0, totProfit = 0;
+    matched.forEach(function(s){
+      var nm = String(s.name || '\u063a\u064a\u0631 \u0645\u062d\u062f\u062f').trim();
+      var q = Number(s.qty || 1);
+      var sa = Number(s.totalSale || s.salePrice || 0);
+      var co = Number(s.totalCost || s.costPrice || 0);
+      var pr = Number(s.profit != null ? s.profit : (sa - co));
+      totQty += q; totSale += sa; totCost += co; totProfit += pr;
+      if (!map[nm]) map[nm] = { name: nm, qty: 0, sale: 0, cost: 0, profit: 0 };
+      map[nm].qty += q; map[nm].sale += sa; map[nm].cost += co; map[nm].profit += pr;
+    });
+    var list = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return b.profit - a.profit; });
+    var rows = list.length ? list.map(function(it){
+      var margin = it.sale > 0 ? Math.round((it.profit / it.sale) * 100) : 0;
+      return '<div data-drill-item="' + escH(it.name) + '" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:8px;border-radius:14px;border:1px solid #e2e8f0;background:#fff;">' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div style="font-size:13px;font-weight:800;color:#0f172a;">' + escH(it.name) + '</div>' +
+          '<div style="font-size:11px;color:#64748b;margin-top:2px;">\u0627\u0644\u0643\u0645\u064a\u0629: <b>' + it.qty + '</b> \u2022 \u0627\u0644\u0645\u0628\u064a\u0639: <b>$' + it.sale.toFixed(2) + '</b> \u2022 \u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644: <b>$' + it.cost.toFixed(2) + '</b></div>' +
+        '</div>' +
+        '<div style="text-align:left;shrink:0;">' +
+          '<span style="display:inline-block;padding:4px 10px;border-radius:10px;background:#dcfce7;color:#166534;font-size:12px;font-weight:900;">+$' + it.profit.toFixed(2) + '</span>' +
+          '<div style="font-size:10px;color:#059669;font-weight:700;margin-top:2px;">' + margin + '% \u0631\u0628\u062d</div>' +
+        '</div>' +
+      '</div>';
+    }).join('') : '<div style="text-align:center;color:#64748b;padding:24px;">\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0628\u064a\u0639\u0627\u062a \u0645\u0633\u062c\u0644\u0629 \u0628\u0647\u0630\u0627 \u0627\u0644\u0642\u0633\u0645</div>';
+    var sum = '<span>\u0627\u0644\u0642\u0637\u0639: ' + totQty + '</span><span>\u0625\u062c\u0645\u0627\u0644\u064a \u0627\u0644\u0645\u0628\u064a\u0639: $' + totSale.toFixed(2) + '</span><span>\u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644: $' + totCost.toFixed(2) + '</span><span style="color:#059669;">\u0635\u0627\u0641\u064a \u0627\u0644\u0631\u0628\u062d: $' + totProfit.toFixed(2) + '</span>';
+    openDrillModal('\ud83d\udcca \u062a\u0641\u0627\u0635\u064a\u0644 \u0642\u0633\u0645: ' + catName, rows, sum);
+  }
+
+  function showCustomerDrill(phone, name) {
+    var sales = ((window.__rinawiState && window.__rinawiState.sales) || []).filter(function(s){ return String(s.customerPhone || '').trim() === phone; });
+    var tot = sales.reduce(function(a,s){ return a + Number(s.totalSale || s.salePrice || 0); }, 0);
+    var rows = sales.map(function(s){
+      return '<div data-drill-item="' + escH(s.name) + '" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:8px;border-radius:14px;border:1px solid #e2e8f0;background:#fff;">' +
+        '<div><div style="font-size:13px;font-weight:800;color:#0f172a;">' + escH(s.name) + '</div><div style="font-size:11px;color:#64748b;">' + escH(s.date || '') + ' \u2022 ' + escH(s.category || '') + '</div></div>' +
+        '<span style="padding:4px 10px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:900;">$' + Number(s.totalSale || s.salePrice || 0).toFixed(2) + '</span>' +
+      '</div>';
+    }).join('');
+    openDrillModal('\ud83d\udc64 \u0645\u0634\u062a\u0631\u064a\u0627\u062a: ' + name + ' (' + phone + ')', rows, '<span>\u0639\u062f\u062f \u0627\u0644\u0639\u0645\u0644\u064a\u0627\u062a: ' + sales.length + '</span><span style="color:#059669;">\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: $' + tot.toFixed(2) + '</span>');
+  }
+
+  function makeCategoriesClickable() {
+    var cats = ['\u062a\u0634\u0631\u064a\u062c\u0627\u062a \u0625\u0646\u062a\u0631\u0646\u062a', '\u0625\u0643\u0633\u0633\u0648\u0627\u0631\u0627\u062a', '\u0635\u064a\u0627\u0646\u0629', '\u0645\u0648\u0628\u0627\u064a\u0644\u0627\u062a \u062c\u062f\u064a\u062f\u0629', '\u0644\u0627\u0628\u062a\u0648\u0628\u0627\u062a'];
+    var sales = (window.__rinawiState && window.__rinawiState.sales) || [];
+    sales.forEach(function(s){ if (s.category && cats.indexOf(s.category) === -1) cats.push(s.category); });
+    document.querySelectorAll('span, div').forEach(function(el){
+      if (el.children.length > 0 || el.dataset.v139Bound) return;
+      var tx = (el.textContent || '').trim();
+      if (cats.indexOf(tx) !== -1 && !el.closest('select, option, .del-sale-btn')) {
+        var box = el.closest('div.flex, div.rounded-xl, div.p-3, div.p-2') || el;
+        if (box.closest('#v139DrillModal')) return;
+        el.dataset.v139Bound = '1';
+        box.classList.add('v139-clickable-cat');
+        box.title = '\u0627\u0636\u063a\u0637 \u0644\u0639\u0631\u0636 \u062a\u0641\u0627\u0635\u064a\u0644 ' + tx;
+        box.addEventListener('click', function(ev){
+          if (ev.target.closest('button, input, select')) return;
+          showCategoryDrill(tx);
+        });
+      }
+    });
+  }
+
   function buildTopCustomersCard() {
     var st = window.__rinawiState || {};
     var sales = st.sales || [];
@@ -7036,51 +7129,45 @@
       map[ph].total += Number(s.totalSale || s.salePrice || 0);
       map[ph].count += 1;
     });
-    var top = Object.keys(map).map(function(k){ return map[k]; })
-      .sort(function(a, b){ return b.total - a.total; })
-      .slice(0, 6);
+    var top = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a, b){ return b.total - a.total; }).slice(0, 6);
     if (!top.length) return;
-
-    var yoyH3 = Array.from(document.querySelectorAll('h3')).find(function(h){
-      return (h.textContent || '').indexOf('Year-over-Year') !== -1;
-    });
+    var yoyH3 = Array.from(document.querySelectorAll('h3')).find(function(h){ return (h.textContent || '').indexOf('Year-over-Year') !== -1; });
     if (!yoyH3) return;
     var yoyCard = yoyH3.closest('div.bg-white, div.rounded-2xl, section');
     if (!yoyCard || document.getElementById('v138TopCustCard')) return;
-
     var card = document.createElement('div');
     card.id = 'v138TopCustCard';
     card.className = 'bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm mt-4';
     var medals = ['\ud83e\udd47', '\ud83e\udd48', '\ud83e\udd49', '4.', '5.', '6.'];
     card.innerHTML =
       '<div class="flex items-center justify-between mb-3">' +
-        '<h3 class="text-sm font-extrabold text-slate-900">\ud83c\udfc6 \u0623\u0643\u062b\u0631 \u0627\u0644\u0632\u0628\u0627\u0626\u0646 \u0634\u0631\u0627\u0621\u064b</h3>' +
+        '<h3 class="text-sm font-extrabold text-slate-900">\ud83c\udfc6 \u0623\u0643\u062b\u0631 \u0627\u0644\u0632\u0628\u0627\u0626\u0646 \u0634\u0631\u0627\u0621\u064b (\u0627\u0636\u063a\u0637 \u0644\u0644\u062a\u0641\u0627\u0635\u064a\u0644)</h3>' +
         '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">\u0623\u0641\u0636\u0644 ' + top.length + '</span>' +
       '</div>' +
       '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">' +
         top.map(function(c, i){
-          return '<div class="v138-top-cust-row">' +
+          return '<div class="v138-top-cust-row" data-cust-ph="' + escH(c.phone) + '" data-cust-nm="' + escH(c.name) + '">' +
             '<div class="min-w-0">' +
-              '<div class="text-xs font-black text-slate-900 truncate">' + medals[i] + ' ' + c.name + '</div>' +
-              '<div class="text-[11px] text-slate-500 font-num">' + c.phone + ' \u2022 ' + c.count + ' \u0639\u0645\u0644\u064a\u0629</div>' +
+              '<div class="text-xs font-black text-slate-900 truncate">' + medals[i] + ' ' + escH(c.name) + '</div>' +
+              '<div class="text-[11px] text-slate-500 font-num">' + escH(c.phone) + ' \u2022 ' + c.count + ' \u0639\u0645\u0644\u064a\u0629</div>' +
             '</div>' +
             '<span class="shrink-0 px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 font-num text-xs font-black">$' + c.total.toFixed(2) + '</span>' +
           '</div>';
         }).join('') +
       '</div>';
     yoyCard.parentNode.insertBefore(card, yoyCard);
+    card.querySelectorAll('.v138-top-cust-row').forEach(function(r){
+      r.onclick = function(){ showCustomerDrill(r.getAttribute('data-cust-ph'), r.getAttribute('data-cust-nm')); };
+    });
   }
 
   setInterval(function(){
     var ver = document.getElementById('adminVerBadge');
     var hdr = ver && ver.parentElement ? (ver.parentElement.textContent || '') : '';
     var onSales = hdr.indexOf('\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a') !== -1;
-    var mainEl = document.getElementById('mainContent') || document.querySelector('main');
-    if (mainEl) mainEl.classList.toggle('v138-sales-active', onSales);
     if (!onSales) return;
-
     document.querySelectorAll('span, div').forEach(function(el){
-      if (el.closest('#v138TopCustCard') || el.children.length > 0) return;
+      if (el.closest('#v138TopCustCard, #v139DrillModal') || el.children.length > 0) return;
       var tx = (el.textContent || '').trim();
       if (/\u2022\s*\d{6,}/.test(tx)) {
         var row = el.closest('div.flex');
@@ -7088,11 +7175,12 @@
       }
     });
     document.querySelectorAll('button').forEach(function(b){
-      if (b.classList.contains('del-sale-btn')) return;
+      if (b.classList.contains('del-sale-btn') || b.closest('#v139DrillModal')) return;
       var tx = (b.textContent || '').trim();
       if (tx.indexOf('\u062d\u0630\u0641') !== -1) b.remove();
     });
     buildTopCustomersCard();
+    makeCategoriesClickable();
   }, 300);
 })();
 </script>
