@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v134';
+  var CUR = 'v135';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -45,7 +45,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="config.js?v=82"></script>
+  <script src="config.js?v=135"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
@@ -262,7 +262,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '134';
+    const APP_VERSION = '135';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4591,9 +4591,9 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=134"></script>
-  <script src="v36_debts.js?v=134"></script>
-  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=82').catch(()=>{});}</script>
+  <script src="v30_admin.js?v=135"></script>
+  <script src="v36_debts.js?v=135"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=135').catch(()=>{});}</script>
 <script id="rinawiUiV94">
 (function() {
   function normPhone(p) {
@@ -6991,5 +6991,29 @@
 })();
 </script>
 <!-- RINAWI_V124_END -->
+<script id="v135YoyFix">
+(function(){
+  setInterval(function(){
+    document.querySelectorAll('h3').forEach(function(h){
+      if ((h.textContent || '').indexOf('Year-over-Year') !== -1) {
+        var card = h.closest('div.bg-white, div.rounded-2xl, section') || h.parentElement;
+        if (!card) return;
+        card.querySelectorAll('tbody tr').forEach(function(tr){
+          tr.querySelectorAll('button, span').forEach(function(el){
+            var tx = (el.textContent || '').trim();
+            if (tx === '\u062d\u0630\u0641' || /\u2022\s*\d{6,}/.test(tx)) el.remove();
+          });
+        });
+      }
+    });
+    document.querySelectorAll('.del-sale-btn').forEach(function(btn){
+      var row = btn.closest('div.flex, li, tr');
+      if (!row) return;
+      var dels = Array.from(row.querySelectorAll('button')).filter(function(b){ return (b.textContent || '').trim().indexOf('\u062d\u0630\u0641') !== -1; });
+      if (dels.length > 1) { dels.slice(1).forEach(function(extra){ extra.remove(); }); }
+    });
+  }, 450);
+})();
+</script>
 </body>
 </html>

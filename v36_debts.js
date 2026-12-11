@@ -720,6 +720,11 @@
       }
       var g = groupsMap[k];
       if (!g.phone && d.customerPhone) g.phone = d.customerPhone;
+      if (!g.phone) {
+        var cList = (window.__rinawiState && window.__rinawiState.customers) || [];
+        var cm = cList.find(function(c){ return normAr(c.name) === normAr(g.name) && c.phone; });
+        if (cm) g.phone = cm.phone;
+      }
       if (lbp) { g.remLbp += rem; g.paidLbp += tot; } else { g.remUsd += rem; g.paidUsd += tot; }
       if (x.ts > g.latestTs) g.latestTs = x.ts;
       if (x.ts < g.oldestTs) g.oldestTs = x.ts;
@@ -1374,3 +1379,11 @@
   setTimeout(patchOrderCards, 400);
 })();
 ;(function(){if(window.__v57WaAuto)return;window.__v57WaAuto=true;function parseWa(u){try{var s=String(u||'');if(s.indexOf('whatsapp://')===0)s=s.replace('whatsapp://','https://wa-local/');var url=new URL(s,location.href),h=url.hostname.toLowerCase(),ph='',txt=url.searchParams.get('text')||'';if(h==='wa.me'){ph=url.pathname.replace(/[^\d]/g,'');}else if(h==='wa-local'||((h==='web.whatsapp.com'||h==='api.whatsapp.com')&&url.pathname.indexOf('/send')===0)){ph=(url.searchParams.get('phone')||'').replace(/[^\d]/g,'');}else{return null;}var q=[];if(ph)q.push('phone='+encodeURIComponent(ph));if(txt)q.push('text='+encodeURIComponent(txt));return{ph:ph,txt:txt,desktop:'whatsapp://send'+(q.length?('?'+q.join('&')):'')};}catch(e){return null;}}function showT(m,err){var el=document.createElement('div');el.style.cssText='position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;padding:10px 18px;border-radius:12px;font-size:13px;font-weight:800;color:#fff;box-shadow:0 10px 25px rgba(0,0,0,.2);background:'+(err?'#e11d48':'#059669');el.textContent=m;document.body.appendChild(el);setTimeout(function(){el.remove();},3500);}function getPin(){try{var s=sessionStorage.getItem('v55_auth_hdrs');if(s){var o=JSON.parse(s);if(o&&o['X-Admin-Pin'])return o['X-Admin-Pin'];}}catch(e){}for(var x=0;x<2;x++){var st=x?localStorage:sessionStorage;for(var i=0;i<st.length;i++){var k=st.key(i)||'';if(/pin/i.test(k)){var v=String(st.getItem(k)||'').trim();if(v.length>=4&&v.length<=24)return v;}}}return '';}function sendAuto(info){if(!info||!info.ph||!info.txt){if(info&&info.desktop)location.href=info.desktop;return;}var base=(window.RINAWI_CONFIG&&window.RINAWI_CONFIG.API_BASE?window.RINAWI_CONFIG.API_BASE:'https://rinawi-kv.abdullahjaber1452003.workers.dev').replace(/\/+$/,'');showT('\u23f3 \u062c\u0627\u0631\u064a \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0648\u0627\u062a\u0633\u0627\u0628 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b...',false);fetch(base+'/api/admin/wa-send',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Pin':getPin()},body:JSON.stringify({phone:info.ph,text:info.txt})}).then(function(r){return r.json().then(function(j){if(!r.ok||!j.ok)throw new Error((j&&j.error)||('HTTP '+r.status));showT('\u2705 \u062a\u0645 \u0625\u0631\u0633\u0627\u0644 \u0631\u0633\u0627\u0644\u0629 \u0627\u0644\u0648\u0627\u062a\u0633\u0627\u0628 \u0644\u0644\u0632\u0628\u0648\u0646!',false);});}).catch(function(e){showT('\u26a0\ufe0f '+(e.message||'Error'),true);if(info.desktop&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent))location.href=info.desktop;});}var origOpen=window.open;window.open=function(u){var info=parseWa(u);if(info){sendAuto(info);return null;}return origOpen.apply(this,arguments);};document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest?ev.target.closest('a[href]'):null;if(!a)return;var info=parseWa(a.getAttribute('href'));if(!info)return;ev.preventDefault();ev.stopPropagation();sendAuto(info);},true);})();
+;setInterval(function(){
+  document.querySelectorAll('button').forEach(function(b){
+    var tx = (b.textContent || '').trim();
+    if (tx.indexOf('\u0625\u062e\u0641\u0627\u0621 \u0627\u0644\u062e\u062f\u0645\u0627\u062a') !== -1 || tx.indexOf('\u0639\u0631\u0636 \u0643\u0644 \u0627\u0644\u062e\u062f\u0645\u0627\u062a') !== -1 || tx.indexOf('\u0641\u062a\u062d \u0643\u0644 \u0627\u0644\u062e\u062f\u0645\u0627\u062a') !== -1) {
+      if (!b.closest('.v55-card')) b.style.display = 'none';
+    }
+  });
+}, 400);
