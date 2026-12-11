@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v141';
+  var CUR = 'v142';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -38,7 +38,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="config.js?v=141"></script>
+  <script src="config.js?v=142"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background: #f8fafc; color: #0f172a; }
@@ -90,7 +90,7 @@
   </div>
   <div id="app"></div>
   <script>
-    const APP_VERSION = '141';
+    const APP_VERSION = '142';
     const API_BASE = (window.RINAWI_CONFIG && window.RINAWI_CONFIG.API_BASE) || 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const PIN_KEY = 'rinawi_cashier_pin';
     const state = {
