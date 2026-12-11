@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v140';
+  var CUR = 'v141';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -45,7 +45,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="config.js?v=140"></script>
+  <script src="config.js?v=141"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
@@ -262,7 +262,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '140';
+    const APP_VERSION = '141';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4591,9 +4591,9 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=140"></script>
-  <script src="v36_debts.js?v=140"></script>
-  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=140').catch(()=>{});}</script>
+  <script src="v30_admin.js?v=141"></script>
+  <script src="v36_debts.js?v=141"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=141').catch(()=>{});}</script>
 <script id="rinawiUiV94">
 (function() {
   function normPhone(p) {
@@ -7276,6 +7276,44 @@
       buildTopCustomersCard();
     }
   }, 300);
+})();
+</script>
+<script id="v141ProdLbp">
+(function(){
+  function getRate() {
+    return Number((window.__rinawiState && window.__rinawiState.settings && window.__rinawiState.settings.lbpRate) || 89500) || 89500;
+  }
+  function attachLbpHelper(inp, labelText) {
+    if (!inp || inp.dataset.v141Lbp) return;
+    inp.dataset.v141Lbp = '1';
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:4px;';
+    wrap.innerHTML =
+      '<input type="number" step="1000" min="0" placeholder="' + labelText + ' \u0628\u0627\u0644\u0644\u064a\u0631\u0629 \u0644.\u0644." style="flex:1;padding:6px 10px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;font-size:11px;font-weight:800;outline:none;" />' +
+      '<span style="font-size:10px;font-weight:800;color:#64748b;white-space:nowrap;">\u0635\u0631\u0641: ' + getRate().toLocaleString('en-US') + '</span>';
+    var lbpIn = wrap.querySelector('input');
+    lbpIn.addEventListener('input', function(){
+      var v = Number(lbpIn.value || 0);
+      var r = getRate();
+      inp.value = v > 0 ? (v / r).toFixed(2) : '';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    inp.addEventListener('input', function(){
+      if (document.activeElement === lbpIn) return;
+      var u = Number(inp.value || 0);
+      lbpIn.value = u > 0 ? Math.round(u * getRate()) : '';
+    });
+    inp.parentNode.insertBefore(wrap, inp.nextSibling);
+  }
+
+  setInterval(function(){
+    document.querySelectorAll('input').forEach(function(inp){
+      var ph = inp.getAttribute('placeholder') || '';
+      if (ph.indexOf('\u0627\u0644\u0633\u0639\u0631 ($)') !== -1) attachLbpHelper(inp, '\u0623\u0648 \u0627\u0644\u0633\u0639\u0631');
+      if (ph.indexOf('\u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 $') !== -1) attachLbpHelper(inp, '\u0623\u0648 \u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644');
+    });
+  }, 400);
 })();
 </script>
 </body>
