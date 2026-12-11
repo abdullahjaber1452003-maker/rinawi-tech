@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v136';
+  var CUR = 'v137';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -45,7 +45,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="config.js?v=136"></script>
+  <script src="config.js?v=137"></script>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Cairo', 'Inter', sans-serif; background-color: #f4f7fb; color: #0f172a; overflow-x: hidden; }
@@ -262,7 +262,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '136';
+    const APP_VERSION = '137';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -4591,9 +4591,9 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=136"></script>
-  <script src="v36_debts.js?v=136"></script>
-  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=136').catch(()=>{});}</script>
+  <script src="v30_admin.js?v=137"></script>
+  <script src="v36_debts.js?v=137"></script>
+  <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=137').catch(()=>{});}</script>
 <script id="rinawiUiV94">
 (function() {
   function normPhone(p) {
@@ -6991,32 +6991,27 @@
 })();
 </script>
 <!-- RINAWI_V124_END -->
-<script id="v136SalesFix">
+<script id="v137SalesFix">
 (function(){
   setInterval(function(){
-    // Clean injected customer badges and delete buttons from Year-over-Year & Category Breakdown cards
-    document.querySelectorAll('h3').forEach(function(h){
-      var htx = (h.textContent || '');
-      if (htx.indexOf('Year-over-Year') !== -1 || htx.indexOf('\u062a\u0648\u0632\u064a\u0639') !== -1 || htx.indexOf('\u0627\u0644\u0623\u0642\u0633\u0627\u0645') !== -1) {
-        var card = h.closest('div.bg-white, div.rounded-2xl, section') || h.parentElement;
-        if (!card) return;
-        card.querySelectorAll('button, span').forEach(function(el){
-          if (el.classList.contains('del-sale-btn')) return;
-          var tx = (el.textContent || '').trim();
-          if (tx.indexOf('\u062d\u0630\u0641') !== -1 || /\u2022\s*\d{6,}/.test(tx)) el.remove();
-        });
+    var ver = document.getElementById('adminVerBadge');
+    var hdr = ver && ver.parentElement ? (ver.parentElement.textContent || '') : '';
+    var onSales = hdr.indexOf('\u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a') !== -1;
+    if (!onSales) return;
+    document.querySelectorAll('span, div').forEach(function(el){
+      if (el.children.length > 0) return;
+      var tx = (el.textContent || '').trim();
+      if (/\u2022\s*\d{6,}/.test(tx)) {
+        var row = el.closest('div.flex');
+        if (!row || !row.querySelector('.del-sale-btn')) el.remove();
       }
     });
-    // Also clean any non-.del-sale-btn delete button inside sales history or analytics
     document.querySelectorAll('button').forEach(function(b){
       if (b.classList.contains('del-sale-btn')) return;
       var tx = (b.textContent || '').trim();
-      if (tx === '\ud83d\uddd1\ufe0f \u062d\u0630\u0641' || tx === '\ud83d\uddd1 \u062d\u0630\u0641') {
-        var inSales = b.closest('#mainContent, main');
-        if (inSales && inSales.querySelector('.del-sale-btn')) b.remove();
-      }
+      if (tx.indexOf('\u062d\u0630\u0641') !== -1) b.remove();
     });
-  }, 300);
+  }, 250);
 })();
 </script>
 </body>
