@@ -1630,11 +1630,13 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
         }
 
         if (request.method === 'DELETE' && path.startsWith('/api/admin/sales/')) {
-          const id = decodeURIComponent(path.replace('/api/admin/sales/', ''));
-          db.sales = db.sales.filter(s => s.id !== id);
-          await saveDB(env, db);
-          return json({ ok: true });
-        }
+      const id = decodeURIComponent(path.replace('/api/admin/sales/', '')).trim();
+      const idx = (db.sales || []).findIndex(s => String(s.id) === id);
+      if (idx === -1) return json({ error: 'Sale not found' }, 404);
+      db.sales.splice(idx, 1);
+      await saveDB(env, db);
+      return json({ ok: true });
+    }
 
         // Admin Orders Management (Update status / Complete + Auto Sale + Cashback / Delete)
         if (path.startsWith('/api/admin/orders/')) {
