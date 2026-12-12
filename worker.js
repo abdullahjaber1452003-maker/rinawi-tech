@@ -27,7 +27,7 @@ function normalizePhone(phone) {
 function normalizeWaPhone(phone) { let p = normalizePhone(phone); if (p.length === 8) p = p[0] === '0' ? ('961' + p.slice(1)) : ('961' + p); return p; }
 async function sendWaMessage(env, phone, text) { const token = String(env.WASENDER_TOKEN || '').trim(); const to = normalizeWaPhone(phone); const msg = String(text || '').trim(); if (!token) return { ok: false, error: 'WASENDER_TOKEN missing' }; if (!to || !msg) return { ok: false, error: 'Phone/text missing' }; const r = await fetch('https://wasenderapi.com/api/send-message', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ to, text: msg }) }); const data = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, data }; }
 function getSiteUrl(env, db) {
-  const raw = String((db && db.settings && db.settings.siteUrl) || env.SITE_URL || 'https://abdullahjaber1452003-maker.github.io/rinawi-tech/').trim();
+  const raw = String((db && db.settings && db.settings.siteUrl) || env.SITE_URL || 'https://app.rinawitech.com/').trim();
   return raw.endsWith('/') ? raw : (raw + '/');
 }
 
