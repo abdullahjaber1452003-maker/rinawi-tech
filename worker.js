@@ -8,16 +8,35 @@
 
 const DB_KEY = 'rinawi_db_v1';
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
+const ALLOWED_ORIGINS = new Set([
+  'https://rinawitech.com',
+  'https://www.rinawitech.com',
+]);
+
+let __REQ_CORS = {
+  'Access-Control-Allow-Origin': 'https://rinawitech.com',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Pin, X-Session-Token',
+  'Vary': 'Origin',
+  'X-Content-Type-Options': 'nosniff',
 };
+
+function getCorsHeaders(request) {
+  const origin = String((request && request.headers && request.headers.get('Origin')) || '').trim();
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://rinawitech.com';
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Pin, X-Session-Token',
+    'Vary': 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+  };
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS_HEADERS },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...__REQ_CORS },
   });
 }
 
@@ -314,10 +333,10 @@ async function saveDB(env, db) {
 }
 
 function getAdminAuth(request, env, db = null) {
-  const expected = String(env.ADMIN_PIN || '1234').trim();
+  const expected = String(env.ADMIN_PIN || '').trim();
   const provided = String(request.headers.get('X-Admin-Pin') || '').trim();
   if (!provided) return null;
-  if (provided === expected) return { role: 'owner', name: 'المدير' };
+  if (expected && provided === expected) return { role: 'owner', name: 'المدير' };
   if (db && Array.isArray(db.settings?.staffPins)) {
     const st = db.settings.staffPins.find(s => s.active !== false && String(s.pin || '').trim() === provided);
     if (st) return { role: 'staff', name: st.name || 'كاشير', id: st.id };
@@ -449,8 +468,9 @@ function buildCustomerBundle(db, customer) {
 
 export default {
   async fetch(request, env) {
+    __REQ_CORS = getCorsHeaders(request);
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      return new Response(null, { status: 204, headers: __REQ_CORS });
     }
 
     if (!env.RINAWI_KV) {
@@ -730,9 +750,22 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
 
       // ================= ADMIN ENDPOINTS =================
       if (path.startsWith('/api/admin')) {
+        const clientIp = String(request.headers.get('CF-Connecting-IP') || 'unknown').replace(/[^a-zA-Z0-9.:_-]/g, '');
+        const rlKey = 'rl_admin_' + clientIp;
+        let rlCount = 0;
+        try { rlCount = Number(await env.RINAWI_KV.get(rlKey) || 0); } catch {}
+        if (rlCount >= 10) {
+          return json({ error: '\u062a\u0645 \u062d\u0638\u0631 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0627\u062a \u0645\u0624\u0642\u062a\u0627\u064b \u0644\u0643\u062b\u0631\u0629 \u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0627\u0644\u062e\u0627\u0637\u0626\u0629 \u2014 \u0627\u0646\u062a\u0638\u0631 15 \u062f\u0642\u064a\u0642\u0629' }, 429);
+        }
         const dbAuth = await loadDB(env);
         const auth = getAdminAuth(request, env, dbAuth);
-        if (!auth) return json({ error: '\u0631\u0645\u0632 \u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u063a\u064a\u0631 \u0635\u062d\u064a\u062d' }, 401);
+        if (!auth) {
+          try { await env.RINAWI_KV.put(rlKey, String(rlCount + 1), { expirationTtl: 900 }); } catch {}
+          return json({ error: '\u0631\u0645\u0632 \u0627\u0644\u0625\u062f\u0627\u0631\u0629 \u063a\u064a\u0631 \u0635\u062d\u064a\u062d' }, 401);
+        }
+        if (rlCount > 0) {
+          try { await env.RINAWI_KV.delete(rlKey); } catch {}
+        }
         if (request.method === 'POST' && path === '/api/admin/wa-send') { const body = await request.json().catch(() => ({})); const res = await sendWaMessage(env, body.phone, body.text); if (!res.ok) return json({ ok: false, error: (res.data && res.data.message) || res.error || ('HTTP ' + res.status) }, res.status || 400); return json({ ok: true, result: res.data }); }
         if (request.method === 'POST' && path === '/api/admin/verify') {
           return json({ ok: true, role: auth.role, staffName: auth.name });
