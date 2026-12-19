@@ -194,6 +194,171 @@
   function fmtLbp(v) { return Math.round(num(v)).toLocaleString('en-US') + ' \u0644.\u0644'; }
   function fmtAmt(v, cur) { return String(cur || 'USD').toUpperCase() === 'LBP' ? fmtLbp(v) : fmtUsd(v); }
 
+  var _toastTimer = null;
+  function toast(msg, kind) {
+    var el = document.getElementById('v55Toast');
+    if (!el) { el = document.createElement('div'); el.id = 'v55Toast'; document.body.appendChild(el); }
+    el.className = 'v55-toast' + (kind === 'error' ? ' err' : ' ok');
+    el.textContent = msg;
+    el.style.display = 'block';
+    if (_toastTimer) clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(function(){ el.style.display = 'none'; }, 3200);
+  }
+
+  function overdueDays(d) {
+    if (!d || !d.dueDate || d.status === 'settled' || d.status === 'paid') return 0;
+    var t = Date.parse(String(d.dueDate).slice(0, 10) + 'T23:59:59');
+    if (isNaN(t)) return 0;
+    var diff = Math.floor((Date.now() - t) / 86400000);
+    return diff > 0 ? diff : 0;
+  }
+
+  function lineItemsHtml(d, compact) {
+    var its = (d && Array.isArray(d.items)) ? d.items : [];
+    if (!its.length) return '';
+    return '<div class="v55-lines' + (compact ? ' compact' : '') + '">' + its.map(function(it) {
+      var qty = Math.max(1, num(it.qty) || 1);
+      var tot = it.total != null && it.total !== '' ? num(it.total) : num(it.price) * qty;
+      var pd = Math.min(tot, Math.max(0, num(it.paidAmount)));
+      var left = Math.max(0, tot - pd);
+      var pct = tot > 0 ? Math.max(0, Math.min(100, Math.round((pd / tot) * 100))) : 0;
+      var done = left <= 0.009;
+      return '<div class="v55-line">'
+        + '<div class="v55-line-top">'
+        + '  <span class="v55-line-name">' + esc(it.name || '\u0628\u0646\u062f') + (qty > 1 ? ' \u00d7' + qty : '') + '</span>'
+        + '  <span class="v55-line-amt">' + (done ? '\u2713 \u0645\u0633\u062f\u0651\u062f' : '\u0645\u062f\u0641\u0648\u0639 ' + fmtUsd(pd) + ' / ' + fmtUsd(tot)) + '</span>'
+        + '</div>'
+        + '<div class="v55-bar"><span style="width:' + pct + '%"></span></div>'
+        + '</div>';
+    }).join('') + '</div>';
+  }
+
+  function debtItems(d) {
+    return (!isLbpDebt(d) && Array.isArray(d.items)) ? d.items : [];
+  }
+  function debtHasItems(d) { return debtItems(d).length > 0; }
+  function prodList() { return (STATE && Array.isArray(STATE.products)) ? STATE.products : []; }
+  function findProdByName(name) {
+    var q = normAr(name);
+    if (!q) return null;
+    var list = prodList();
+    for (var i = 0; i < list.length; i++) {
+      if (normAr(list[i].name) === q) return list[i];
+    }
+    return null;
+  }
+  function productOptionsHtml() {
+    return prodList().map(function(p){
+      return '<option value="' + esc(p.name || '') + '"></option>';
+    }).join('');
+  }
+  function itemRowHtml(it) {
+    it = it || {};
+    return '<div class="v55-erow" data-row>'
+      + '<input type="text" class="v55-in" data-f="name" list="v55ProdList" autocomplete="off" value="' + esc(it.name || '') + '" placeholder="\u0627\u0633\u0645 \u0627\u0644\u062e\u062f\u0645\u0629 / \u0627\u0644\u063a\u0631\u0636">'
+      + '<input type="text" inputmode="numeric" class="v55-in" data-f="qty" value="' + esc(String(Math.max(1, Math.round(num(it.qty) || 1)))) + '" placeholder="\u0627\u0644\u0643\u0645\u064a\u0629">'
+      + '<input type="text" inputmode="decimal" class="v55-in" data-f="price" value="' + (num(it.price) > 0 ? esc(String(num(it.price))) : '') + '" placeholder="\u0627\u0644\u0633\u0639\u0631 $">'
+      + '<input type="text" inputmode="decimal" class="v55-in" data-f="cost" value="' + (num(it.costPrice) > 0 ? esc(String(num(it.costPrice))) : '') + '" placeholder="\u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 $">'
+      + '<button type="button" class="v55-mini-del" data-delrow title="\u062d\u0630\u0641 \u0627\u0644\u0628\u0646\u062f">\u00d7</button>'
+      + '</div>';
+  }
+  function itemsEditorHtml(items) {
+    return ''
+      + '<datalist id="v55ProdList">' + productOptionsHtml() + '</datalist>'
+      + '<div class="v55-alloc" id="v55ItemsBox" data-items-editor>'
+      + '  <div class="v55-alloc-head"><span>\ud83e\uddfe \u0627\u0644\u0628\u0646\u0648\u062f / \u0627\u0644\u062e\u062f\u0645\u0627\u062a (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)</span><button type="button" class="v55-mini-btn" data-addrow>+ \u0625\u0636\u0627\u0641\u0629 \u0628\u0646\u062f</button></div>'
+      + '  <div class="v55-erow" style="border:none;padding:0;margin-bottom:4px;font-size:10px;color:#64748b;font-weight:800;text-align:center;">'
+      + '    <span>\u0627\u0644\u062e\u062f\u0645\u0629</span><span>\u0643\u0645\u064a\u0629</span><span>\u0627\u0644\u0633\u0639\u0631 $</span><span>\u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 $</span><span></span>'
+      + '  </div>'
+      + '  <div data-rows>' + (items || []).map(itemRowHtml).join('') + '</div>'
+      + '  <div class="v55-alloc-info" data-info></div>'
+      + '</div>';
+  }
+  function bindItemsEditor(root, onChange) {
+    if (!root) return { read: function(){ return []; }, refresh: function(){} };
+    function rowsBox() { return root.querySelector('[data-rows]'); }
+    function readRows() {
+      var out = [];
+      var rows = root.querySelectorAll('[data-row]');
+      Array.prototype.forEach.call(rows, function(r){
+        var name = (r.querySelector('[data-f="name"]').value || '').trim();
+        var qty = Math.max(1, Math.round(parseAmt(r.querySelector('[data-f="qty"]').value) || 1));
+        var price = Math.max(0, parseAmt(r.querySelector('[data-f="price"]').value));
+        var cost = Math.max(0, parseAmt(r.querySelector('[data-f="cost"]').value));
+        if (!name && !price) return;
+        var p = findProdByName(name);
+        out.push({
+          productId: p ? (p.id || '') : '',
+          name: name || '\u0628\u0646\u062f',
+          category: p ? (p.category || '') : '',
+          qty: qty,
+          price: price,
+          costPrice: cost,
+          total: Number((price * qty).toFixed(2))
+        });
+      });
+      return out;
+    }
+    function refreshInfo() {
+      var its = readRows();
+      var tot = 0, cost = 0;
+      its.forEach(function(i){ tot += i.total; cost += i.costPrice * i.qty; });
+      var info = root.querySelector('[data-info]');
+      if (info) {
+        if (its.length) {
+          info.className = 'v55-alloc-info ok';
+          info.textContent = '\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0645\u0646 \u0627\u0644\u0628\u0646\u0648\u062f: ' + fmtUsd(tot) + ' \u2022 \u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644: ' + fmtUsd(cost) + ' \u2022 \u0627\u0644\u0631\u0628\u062d \u0627\u0644\u0645\u062a\u0648\u0642\u0639: ' + fmtUsd(tot - cost);
+        } else {
+          info.className = 'v55-alloc-info';
+          info.textContent = '\u0623\u0636\u0641 \u0627\u0644\u062e\u062f\u0645\u0627\u062a \u0644\u062a\u0648\u0632\u064a\u0639 \u0627\u0644\u062f\u0641\u0639\u0627\u062a \u062a\u062f\u0631\u064a\u062c\u064a\u0627\u064b \u0639\u0644\u0649 \u0643\u0644 \u062e\u062f\u0645\u0629 \u0648\u062d\u0633\u0627\u0628 \u0627\u0644\u0631\u0628\u062d \u0627\u0644\u062d\u0642\u064a\u0642\u064a.';
+        }
+      }
+      if (typeof onChange === 'function') onChange(its);
+    }
+    root.addEventListener('input', function(ev){
+      var t = ev.target;
+      if (t && t.getAttribute && t.getAttribute('data-f') === 'price' && !t.value) {}
+      refreshInfo();
+    });
+    root.addEventListener('change', function(ev){
+      var t = ev.target;
+      if (t && t.getAttribute && t.getAttribute('data-f') === 'name') {
+        var row = t.closest('[data-row]');
+        var p = findProdByName(t.value);
+        if (p && row) {
+          t.value = p.name;
+          var pi = row.querySelector('[data-f="price"]');
+          var ci = row.querySelector('[data-f="cost"]');
+          if (pi && !(parseAmt(pi.value) > 0)) pi.value = num(p.price) || '';
+          if (ci && !(parseAmt(ci.value) > 0) && num(p.costPrice) > 0) ci.value = num(p.costPrice);
+          refreshInfo();
+        }
+      }
+    });
+    root.addEventListener('click', function(ev){
+      var t = ev.target;
+      var add = t && t.closest ? t.closest('[data-addrow]') : null;
+      if (add) {
+        var box = rowsBox();
+        box.insertAdjacentHTML('beforeend', itemRowHtml());
+        var rows = box.querySelectorAll('[data-row]');
+        var last = rows[rows.length - 1];
+        var inp = last && last.querySelector('[data-f="name"]');
+        if (inp) inp.focus();
+        refreshInfo();
+        return;
+      }
+      var del = t && t.closest ? t.closest('[data-delrow]') : null;
+      if (del) {
+        var row = del.closest('[data-row]');
+        if (row) row.remove();
+        refreshInfo();
+      }
+    });
+    refreshInfo();
+    return { read: readRows, refresh: refreshInfo };
+  }
+
   function apiReq(path, method, body) {
     var hdrs = { 'Content-Type': 'application/json' };
     var hasCaptured = Object.keys(CAPTURED_HEADERS).length > 0;
@@ -362,7 +527,32 @@
       + '.v58-chartbox summary:before{content:"\\25BE";font-size:11px;color:#64748b;margin-left:2px;transition:transform .15s;display:inline-block;}'
       + '.v58-chartbox[open] summary:before{transform:rotate(180deg);}'
       + '.v58-chartwrap{position:relative;height:140px;margin-top:6px;}'
-      + '@media(max-width:600px){.v58-chartwrap{height:120px;}}';
+      + '@media(max-width:600px){.v58-chartwrap{height:120px;}}'
+      + '.v55-toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;padding:10px 18px;border-radius:12px;font-size:13px;font-weight:800;color:#fff;box-shadow:0 10px 25px rgba(0,0,0,.2);display:none;max-width:92vw;text-align:center;}'
+      + '.v55-toast.ok{background:#059669;}'
+      + '.v55-toast.err{background:#e11d48;}'
+      + '.v55-lines{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding:7px 8px;border-radius:9px;background:#f8fafc;border:1px solid #eef2f7;}'
+      + '.v55-line-top{display:flex;justify-content:space-between;gap:6px;font-size:11px;font-weight:800;color:#334155;}'
+      + '.v55-line-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+      + '.v55-line-amt{flex-shrink:0;color:#475569;font-variant-numeric:tabular-nums;}'
+      + '.v55-bar{height:5px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:3px;}'
+      + '.v55-bar>span{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#22c55e);border-radius:999px;transition:width .25s;}'
+      + '.v55-age{display:inline-block;margin-top:3px;background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;font-size:10px;font-weight:900;padding:1px 7px;border-radius:999px;}'
+      + '.v55-mini-btn{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:7px;padding:3px 9px;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;}'
+      + '.v55-mini-btn:hover{background:#f1f5f9;}'
+      + '.v55-alloc{margin-top:10px;border:1px solid #e2e8f0;border-radius:11px;padding:8px 9px;background:#f8fafc;}'
+      + '.v55-alloc-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#0f172a;margin-bottom:6px;gap:6px;}'
+      + '.v55-alloc-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-top:1px dashed #e2e8f0;}'
+      + '.v55-alloc-name{font-size:11px;font-weight:700;color:#334155;display:flex;flex-direction:column;min-width:0;}'
+      + '.v55-alloc-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+      + '.v55-alloc-name small{color:#64748b;font-weight:700;font-size:10px;}'
+      + '.v55-alloc-in{width:96px !important;padding:5px 7px !important;font-size:12px !important;text-align:center;flex-shrink:0;}'
+      + '.v55-alloc-info{font-size:11px;font-weight:800;margin-top:6px;color:#475569;}'
+      + '.v55-alloc-info.warn{color:#b45309;}'
+      + '.v55-alloc-info.ok{color:#15803d;}'
+      + '.v55-erow{display:grid;grid-template-columns:1fr 44px 64px 64px 26px;gap:5px;align-items:center;margin-bottom:5px;}'
+      + '.v55-erow input{padding:6px 7px !important;font-size:12px !important;border-radius:8px !important;}'
+      + '.v55-erow .v55-mini-del{border:none;background:#fee2e2;color:#b91c1c;border-radius:7px;font-weight:900;cursor:pointer;height:28px;}';
     document.head.appendChild(st);
   }
 
@@ -386,6 +576,8 @@
         : '\u0633\u064a\u064f\u062d\u0641\u0638 \u0647\u0630\u0627 \u0627\u0644\u062f\u064a\u0646 \u0628\u0627\u0644\u062f\u0648\u0644\u0627\u0631 ($)';
       hint.style.color = formCurrency === 'LBP' ? '#b45309' : '#1d4ed8';
     }
+    var itemsWrap = document.getElementById('v55ItemsWrap');
+    if (itemsWrap) itemsWrap.style.display = formCurrency === 'LBP' ? 'none' : '';
   }
 
   function buildShell(root) {
@@ -412,6 +604,7 @@
       + '        <option value="asc"' + (sortBy === 'asc' ? ' selected' : '') + '>\u2b06\ufe0f \u0645\u0646 \u0627\u0644\u0623\u0642\u0644 \u0644\u0644\u0623\u0643\u062b\u0631</option>'
       + '        <option value="name"' + (sortBy === 'name' ? ' selected' : '') + '>\ud83d\udd24 \u062d\u0633\u0628 \u0627\u0644\u0627\u0633\u0645 (\u0623 - \u064a)</option>'
       + '      </select>'
+      + '      <button type="button" id="v55RemindBtn" class="v55-btn v55-btn-hist" style="padding:8px 12px;font-size:12px;">\ud83d\udd14 \u062a\u0630\u0643\u064a\u0631 \u0627\u0644\u0645\u062a\u0623\u062e\u0631\u064a\u0646</button>'
       + '      <button type="button" id="v55AddBtn" class="v55-btn-add">+ \u0625\u0636\u0627\u0641\u0629 \u062f\u064a\u0646 / \u0639\u0631\u0628\u0648\u0646</button>'
       + '    </div>'
       + '  </div>'
@@ -453,6 +646,7 @@
       + '  </select>'
       + '  <input id="v36Title" class="v55-in v55-col-2" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a: \u0644\u0627\u0628\u062a\u0648\u0628\u060c \u0634\u0627\u0634\u0629...)">'
       + '  <input id="v36Note" class="v55-in v55-col-2" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)...">'
+      + '  <div id="v55ItemsWrap" class="v55-col-2">' + itemsEditorHtml([]) + '</div>'
       + '  <input id="v36Total" type="text" inputmode="decimal" autocomplete="off" class="v55-in" placeholder="\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a $">'
       + '  <input id="v36Paid" type="text" inputmode="decimal" autocomplete="off" class="v55-in" placeholder="\u0627\u0644\u0645\u062f\u0641\u0648\u0639 (0)">'
       + '  <input id="v36Due" type="date" class="v55-in">'
@@ -479,12 +673,26 @@
     document.getElementById('v55MClose').onclick = closeModal;
     bg.onclick = function(e){ if (e.target === bg) closeModal(); };
 
+    var itemsEditor = bindItemsEditor(document.getElementById('v55ItemsBox'), function(its){
+      var totEl = document.getElementById('v36Total');
+      if (!totEl) return;
+      if (formCurrency === 'USD' && its && its.length) {
+        var sum = 0; its.forEach(function(i){ sum += i.total; });
+        totEl.value = String(Number(sum.toFixed(2)));
+        totEl.readOnly = true;
+        totEl.style.background = '#f1f5f9';
+      } else {
+        totEl.readOnly = false;
+        totEl.style.background = '';
+      }
+    });
+
     updateFormCurrencyUI();
 
     var bUsd = document.getElementById('v36CurUsd');
     var bLbp = document.getElementById('v36CurLbp');
-    if (bUsd) bUsd.onclick = function(){ formCurrency = 'USD'; updateFormCurrencyUI(); };
-    if (bLbp) bLbp.onclick = function(){ formCurrency = 'LBP'; updateFormCurrencyUI(); };
+    if (bUsd) bUsd.onclick = function(){ formCurrency = 'USD'; updateFormCurrencyUI(); itemsEditor.refresh(); };
+    if (bLbp) bLbp.onclick = function(){ formCurrency = 'LBP'; updateFormCurrencyUI(); itemsEditor.refresh(); };
 
     var sel = document.getElementById('v36Sel');
     var nameIn = document.getElementById('v36Name');
@@ -537,12 +745,15 @@
     if (form) form.onsubmit = function(ev){
       ev.preventDefault();
       var cname = (nameIn.value || sel.value || '').trim();
-      var totalVal = parseAmt(document.getElementById('v36Total').value);
+      var rawItems = (formCurrency === 'USD' && itemsEditor) ? itemsEditor.read() : [];
+      if (rawItems.some(function(it){ return !(it.price > 0); })) { toast('\u0623\u0643\u0645\u0644 \u0633\u0639\u0631 \u0643\u0644 \u0628\u0646\u062f (\u0623\u0648 \u0627\u062d\u0630\u0641 \u0627\u0644\u0628\u0646\u062f \u0627\u0644\u0641\u0627\u0631\u063a)', 'error'); return; }
+      var items = rawItems.filter(function(it){ return it.price > 0 && it.name; });
+      var totalVal = items.length ? Number(items.reduce(function(s, it){ return s + it.total; }, 0).toFixed(2)) : parseAmt(document.getElementById('v36Total').value);
       var paidVal = parseAmt(document.getElementById('v36Paid').value);
-      if (!cname) { alert('\u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646 \u0623\u0648 \u0627\u062e\u062a\u0631\u0647 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629.'); return; }
+      if (!cname) { toast('\u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0627\u0644\u0632\u0628\u0648\u0646 \u0623\u0648 \u0627\u062e\u062a\u0631\u0647 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629.', 'error'); return; }
       if (!(totalVal > 0)) {
         document.getElementById('v36Total').focus();
-        alert('\u0623\u062f\u062e\u0644 \u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645 (\u0645\u062b\u0627\u0644: 1500000).');
+        toast('\u0623\u062f\u062e\u0644 \u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645 (\u0645\u062b\u0627\u0644: 1500000).', 'error');
         return;
       }
       if (paidVal > totalVal) paidVal = totalVal;
@@ -570,15 +781,17 @@
       } else {
         payload.totalAmount = totalVal;
         payload.paidAmount = paidVal;
+        if (items.length) payload.items = items;
       }
       var btn = form.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
       apiReq('/api/admin/debts', 'POST', payload).then(function(){
         closeModal();
         activeTab = 'open';
+        toast('\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u064a\u0646 \u2713', 'ok');
         return reloadState();
       }).catch(function(err){
-        alert(err.message || 'Error');
+        toast(err.message || 'Error', 'error');
         if (btn) btn.disabled = false;
       });
     };
@@ -619,6 +832,9 @@
 
     var addBtn = document.getElementById('v55AddBtn');
     if (addBtn) addBtn.onclick = openAddModal;
+
+    var remindBtn = document.getElementById('v55RemindBtn');
+    if (remindBtn) remindBtn.onclick = openOverdueModal;
 
     var chartBox = document.getElementById('v58ChartBox');
     if (chartBox) chartBox.ontoggle = function(){ renderBodyOnly(); };
@@ -795,6 +1011,8 @@
           + (activeTab === 'open' ? ' \u2022 <strong style="color:' + (lbp ? '#b45309' : '#be123c') + ';">\u0645\u062a\u0628\u0642\u064a ' + fmtAmt(rm, cur) + '</strong>' : ' \u2022 <strong style="color:#15803d;">\u0645\u062f\u0641\u0648\u0639 \u0628\u0627\u0644\u0643\u0627\u0645\u0644</strong>')
           + '    </div>'
           + (nt ? '<div style="font-size:12px;color:#475569;margin-top:2px;">\ud83d\udccc ' + esc(nt) + '</div>' : '')
+          + lineItemsHtml(d)
+          + (activeTab === 'open' && overdueDays(d) > 0 ? '<div class="v55-age">\u23f0 \u0645\u062a\u0623\u062e\u0631 ' + overdueDays(d) + ' \u064a\u0648\u0645</div>' : '')
           + (d.dueDate ? '<div style="font-size:11px;color:#64748b;">\ud83d\udcc5 ' + esc(d.dueDate) + '</div>' : '')
           + '  </div>'
           + '  <div style="display:flex;gap:5px;flex-wrap:wrap;">'
@@ -867,6 +1085,30 @@
       ? fmtAmt(debtRem(ctx.debt), defCur)
       : ([ctx.group.remUsd > 0 ? fmtUsd(ctx.group.remUsd) : '', ctx.group.remLbp > 0 ? fmtLbp(ctx.group.remLbp) : ''].filter(Boolean).join('  +  '));
 
+    var allocIts = [];
+    if (isItem && debtHasItems(ctx.debt) && debtItems(ctx.debt).length > 1) {
+      debtItems(ctx.debt).forEach(function(it, idx){
+        var t = num(it.total);
+        var pd = Math.min(t, Math.max(0, num(it.paidAmount)));
+        var rem = Math.max(0, t - pd);
+        if (rem > 0.009) allocIts.push({ idx: idx, it: it, rem: rem });
+      });
+    }
+    var allocHtml = '';
+    if (allocIts.length) {
+      allocHtml = '<div class="v55-alloc" id="v55AllocBox">'
+        + '<div class="v55-alloc-head"><span>\ud83e\uddfe \u062a\u0648\u0632\u064a\u0639 \u0627\u0644\u062f\u0641\u0639\u0629 \u0639\u0644\u0649 \u0627\u0644\u062e\u062f\u0645\u0627\u062a ($)</span><button type="button" class="v55-mini-btn" id="v55AllocAuto">\u21ba \u062a\u0648\u0632\u064a\u0639 \u062a\u0644\u0642\u0627\u0626\u064a</button></div>'
+        + allocIts.map(function(a){
+            var qty = Math.max(1, num(a.it.qty) || 1);
+            return '<div class="v55-alloc-row" data-arow data-idx="' + a.idx + '" data-rem="' + a.rem + '">'
+              + '  <div class="v55-alloc-name"><span>' + esc(a.it.name || '\u0628\u0646\u062f') + (qty > 1 ? ' \u00d7' + qty : '') + '</span><small>\u0645\u062a\u0628\u0642\u064a ' + fmtUsd(a.rem) + '</small></div>'
+              + '  <input type="text" inputmode="decimal" autocomplete="off" class="v55-in v55-alloc-in" data-ain placeholder="0">'
+              + '</div>';
+          }).join('')
+        + '<div class="v55-alloc-info" id="v55AllocInfo"></div>'
+        + '</div>';
+    }
+
     var bg = document.createElement('div');
     bg.id = 'v55ModalBg';
     bg.className = 'v55-modal-bg';
@@ -884,16 +1126,71 @@
       + '  <div style="display:flex;flex-direction:column;gap:10px;">'
       + '    <input id="v55PAmt" type="text" inputmode="decimal" autocomplete="off" class="v55-in" placeholder="\u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629">'
       + '    <input id="v55PNote" class="v55-in" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)...">'
+      + allocHtml
       + '    <button type="button" id="v55PSave" class="v55-btn-add" style="background:#15803d;">\u2705 \u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062f\u0641\u0639\u0629</button>'
       + '  </div>'
       + '</div>';
     document.body.appendChild(bg);
+
+    var allocBox = document.getElementById('v55AllocBox');
+    var allocInputs = [];
+    if (allocBox) {
+      Array.prototype.forEach.call(allocBox.querySelectorAll('[data-arow]'), function(row){
+        allocInputs.push({ idx: Number(row.getAttribute('data-idx')), rem: num(row.getAttribute('data-rem')), inp: row.querySelector('[data-ain]') });
+      });
+      allocInputs.forEach(function(r){ r.inp.oninput = function(){ allocInfo(); }; });
+    }
+    function allocInfo() {
+      if (!allocBox) return;
+      var info = document.getElementById('v55AllocInfo');
+      var rateA = getRate();
+      var payUsd = payCur === 'LBP' ? (parseAmt(document.getElementById('v55PAmt').value) / rateA) : parseAmt(document.getElementById('v55PAmt').value);
+      var sumUsd = 0;
+      allocInputs.forEach(function(r){
+        var v = Math.max(0, parseAmt(r.inp.value));
+        var usd = payCur === 'LBP' ? v / rateA : v;
+        sumUsd += Math.min(usd, r.rem);
+      });
+      if (!info) return;
+      if (sumUsd > payUsd + 0.011) {
+        info.className = 'v55-alloc-info warn';
+        info.textContent = '\u26a0\ufe0f \u0645\u062c\u0645\u0648\u0639 \u0627\u0644\u062a\u0648\u0632\u064a\u0639 ' + fmtUsd(sumUsd) + ' \u0623\u0643\u0628\u0631 \u0645\u0646 \u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629 ' + fmtUsd(payUsd);
+      } else if (payUsd - sumUsd > 0.011) {
+        info.className = 'v55-alloc-info warn';
+        info.textContent = '\u0645\u0648\u0632\u0651\u0639 ' + fmtUsd(sumUsd) + ' \u2022 \u0627\u0644\u0628\u0627\u0642\u064a ' + fmtUsd(payUsd - sumUsd) + ' \u064a\u062a\u0648\u0632\u0651\u0639 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u062f\u0645.';
+      } else {
+        info.className = 'v55-alloc-info ok';
+        info.textContent = '\u2713 \u0645\u0648\u0632\u0651\u0639 \u0643\u0627\u0645\u0644 \u0627\u0644\u062f\u0641\u0639\u0629 (' + fmtUsd(sumUsd) + ') \u0639\u0644\u0649 \u0627\u0644\u0628\u0646\u0648\u062f.';
+      }
+    }
+    function allocAuto() {
+      if (!allocBox) return;
+      var rateA = getRate();
+      var raw = parseAmt(document.getElementById('v55PAmt').value);
+      var leftUsd = payCur === 'LBP' ? raw / rateA : raw;
+      allocInputs.forEach(function(r){
+        var amtUsd = Math.min(r.rem, Math.max(0, leftUsd));
+        leftUsd = Math.max(0, leftUsd - amtUsd);
+        r.inp.value = amtUsd > 0.0001 ? (payCur === 'LBP' ? String(Math.round(amtUsd * rateA)) : String(Number(amtUsd.toFixed(2)))) : '';
+      });
+      allocInfo();
+    }
+    if (allocBox) {
+      var autoBtn = document.getElementById('v55AllocAuto');
+      if (autoBtn) autoBtn.onclick = allocAuto;
+      var amtElA = document.getElementById('v55PAmt');
+      if (amtElA) {
+        amtElA.addEventListener('input', allocAuto);
+        amtElA.addEventListener('change', allocAuto);
+      }
+    }
 
     function updPayCur() {
       document.getElementById('v55PCurUsd').className = 'v55-cur-btn' + (payCur === 'USD' ? ' active-usd' : '');
       document.getElementById('v55PCurLbp').className = 'v55-cur-btn' + (payCur === 'LBP' ? ' active-lbp' : '');
       var a = document.getElementById('v55PAmt');
       a.placeholder = payCur === 'LBP' ? '\u0627\u0644\u0645\u0628\u0644\u063a \u0628\u0627\u0644\u0644\u064a\u0631\u0629 (\u0644.\u0644)' : '\u0627\u0644\u0645\u0628\u0644\u063a \u0628\u0627\u0644\u062f\u0648\u0644\u0627\u0631 ($)';
+      if (allocBox) allocAuto();
     }
     updPayCur();
     document.getElementById('v55PCurUsd').onclick = function(){ payCur = 'USD'; updPayCur(); };
@@ -910,9 +1207,31 @@
       saveBtn.disabled = true;
 
       if (isItem) {
-        apiReq('/api/admin/debts/' + encodeURIComponent(ctx.debt.id) + '/pay', 'POST', {
-          amount: amt, currency: payCur, originalAmount: amt, lbpRate: rate, note: note
-        }).then(function(){ closeModal(); return reloadState(); }).catch(function(e){ alert(e.message); saveBtn.disabled = false; });
+        var dRemUsd = debtRem(ctx.debt);
+        var maxPayCur = payCur === 'LBP' ? Math.round(dRemUsd * rate) : Number(dRemUsd.toFixed(2));
+        if (amt > maxPayCur) amt = maxPayCur;
+        if (!(amt > 0)) { toast('\u0627\u0644\u062f\u064a\u0646 \u0645\u0633\u062f\u0651\u062f \u0628\u0627\u0644\u0643\u0627\u0645\u0644', 'error'); saveBtn.disabled = false; return; }
+        var payUsd = payCur === 'LBP' ? amt / rate : amt;
+        var allocations = [];
+        if (allocBox) {
+          var sumUsd = 0, over = false;
+          allocInputs.forEach(function(r){
+            var v = Math.max(0, parseAmt(r.inp.value));
+            if (v <= 0) return;
+            var usd = payCur === 'LBP' ? v / rate : v;
+            if (usd > r.rem + 0.011) { over = true; usd = r.rem; }
+            usd = Math.min(usd, r.rem);
+            if (usd > 0.0001) { allocations.push({ index: r.idx, amountUsd: Number(usd.toFixed(2)) }); sumUsd += usd; }
+          });
+          if (over) { toast('\u0645\u0628\u0644\u063a \u0627\u0644\u062a\u0648\u0632\u064a\u0639 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u062a\u0628\u0642\u064a \u0644\u0623\u062d\u062f \u0627\u0644\u0628\u0646\u0648\u062f', 'error'); saveBtn.disabled = false; return; }
+          if (sumUsd > payUsd + 0.011) { toast('\u0645\u062c\u0645\u0648\u0639 \u0627\u0644\u062a\u0648\u0632\u064a\u0639 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629', 'error'); saveBtn.disabled = false; return; }
+        }
+        var payAmtOut = payCur === 'LBP' ? Math.round(amt) : Number(amt.toFixed(2));
+        var payBody = { amount: payAmtOut, currency: payCur, originalAmount: payAmtOut, lbpRate: rate, note: note };
+        if (allocations.length) payBody.allocations = allocations;
+        apiReq('/api/admin/debts/' + encodeURIComponent(ctx.debt.id) + '/pay', 'POST', payBody)
+          .then(function(){ closeModal(); toast('\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u0641\u0639\u0629 \u2713', 'ok'); return reloadState(); })
+          .catch(function(e){ toast(e.message || 'Error', 'error'); saveBtn.disabled = false; });
       } else {
         var matching = ctx.group.items.filter(function(x){ return (payCur === 'LBP') === isLbpDebt(x.d); });
         var targets = (matching.length ? matching : ctx.group.items).slice().sort(function(a, b){ return a.ts - b.ts; });
@@ -965,6 +1284,11 @@
       + '    </label>'
       + '    <input id="v55ETitle" class="v55-in" value="' + esc(d.title || '') + '" placeholder="\u0627\u0644\u0628\u064a\u0627\u0646">'
       + '    <input id="v55ENote" class="v55-in" value="' + esc(debtNotes(d)) + '" placeholder="\u0645\u0644\u0627\u062d\u0638\u0629">'
+      + '    <div id="v55EItemsWrap" style="display:' + (editCur === 'USD' ? 'block' : 'none') + ';">' + itemsEditorHtml(editCur === 'USD' ? debtItems(d) : []) + '</div>'
+      + '    <div id="v55ECostWrap" style="display:none;">'
+      + '      <div style="font-size:11px;color:#64748b;margin-bottom:3px;">\u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 / \u0627\u0644\u062a\u0643\u0644\u0641\u0629 $ (\u0644\u062d\u0633\u0627\u0628 \u0627\u0644\u0631\u0628\u062d)</div>'
+      + '      <input id="v55ECost" type="text" inputmode="decimal" autocomplete="off" class="v55-in" value="' + (debtItems(d).length === 1 && num(debtItems(d)[0].costPrice) > 0 ? esc(String(num(debtItems(d)[0].costPrice))) : '') + '" placeholder="\u0645\u062b\u0627\u0644: 7">'
+      + '    </div>'
       + '    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
       + '      <div><div style="font-size:11px;color:#64748b;margin-bottom:3px;">\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a</div><input id="v55ETotal" type="text" inputmode="decimal" autocomplete="off" class="v55-in" value="' + esc(debtTotal(d)) + '"></div>'
       + '      <div><div style="font-size:11px;color:#64748b;margin-bottom:3px;">\u0627\u0644\u0645\u062f\u0641\u0648\u0639</div><input id="v55EPaid" type="text" inputmode="decimal" autocomplete="off" class="v55-in" value="' + esc(debtPaid(d)) + '"></div>'
@@ -975,9 +1299,28 @@
       + '</div>';
     document.body.appendChild(bg);
 
+    var eItemsEditor = bindItemsEditor(document.getElementById('v55ItemsBox'), function(its){
+      var totEl = document.getElementById('v55ETotal');
+      var costWrap = document.getElementById('v55ECostWrap');
+      if (costWrap) costWrap.style.display = (editCur === 'USD' && (!its || !its.length)) ? '' : 'none';
+      if (!totEl) return;
+      if (editCur === 'USD' && its && its.length) {
+        var sum = 0; its.forEach(function(i){ sum += i.total; });
+        totEl.value = String(Number(sum.toFixed(2)));
+        totEl.readOnly = true;
+        totEl.style.background = '#f1f5f9';
+      } else {
+        totEl.readOnly = false;
+        totEl.style.background = '';
+      }
+    });
+
     function updECur() {
       document.getElementById('v55ECurUsd').className = 'v55-cur-btn' + (editCur === 'USD' ? ' active-usd' : '');
       document.getElementById('v55ECurLbp').className = 'v55-cur-btn' + (editCur === 'LBP' ? ' active-lbp' : '');
+      var iw = document.getElementById('v55EItemsWrap');
+      if (iw) iw.style.display = editCur === 'USD' ? '' : 'none';
+      if (eItemsEditor) eItemsEditor.refresh();
     }
     updECur();
     document.getElementById('v55ECurUsd').onclick = function(){ editCur = 'USD'; updECur(); };
@@ -986,9 +1329,12 @@
     bg.onclick = function(e){ if (e.target === bg) closeModal(); };
 
     document.getElementById('v55ESave').onclick = function(){
-      var tot = parseAmt(document.getElementById('v55ETotal').value);
+      var eRaw = (editCur === 'USD' && eItemsEditor) ? eItemsEditor.read() : [];
+      if (eRaw.some(function(it){ return !(it.price > 0); })) { toast('\u0623\u0643\u0645\u0644 \u0633\u0639\u0631 \u0643\u0644 \u0628\u0646\u062f (\u0623\u0648 \u0627\u062d\u0630\u0641 \u0627\u0644\u0628\u0646\u062f \u0627\u0644\u0641\u0627\u0631\u063a)', 'error'); return; }
+      var eItems = eRaw.filter(function(it){ return it.price > 0 && it.name; });
+      var tot = eItems.length ? Number(eItems.reduce(function(s, it){ return s + it.total; }, 0).toFixed(2)) : parseAmt(document.getElementById('v55ETotal').value);
       var pd = parseAmt(document.getElementById('v55EPaid').value);
-      if (!(tot > 0)) { alert('\u0623\u062f\u062e\u0644 \u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645.'); return; }
+      if (!(tot > 0)) { toast('\u0623\u062f\u062e\u0644 \u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645.', 'error'); return; }
       if (pd > tot) pd = tot;
       var rate = getRate();
       var nt = (document.getElementById('v55ENote').value || '').trim();
@@ -1011,14 +1357,90 @@
       } else {
         payload.totalAmount = tot;
         payload.paidAmount = pd;
+        if (eItems.length) {
+          payload.items = eItems;
+        } else {
+          var costRaw = (document.getElementById('v55ECost').value || '').trim();
+          if (costRaw !== '') payload.costAmount = Math.max(0, parseAmt(costRaw));
+        }
       }
       var btn = document.getElementById('v55ESave');
       btn.disabled = true;
       apiReq('/api/admin/debts/' + encodeURIComponent(d.id), 'PATCH', payload)
-        .then(function(){ closeModal(); return reloadState(); })
+        .then(function(){ closeModal(); toast('\u062a\u0645 \u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644\u0627\u062a \u2713', 'ok'); return reloadState(); })
         .then(refreshSavedDropdown)
-        .catch(function(e){ alert(e.message || 'Error'); btn.disabled = false; });
+        .catch(function(e){ toast(e.message || 'Error', 'error'); btn.disabled = false; });
     };
+  }
+
+  function openOverdueModal() {
+    closeModal();
+    var openList = (STATE.debts || []).filter(function(d){ return isDebtOpen(d); });
+    var gmap = {};
+    openList.forEach(function(d){
+      var od = overdueDays(d);
+      if (!d.dueDate) {
+        var ct = debtTs(d, 0);
+        if (ct > 0) od = Math.max(0, Math.floor((Date.now() - ct) / 86400000) - 30);
+      }
+      if (od <= 0) return;
+      var k = normAr(d.customerName || '');
+      if (!gmap[k]) gmap[k] = { name: d.customerName || '\u0628\u062f\u0648\u0646 \u0627\u0633\u0645', phone: d.customerPhone || '', days: 0, remUsd: 0, remLbp: 0, count: 0 };
+      var g = gmap[k];
+      if (!g.phone && d.customerPhone) g.phone = d.customerPhone;
+      if (od > g.days) g.days = od;
+      g.count++;
+      var rem = debtRem(d);
+      if (isLbpDebt(d)) g.remLbp += rem; else g.remUsd += rem;
+    });
+    var groups = Object.keys(gmap).map(function(k){ return gmap[k]; }).sort(function(a, b){ return b.days - a.days; });
+    var msgs = [];
+    var rowsHtml = groups.length ? groups.map(function(g, i){
+      var parts = [];
+      if (g.remUsd > 0) parts.push(fmtUsd(g.remUsd));
+      if (g.remLbp > 0) parts.push(fmtLbp(g.remLbp));
+      var amtTxt = parts.join(' + ');
+      var msg = '\u0645\u0631\u062d\u0628\u0627 ' + g.name + '\u060c \u062a\u0630\u0643\u064a\u0631 \u0644\u0637\u064a\u0641 \u0645\u0646 Rinawi Tech: \u0639\u0644\u064a\u0643\u0645 \u0631\u0635\u064a\u062f \u0645\u062a\u0628\u0642\u064a ' + amtTxt + ' (\u0645\u062a\u0623\u062e\u0631 \u0645\u0646\u0630 ' + g.days + ' \u064a\u0648\u0645). \u0634\u0643\u0631\u0627\u064b \u0644\u062a\u0639\u0627\u0648\u0646\u0643\u0645 \ud83d\ude4f';
+      msgs.push(msg);
+      var cleanPh = String(g.phone || '').replace(/[^\d]/g, '');
+      if (cleanPh.length === 8 && cleanPh[0] !== '0') cleanPh = '961' + cleanPh;
+      else if (cleanPh.length === 8 && cleanPh[0] === '0') cleanPh = '961' + cleanPh.slice(1);
+      var wa = cleanPh ? '<a class="v55-btn v55-btn-wa" target="rinawi_wa_tab" href="https://web.whatsapp.com/send?phone=' + cleanPh + '&text=' + encodeURIComponent(msg) + '">\ud83d\udcac \u0648\u0627\u062a\u0633\u0627\u0628</a>' : '';
+      return '<div class="v55-item v55-item-usd" style="flex-direction:column;align-items:stretch;gap:6px;">'
+        + '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">'
+        + '  <div><div style="font-weight:800;font-size:13px;color:#0f172a;">' + esc(g.name) + '</div>'
+        + '  <div style="font-size:11px;color:#64748b;">' + (g.phone ? esc(g.phone) + ' \u2022 ' : '') + g.count + ' \u062f\u064a\u0646</div></div>'
+        + '  <div style="text-align:left;"><div style="font-weight:900;color:#be123c;font-size:13px;">' + esc(amtTxt) + '</div>'
+        + '  <span class="v55-age" style="margin-top:2px;">\u23f0 \u0645\u062a\u0623\u062e\u0631 ' + g.days + ' \u064a\u0648\u0645</span></div>'
+        + '</div>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">'
+        + wa
+        + '  <button type="button" class="v55-mini-btn" data-copy="' + i + '">\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u0631\u0633\u0627\u0644\u0629</button>'
+        + '</div>'
+        + '</div>';
+    }).join('') : '<div style="text-align:center;color:#15803d;font-weight:800;padding:18px 6px;">\u2705 \u0644\u0627 \u062a\u0648\u062c\u062f \u062f\u064a\u0648\u0646 \u0645\u062a\u0623\u062e\u0631\u0629 \u062d\u0627\u0644\u064a\u0627\u064b</div>';
+
+    var bg = document.createElement('div');
+    bg.id = 'v55ModalBg';
+    bg.className = 'v55-modal-bg';
+    bg.innerHTML = '<div class="v55-modal" style="max-width:520px;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">'
+      + '  <strong style="font-size:16px;">\ud83d\udd14 \u062a\u0630\u0643\u064a\u0631 \u0627\u0644\u062f\u064a\u0648\u0646 \u0627\u0644\u0645\u062a\u0623\u062e\u0631\u0629 (' + groups.length + ')</strong>'
+      + '  <button type="button" id="v55MClose" style="border:none;background:none;font-size:20px;cursor:pointer;">\u00d7</button>'
+      + '</div>'
+      + '<div style="display:flex;flex-direction:column;gap:7px;">' + rowsHtml + '</div>'
+      + '</div>';
+    document.body.appendChild(bg);
+    document.getElementById('v55MClose').onclick = closeModal;
+    bg.onclick = function(e){ if (e.target === bg) closeModal(); };
+    Array.prototype.forEach.call(bg.querySelectorAll('[data-copy]'), function(b){
+      b.onclick = function(){
+        var m = msgs[Number(b.getAttribute('data-copy'))] || '';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(m).then(function(){ toast('\u062a\u0645 \u0646\u0633\u062e \u0627\u0644\u0631\u0633\u0627\u0644\u0629 \u2713', 'ok'); }).catch(function(){ toast(m, 'ok'); });
+        } else { toast(m, 'ok'); }
+      };
+    });
   }
 
   function openHistModal(g) {

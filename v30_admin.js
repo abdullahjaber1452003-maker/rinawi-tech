@@ -438,7 +438,7 @@
     };
 
     const syncCartUI = () => {
-      window.__v94InvoiceItems = cart.map(x => ({ id: x.id || '', name: x.name, price: Number(x.price) || 0, qty: Number(x.qty) || 1, cashback: Number(x.cashback) || 0 }));
+      window.__v94InvoiceItems = cart.map(x => ({ productId: x.id || '', id: x.id || '', name: x.name, price: Number(x.price) || 0, qty: Number(x.qty) || 1, costPrice: Number(x.costPrice) || 0, cashback: Number(x.cashback) || 0 }));
       if (!cart.length) {
         cartBox.classList.add('hidden');
         cartBox.innerHTML = '';
@@ -485,7 +485,7 @@
       const isDaysItem = /تشريج\s*\d+\s*يوم|\d+\s*(يوم|أيام|ايام|days?)|صلاحية|سنوي|سنة|شهري|شهر|أسبوع|اسبوع/i.test(item.name) && !/ushare|يوشير|1323/i.test(item.name);
       const ex = cart.find(x => x.name === finalName && Math.abs(Number(x.price) - Number(item.price)) < 0.001);
       if (ex) ex.qty += 1;
-      else cart.push({ id: item.id || '', name: finalName, price: Number(item.price) || 0, qty: 1, cashback: Number(item.cashback) || 0 });
+      else cart.push({ id: item.id || '', name: finalName, price: Number(item.price) || 0, qty: 1, costPrice: Number(item.costPrice) || 0, cashback: Number(item.cashback) || 0 });
       syncCartUI();
       const isYearlyItem = /سنوي|سنة|365/i.test(item.name);
       if (isDaysItem && daysPresetWrap) {
@@ -617,7 +617,7 @@
           const p = allP.find(x => x.id === btn.dataset.pid);
           if (!p) return;
           if (usdInfo) usdInfo.classList.add('hidden');
-          addToCart({ id: p.id, name: p.name, price: Number(p.price) || 0, cashback: Number(p.cashback) || 0 });
+          addToCart({ id: p.id, name: p.name, price: Number(p.price) || 0, costPrice: Number(p.costPrice) || 0, cashback: Number(p.cashback) || 0 });
         };
       });
     };
@@ -807,13 +807,14 @@
       </div>
       <form id="qcInvF" class="space-y-2 bg-slate-50 p-3 rounded-2xl border">
         <input id="qcAmt" type="text" inputmode="decimal" required placeholder="\u0645\u0628\u0644\u063a \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629 $" class="w-full bg-white border rounded-xl px-3 py-2 text-xs font-black" />
+        <input id="qcCost" type="text" inputmode="decimal" placeholder="\u0631\u0623\u0633 \u0627\u0644\u0645\u0627\u0644 / \u0627\u0644\u062a\u0643\u0644\u0641\u0629 $ (\u0644\u062d\u0633\u0627\u0628 \u0627\u0644\u0631\u0628\u062d)" class="w-full bg-white border rounded-xl px-3 py-2 text-xs" />
         <input id="qcTtl" type="text" placeholder="\u0627\u0644\u0648\u0635\u0641" class="w-full bg-white border rounded-xl px-3 py-2 text-xs" />
         <button type="submit" class="w-full py-2 rounded-xl bg-blue-600 text-white text-xs font-black">\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629 \u2713</button>
       </form>
     `);
     document.getElementById('qcAddSt').onclick = async () => { try { await api('/api/admin/customers/' + encodeURIComponent(cust.phone) + '/stamp', 'POST', { delta: 1 }); toast('\u062a\u0645\u062a \u0625\u0636\u0627\u0641\u0629 +1 \u062e\u062a\u0645 \u2b50'); closeBox(); } catch (e) { toast(e.message, 'error'); } };
     document.getElementById('qcRedSt').onclick = async () => { if (stamps < target) return toast('\u0627\u0644\u0623\u062e\u062a\u0627\u0645 \u0644\u0645 \u062a\u0643\u062a\u0645\u0644', 'error'); try { await api('/api/admin/customers/' + encodeURIComponent(cust.phone) + '/stamp', 'POST', { redeem: true }); toast('\u062a\u0645 \u0635\u0631\u0641 \u0627\u0644\u0647\u062f\u064a\u0629 \ud83c\udf81'); closeBox(); } catch (e) { toast(e.message, 'error'); } };
-    document.getElementById('qcInvF').onsubmit = async (ev) => { ev.preventDefault(); const amount = parseDec(document.getElementById('qcAmt').value); if (amount <= 0) return; try { await api('/api/admin/invoices', 'POST', { phone: cust.phone, amount, title: document.getElementById('qcTtl').value.trim() }); toast('\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629 \u2713'); closeBox(); } catch (e) { toast(e.message, 'error'); } };
+    document.getElementById('qcInvF').onsubmit = async (ev) => { ev.preventDefault(); const amount = parseDec(document.getElementById('qcAmt').value); if (amount <= 0) return; const costPrice = Math.max(0, parseDec(document.getElementById('qcCost')?.value)); try { await api('/api/admin/invoices', 'POST', { phone: cust.phone, amount, costPrice: Number(costPrice.toFixed(2)), title: document.getElementById('qcTtl').value.trim() }); toast('\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629 \u2713'); closeBox(); } catch (e) { toast(e.message, 'error'); } };
   }
 
   async function openScanner() {

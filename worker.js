@@ -466,6 +466,119 @@ function buildCustomerBundle(db, customer) {
   };
 }
 
+// ===== v150: Debt line-items, payment allocation & profit ledger helpers =====
+function _v150Num(v) { const n = Number(v); return isFinite(n) ? n : 0; }
+function _v150NormItems(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  raw.forEach((it, idx) => {
+    if (!it) return;
+    const qty = Math.max(1, Math.round(_v150Num(it.qty) || 1));
+    const price = Math.max(0, _v150Num(it.price ?? it.unitPrice ?? it.salePrice));
+    const costPrice = Math.max(0, _v150Num(it.costPrice ?? it.cost ?? it.unitCost));
+    const total = Number((price * qty).toFixed(2));
+    const paid = Math.max(0, Math.min(total, _v150Num(it.paidAmount ?? it.paid)));
+    const name = String(it.name || it.title || '').trim();
+    if (!name && !total) return;
+    out.push({
+      id: String(it.id || ('ITM-' + Date.now() + '-' + idx)),
+      productId: String(it.productId || ''),
+      name: name || 'بند',
+      category: String(it.category || ''),
+      qty,
+      price: Number(price.toFixed(2)),
+      costPrice: Number(costPrice.toFixed(2)),
+      total,
+      paidAmount: Number(paid.toFixed(2)),
+    });
+  });
+  return out;
+}
+function _v150ItemsTotal(items) { return Number((items || []).reduce((s, i) => s + _v150Num(i.total), 0).toFixed(2)); }
+function _v150ItemsPaid(items) { return Number((items || []).reduce((s, i) => s + _v150Num(i.paidAmount), 0).toFixed(2)); }
+function _v150AllocPaid(items, amountUsd, allocations) {
+  const list = items || [];
+  const budget = Math.max(0, _v150Num(amountUsd));
+  let used = 0;
+  if (Array.isArray(allocations) && allocations.length) {
+    allocations.forEach(a => {
+      const idx = Number(a && (a.index ?? a.idx));
+      const it = list[idx];
+      if (!it) return;
+      const rem = Math.max(0, _v150Num(it.total) - _v150Num(it.paidAmount));
+      const avail = Math.max(0, budget - used);
+      const amt = Math.min(rem, Math.max(0, _v150Num(a.amountUsd ?? a.amount)), avail);
+      if (amt <= 0) return;
+      it.paidAmount = Number((_v150Num(it.paidAmount) + amt).toFixed(2));
+      used = Number((used + amt).toFixed(2));
+    });
+  }
+  let left = Number(Math.max(0, budget - used).toFixed(2));
+  if (left > 0.001) {
+    for (const it of list) {
+      if (left <= 0.001) break;
+      const rem = Math.max(0, _v150Num(it.total) - _v150Num(it.paidAmount));
+      const amt = Math.min(rem, left);
+      if (amt <= 0) continue;
+      it.paidAmount = Number((_v150Num(it.paidAmount) + amt).toFixed(2));
+      left = Number((left - amt).toFixed(2));
+    }
+  }
+  return Number(left.toFixed(2));
+}
+function _v150FindProduct(db, item) {
+  const prods = (db && db.products) || [];
+  if (!item) return null;
+  if (item.productId) {
+    const p = prods.find(x => String(x.id) === String(item.productId));
+    if (p) return p;
+  }
+  const nm = String(item.name || '').trim().toLowerCase();
+  if (!nm) return null;
+  const exact = prods.find(p => String(p.name || '').trim().toLowerCase() === nm);
+  if (exact) return exact;
+  if (nm.length < 3) return null;
+  return prods.find(p => {
+    const pn = String(p.name || '').trim().toLowerCase();
+    return pn.length >= 3 && (nm.indexOf(pn) !== -1 || pn.indexOf(nm) !== -1);
+  }) || null;
+}
+function _v150RecordDebtSales(db, rec, items) {
+  if (!db || !rec) return;
+  db.sales = db.sales || [];
+  const arr = items || [];
+  if (!arr.length) return;
+  const saleDate = String(rec.createdAt || new Date().toISOString()).slice(0, 10);
+  arr.forEach((it, idx) => {
+    const totalSale = _v150Num(it.total);
+    if (totalSale <= 0) return;
+    const qty = Math.max(1, _v150Num(it.qty) || 1);
+    const unitCost = _v150Num(it.costPrice);
+    const totalCost = Number((unitCost * qty).toFixed(2));
+    db.sales.unshift({
+      id: 'SAL-' + Date.now() + '-' + idx + '-' + Math.floor(10 + Math.random() * 89),
+      productId: it.productId || '',
+      name: it.name || rec.title || 'دين',
+      category: it.category || 'ديون',
+      qty,
+      unitPrice: _v150Num(it.price),
+      unitCost,
+      totalSale,
+      totalCost,
+      profit: Number((totalSale - totalCost).toFixed(2)),
+      customerPhone: rec.customerPhone || '',
+      customerName: rec.customerName || '',
+      date: saleDate,
+      source: 'debt',
+      debtId: rec.id,
+    });
+  });
+}
+function _v150DropDebtSales(db, debtId) {
+  if (!db || !debtId) return;
+  db.sales = (db.sales || []).filter(s => String(s.debtId || '') !== String(debtId));
+}
+
 export default {
   async fetch(request, env) {
     __REQ_CORS = getCorsHeaders(request);
@@ -1113,6 +1226,15 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
             ? Math.max(0, Number(fixedCredit.toFixed(2)))
             : Math.max(0, Number(((netCash * (Math.max(0, customPercent) / 100))).toFixed(2)));
 
+          // v150: normalize invoice line items and resolve cost from products when missing
+          const _invItems = _v150NormItems(body.items).map(it => {
+            if (!(_v150Num(it.costPrice) > 0)) {
+              const _p = _v150FindProduct(db, it);
+              if (_p && _v150Num(_p.costPrice) > 0) it.costPrice = Number(_v150Num(_p.costPrice).toFixed(2));
+            }
+            return it;
+          });
+
           const baseTitle = String(body.title || '').trim()
             || (mode === 'fixed' ? 'شراء جهاز (كاش باك ثابت)' : `فاتورة إكسسوارات/صيانة (كاش باك ${customPercent}%)`);
 
@@ -1139,6 +1261,7 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
               invoiceAmount: amount,
               creditDelta: credit,
               date: todayISO(),
+              items: _invItems.length ? _invItems : undefined,
             });
           }
 
@@ -1152,22 +1275,48 @@ if (path === '/api/customer/ushare-done' && request.method === 'POST') {
             'cashback'
           );
                     if (amount > 0) {
-            const invCost = Math.max(0, Number(body.costPrice) || 0);
-            db.sales.unshift({
-              id: 'SAL-' + Date.now() + '-' + Math.floor(10 + Math.random() * 89),
-              productId: '',
-              name: baseTitle,
-              category: '\u0641\u0648\u0627\u062a\u064a\u0631',
-              qty: 1,
-              unitPrice: amount,
-              unitCost: invCost,
-              totalSale: amount,
-              totalCost: invCost,
-              profit: Number((amount - invCost).toFixed(2)),
-              customerPhone: phone,
-              customerName: cust.name || '',
-              date: todayISO(),
-            });
+            if (_invItems.length) {
+              _invItems.forEach((it, idx) => {
+                const totalSale = _v150Num(it.total);
+                if (totalSale <= 0) return;
+                const qty = Math.max(1, _v150Num(it.qty) || 1);
+                const unitCost = _v150Num(it.costPrice);
+                const totalCost = Number((unitCost * qty).toFixed(2));
+                db.sales.unshift({
+                  id: 'SAL-' + Date.now() + '-' + idx + '-' + Math.floor(10 + Math.random() * 89),
+                  productId: it.productId || '',
+                  name: it.name || baseTitle,
+                  category: it.category || '\u0641\u0648\u0627\u062a\u064a\u0631',
+                  qty,
+                  unitPrice: _v150Num(it.price),
+                  unitCost,
+                  totalSale,
+                  totalCost,
+                  profit: Number((totalSale - totalCost).toFixed(2)),
+                  customerPhone: phone,
+                  customerName: cust.name || '',
+                  date: todayISO(),
+                  source: 'invoice',
+                });
+              });
+            } else {
+              const invCost = Math.max(0, Number(body.costPrice) || 0);
+              db.sales.unshift({
+                id: 'SAL-' + Date.now() + '-' + Math.floor(10 + Math.random() * 89),
+                productId: '',
+                name: baseTitle,
+                category: '\u0641\u0648\u0627\u062a\u064a\u0631',
+                qty: 1,
+                unitPrice: amount,
+                unitCost: invCost,
+                totalSale: amount,
+                totalCost: invCost,
+                profit: Number((amount - invCost).toFixed(2)),
+                customerPhone: phone,
+                customerName: cust.name || '',
+                date: todayISO(),
+              });
+            }
           }
           await saveDB(env, db);
           try { await sendLoyaltyWa(env, db, cust, baseTitle, amount, credit, false); } catch {}
@@ -2244,6 +2393,27 @@ if (path === '/api/admin/debts' && request.method === 'POST') {
     remainingAmount = Math.max(0, Number((totalAmount - paidAmount).toFixed(2)));
     status = remainingAmount <= 0.009 ? 'settled' : 'open';
   }
+  let _v150Items = currency === 'USD' ? _v150NormItems(body.items) : [];
+  if (currency === 'USD' && _v150Items.length) {
+    const _itTot = _v150ItemsTotal(_v150Items);
+    if (_itTot > 0) {
+      totalAmount = _itTot;
+      paidAmount = Math.max(0, Math.min(totalAmount, Number(body.paidAmount ?? body.paidUsd ?? 0)));
+      _v150AllocPaid(_v150Items, paidAmount);
+      remainingAmount = Math.max(0, Number((totalAmount - paidAmount).toFixed(2)));
+      status = remainingAmount <= 0.009 ? 'settled' : 'open';
+    }
+  } else if (currency === 'USD' && body.costAmount !== undefined && body.costAmount !== null && body.costAmount !== '') {
+    const _cost = Math.max(0, _v150Num(body.costAmount));
+    if (totalAmount > 0 && _cost >= 0) {
+      _v150Items = [{
+        id: 'ITM-' + Date.now(),
+        productId: '', name: String(body.title || '').trim() || 'دين', category: 'ديون',
+        qty: 1, price: Number(totalAmount.toFixed(2)), costPrice: Number(_cost.toFixed(2)),
+        total: Number(totalAmount.toFixed(2)), paidAmount: Number(paidAmount.toFixed(2))
+      }];
+    }
+  }
   const rec = {
     id: 'DBT-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900),
     createdAt: new Date().toISOString(),
@@ -2258,6 +2428,7 @@ if (path === '/api/admin/debts' && request.method === 'POST') {
     totalAmount, paidAmount, remainingAmount,
     totalLbp, paidLbp, remainingLbp,
     status,
+    items: _v150Items,
     payments: []
   };
   if ((currency === 'LBP' && paidLbp > 0) || (currency === 'USD' && paidAmount > 0)) {
@@ -2272,6 +2443,7 @@ if (path === '/api/admin/debts' && request.method === 'POST') {
     });
   }
   db.debts.unshift(rec);
+  if (_v150Items.length) _v150RecordDebtSales(db, rec, _v150Items);
   _v48EnsureCustomer(db, rec.customerName, rec.customerPhone);
   await saveDB(env, db);
   return json({ ok: true, debt: rec });
@@ -2309,6 +2481,12 @@ if (_v44PayM && request.method === 'POST') {
     rec.remainingAmount = Math.max(0, Number((rec.totalAmount - rec.paidAmount).toFixed(2)));
     rec.status = rec.remainingAmount <= 0.009 ? 'settled' : 'open';
   }
+  if (!dIsLbp && Array.isArray(rec.items) && rec.items.length) {
+    _v150AllocPaid(rec.items, addUsd, body.allocations);
+    rec.paidAmount = Math.min(rec.totalAmount, _v150ItemsPaid(rec.items));
+    rec.remainingAmount = Math.max(0, Number((rec.totalAmount - rec.paidAmount).toFixed(2)));
+    rec.status = rec.remainingAmount <= 0.009 ? 'settled' : 'open';
+  }
   if (rec.status === 'settled') rec.settledAt = todayISO();
   if (!Array.isArray(rec.payments)) rec.payments = [];
   rec.payments.unshift({
@@ -2318,6 +2496,7 @@ if (_v44PayM && request.method === 'POST') {
     amountUsd: addUsd,
     originalAmount: payCur === 'LBP' ? Math.round(rawAmt) : Number(rawAmt.toFixed(2)),
     lbpRate: rate,
+    allocations: Array.isArray(body.allocations) ? body.allocations : undefined,
     note: String(body.note || '').trim()
   });
   let recPhone = String(rec.customerPhone || rec.phone || '').trim();
@@ -2374,6 +2553,8 @@ if (_v44IdM && request.method === 'PATCH') {
   const rec = (db.debts || []).find(d => d.id === id);
   if (!rec) return json({ error: '\u0627\u0644\u0633\u062c\u0644 \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f' }, 404);
   const oldName = String(rec.customerName || '').trim().toLowerCase();
+  const _itemsSigBefore = JSON.stringify(rec.items || []);
+  const _totBefore = Number(rec.totalAmount) || 0;
   const rate = Number(body.lbpRate || rec.lbpRate || (db.settings && db.settings.lbpRate) || 90000) || 90000;
   if (body.customerName != null && String(body.customerName).trim()) rec.customerName = String(body.customerName).trim();
   if (body.customerPhone != null) rec.customerPhone = body.customerPhone ? normalizePhone(body.customerPhone) : '';
@@ -2399,7 +2580,68 @@ if (_v44IdM && request.method === 'PATCH') {
     rec.remainingLbp = null;
     rec.status = rec.remainingAmount <= 0.009 ? 'settled' : 'open';
   }
+  if (String(rec.currency || 'USD').toUpperCase() === 'LBP') {
+    rec.items = [];
+  } else {
+    const _bodyPaid = body.paidAmount !== undefined ? Math.max(0, _v150Num(body.paidAmount)) : null;
+    if (Array.isArray(body.items)) {
+      const its = _v150NormItems(body.items);
+      if (its.length) {
+        const newTot = _v150ItemsTotal(its);
+        rec.items = its;
+        rec.totalAmount = newTot;
+        its.forEach(i => { i.paidAmount = Math.min(i.total, _v150Num(i.paidAmount)); });
+        if (_bodyPaid !== null && Math.abs(_v150ItemsPaid(its) - Math.min(newTot, _bodyPaid)) > 0.01) {
+          its.forEach(i => { i.paidAmount = 0; });
+          _v150AllocPaid(its, _bodyPaid);
+        } else if (_bodyPaid === null && _v150ItemsPaid(its) <= 0.001 && Number(rec.paidAmount) > 0.001) {
+          _v150AllocPaid(its, Number(rec.paidAmount));
+        }
+        rec.paidAmount = Math.min(rec.totalAmount, _v150ItemsPaid(its));
+        rec.remainingAmount = Math.max(0, Number((rec.totalAmount - rec.paidAmount).toFixed(2)));
+        rec.status = rec.remainingAmount <= 0.009 ? 'settled' : 'open';
+      }
+    } else if (body.costAmount !== undefined && body.costAmount !== null && body.costAmount !== '') {
+      const _cost = Math.max(0, _v150Num(body.costAmount));
+      if (Array.isArray(rec.items) && rec.items.length === 1 && Number(rec.items[0].qty) === 1) {
+        rec.items[0].costPrice = Number(_cost.toFixed(2));
+        rec.items[0].total = Number((Number(rec.totalAmount) || 0).toFixed(2));
+        rec.items[0].price = rec.items[0].total;
+        rec.items[0].paidAmount = Math.min(rec.items[0].total, Number(rec.paidAmount) || 0);
+      } else {
+        rec.items = [{
+          id: 'ITM-' + Date.now(), productId: '',
+          name: rec.title || 'دين', category: 'ديون',
+          qty: 1, price: Number((Number(rec.totalAmount) || 0).toFixed(2)),
+          costPrice: Number(_cost.toFixed(2)),
+          total: Number((Number(rec.totalAmount) || 0).toFixed(2)),
+          paidAmount: Number(Math.min(Number(rec.totalAmount) || 0, Number(rec.paidAmount) || 0).toFixed(2))
+        }];
+      }
+    } else if (Array.isArray(rec.items) && rec.items.length && body.totalAmount !== undefined) {
+      const oldTot = _v150ItemsTotal(rec.items) || 1;
+      const newTot = Math.max(0, _v150Num(body.totalAmount));
+      if (Math.abs(oldTot - newTot) > 0.005) {
+        const factor = newTot / oldTot;
+        rec.items.forEach(i => {
+          i.price = Number(((_v150Num(i.price)) * factor).toFixed(2));
+          i.total = Number((i.price * Math.max(1, _v150Num(i.qty) || 1)).toFixed(2));
+          i.paidAmount = Math.min(i.total, Number(((_v150Num(i.paidAmount)) * factor).toFixed(2)));
+        });
+        rec.totalAmount = _v150ItemsTotal(rec.items);
+        rec.paidAmount = Math.min(rec.totalAmount, _v150ItemsPaid(rec.items));
+        rec.remainingAmount = Math.max(0, Number((rec.totalAmount - rec.paidAmount).toFixed(2)));
+        rec.status = rec.remainingAmount <= 0.009 ? 'settled' : 'open';
+      }
+    }
+  }
   rec.settledAt = rec.status === 'settled' ? (rec.settledAt || todayISO()) : '';
+  if (JSON.stringify(rec.items || []) !== _itemsSigBefore || Math.abs((Number(rec.totalAmount) || 0) - _totBefore) > 0.005) {
+    _v150DropDebtSales(db, rec.id);
+    if (String(rec.currency || 'USD').toUpperCase() !== 'LBP' && Array.isArray(rec.items) && rec.items.length) {
+      _v150RecordDebtSales(db, rec, rec.items);
+    }
+  }
   if (body.applyPhoneToAll && rec.customerPhone) {
     (db.debts || []).forEach(x => {
       const xn = String(x.customerName || '').trim().toLowerCase();
@@ -2415,8 +2657,68 @@ if (_v44IdM && request.method === 'PATCH') {
 if (_v44IdM && request.method === 'DELETE') {
   const id = decodeURIComponent(_v44IdM[1]);
   db.debts = (db.debts || []).filter(d => d.id !== id);
+  _v150DropDebtSales(db, id);
   await saveDB(env, db);
   return json({ ok: true });
+}
+// ===== v150: Backfill/recalculate profit ledger for past operations =====
+if (path === '/api/admin/profit/backfill' && request.method === 'POST') {
+  db.sales = db.sales || [];
+  db.debts = db.debts || [];
+  let debtsFixed = 0, costsFixed = 0, debtSalesCreated = 0;
+  for (const rec of db.debts) {
+    if (String(rec.currency || 'USD').toUpperCase() === 'LBP') continue;
+    const tot = Number(rec.totalAmount) || 0;
+    if (tot <= 0) continue;
+    let itemsChanged = false;
+    if (!Array.isArray(rec.items) || !rec.items.length) {
+      const p = _v150FindProduct(db, { name: rec.title });
+      const cost = p ? Math.max(0, _v150Num(p.costPrice)) : 0;
+      const paid = Math.min(tot, Number(rec.paidAmount) || 0);
+      rec.items = [{
+        id: 'ITM-' + rec.id, productId: p ? p.id : '',
+        name: rec.title || 'دين', category: (p && p.category) || 'ديون',
+        qty: 1, price: Number(tot.toFixed(2)), costPrice: Number(cost.toFixed(2)),
+        total: Number(tot.toFixed(2)), paidAmount: Number(paid.toFixed(2))
+      }];
+      debtsFixed++;
+      itemsChanged = true;
+    } else {
+      for (const it of rec.items) {
+        if (_v150Num(it.costPrice) > 0) continue;
+        const p = _v150FindProduct(db, it);
+        if (p && _v150Num(p.costPrice) > 0) {
+          it.costPrice = Number(_v150Num(p.costPrice).toFixed(2));
+          itemsChanged = true;
+          costsFixed++;
+        }
+      }
+    }
+    const hasSales = db.sales.some(s => String(s.debtId || '') === String(rec.id));
+    if (!hasSales) {
+      const before = db.sales.length;
+      _v150RecordDebtSales(db, rec, rec.items);
+      debtSalesCreated += db.sales.length - before;
+    } else if (itemsChanged && String(rec.currency || 'USD').toUpperCase() !== 'LBP') {
+      _v150DropDebtSales(db, rec.id);
+      const before = db.sales.length;
+      _v150RecordDebtSales(db, rec, rec.items);
+      debtSalesCreated += db.sales.length - before;
+    }
+  }
+  for (const s of db.sales) {
+    if (_v150Num(s.unitCost) > 0) continue;
+    const p = _v150FindProduct(db, { productId: s.productId, name: s.name });
+    if (!p || !(_v150Num(p.costPrice) > 0)) continue;
+    const qty = Math.max(1, _v150Num(s.qty) || 1);
+    s.unitCost = _v150Num(p.costPrice);
+    s.totalCost = Number((s.unitCost * qty).toFixed(2));
+    s.profit = Number(((_v150Num(s.totalSale) || 0) - s.totalCost).toFixed(2));
+    s.costSource = 'product-backfill';
+    costsFixed++;
+  }
+  await saveDB(env, db);
+  return json({ ok: true, debtsFixed, debtSalesCreated, costsFixed });
 }
 // === V41_DEBTS_END ===
         if (request.method === 'POST' && path === '/api/admin/debts') {

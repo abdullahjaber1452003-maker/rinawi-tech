@@ -4,7 +4,7 @@
 <!-- RINAWI_HEAD_NOCACHE_START -->
 <script>
 (function(){
-  var CUR = 'v168';
+  var CUR = 'v169';
   try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg){
@@ -326,7 +326,7 @@
     const DEFAULT_WORKER_URL = 'https://rinawi-kv.abdullahjaber1452003.workers.dev';
     const CONFIG = window.RINAWI_CONFIG || { API_BASE: DEFAULT_WORKER_URL };
     const API_BASE = String(CONFIG.API_BASE || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-    const APP_VERSION = '168';
+    const APP_VERSION = '169';
     async function checkAutoAppUpdate() {
       try {
         const r = await fetch('./version.json?t=' + Date.now(), { cache: 'no-store' });
@@ -3444,6 +3444,29 @@
         return { yr, count: ySales.length, rev, cost, prof, growth };
       });
 
+      const profitPeriod = state.profitPeriod || 'all';
+      const reportSales = sales.filter(s => {
+        const d = String(s.date || '');
+        if (profitPeriod === 'month') return d.startsWith(ymCur);
+        if (profitPeriod === 'year') return d.startsWith(String(curYear));
+        return true;
+      });
+      const repTot = reportSales.reduce((a, s) => { a.rev += Number(s.totalSale) || 0; a.cost += Number(s.totalCost) || 0; a.profit += Number(s.profit) || 0; return a; }, { rev: 0, cost: 0, profit: 0 });
+      const repMargin = repTot.rev > 0 ? Math.round((repTot.profit / repTot.rev) * 100) : 0;
+      const repItemMap = {};
+      reportSales.forEach(s => {
+        const nm = String(s.name || 'غير محدد').trim();
+        if (!repItemMap[nm]) repItemMap[nm] = { name: nm, qty: 0, rev: 0, cost: 0, profit: 0, missingCost: false };
+        const r = repItemMap[nm];
+        r.qty += Number(s.qty) || 1;
+        r.rev += Number(s.totalSale) || 0;
+        r.cost += Number(s.totalCost) || 0;
+        r.profit += Number(s.profit) || 0;
+        if (!(Number(s.unitCost) > 0)) r.missingCost = true;
+      });
+      const repItems = Object.values(repItemMap).sort((a, b) => b.profit - a.profit);
+      const noCostCount = reportSales.filter(s => !(Number(s.unitCost) > 0)).length;
+
       const prodOptions = '<option value="">— منتج مخصص / تشريج إنترنت —</option>' + (db.products || []).map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${formatUSD(p.price)})</option>`).join('');
       const custOptions = '<option value="">زبون عابر (بدون كاش باك)</option>' + (db.customers || []).map(c => `<option value="${escapeHtml(c.phone)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('');
 
@@ -3548,6 +3571,48 @@
             </div>
           </div>
 
+          <!-- Per-item Profit Report (v150) -->
+          <div class="saas-card rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-slate-900">📦 تقرير أرباح الخدمات والمنتجات (حسب البند)</h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="profitPeriodSel" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold">
+                  <option value="all" ${profitPeriod === 'all' ? 'selected' : ''}>كل الفترات</option>
+                  <option value="year" ${profitPeriod === 'year' ? 'selected' : ''}>هذه السنة (${curYear})</option>
+                  <option value="month" ${profitPeriod === 'month' ? 'selected' : ''}>هذا الشهر</option>
+                </select>
+                <button type="button" id="backfillProfitBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">🔄 ترحيل رأس المال والأرباح للعمليات القديمة</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="font-bold text-slate-500">إجمالي المبيع</div><div class="font-num font-black text-slate-900 text-lg mt-0.5">${formatUSDFixed(repTot.rev)}</div></div>
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><div class="font-bold text-amber-700">إجمالي رأس المال</div><div class="font-num font-black text-amber-800 text-lg mt-0.5">${formatUSDFixed(repTot.cost)}</div></div>
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div class="font-bold text-emerald-700">صافي الربح</div><div class="font-num font-black text-emerald-700 text-lg mt-0.5">${formatUSDFixed(repTot.profit)}</div></div>
+              <div class="p-3 rounded-xl bg-sky-50 border border-sky-200"><div class="font-bold text-sky-700">هامش الربح</div><div class="font-num font-black text-sky-800 text-lg mt-0.5">${repMargin}%</div></div>
+            </div>
+            ${noCostCount ? `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠️ يوجد ${noCostCount} عملية بيع بدون رأس مال مسجّل — اضغط «ترحيل رأس المال» لمطابقتها مع المنتجات تلقائياً، أو سجّل التكلفة عند البيع (الكاشير / فاتورة سريعة / بنود الدين) لتظهر الأرباح بدقة.</div>` : ''}
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-xs">
+                <thead><tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-2 px-2">البند / الخدمة</th><th class="py-2 px-2">الكمية</th><th class="py-2 px-2">المبيع</th><th class="py-2 px-2">رأس المال</th><th class="py-2 px-2">الربح</th><th class="py-2 px-2">الهامش</th>
+                </tr></thead>
+                <tbody class="divide-y divide-slate-100 font-num">
+                  ${repItems.length ? repItems.slice(0, 40).map(it => {
+                    const m = it.rev > 0 ? Math.round((it.profit / it.rev) * 100) : 0;
+                    return `<tr>
+                      <td class="py-2 px-2 font-bold text-slate-900 max-w-[220px] truncate">${escapeHtml(it.name)}${it.missingCost ? ' <span class="text-[10px] font-black text-amber-700 bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5">رأس مال غير محدد</span>' : ''}</td>
+                      <td class="py-2 px-2 text-slate-600">${it.qty}</td>
+                      <td class="py-2 px-2 text-slate-800">${formatUSDFixed(it.rev)}</td>
+                      <td class="py-2 px-2 text-amber-700">${formatUSDFixed(it.cost)}</td>
+                      <td class="py-2 px-2 font-black ${it.profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatUSDFixed(it.profit)}</td>
+                      <td class="py-2 px-2 font-bold ${m >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${m}%</td>
+                    </tr>`;
+                  }).join('') : '<tr><td colspan="6" class="py-6 text-center text-slate-400">لا توجد مبيعات في هذه الفترة</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           <!-- Year-over-Year Comparison Table -->
           <div class="saas-card rounded-2xl p-5 space-y-3">
             <h3 class="text-sm font-extrabold text-slate-900">مقارنة الأداء من سنة لسنة (Year-over-Year)</h3>
@@ -3608,6 +3673,27 @@
       document.getElementById('analyticsYearSel')?.addEventListener('change', (e) => {
         state.analyticsYear = Number(e.target.value);
         render();
+      });
+
+      document.getElementById('profitPeriodSel')?.addEventListener('change', (e) => {
+        state.profitPeriod = e.target.value;
+        render();
+      });
+
+      document.getElementById('backfillProfitBtn')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        if (!confirm('سيتم ترحيل بنود الديون القديمة ومطابقة رأس المال من المنتجات وإعادة بناء أرباح الديون. متابعة؟')) return;
+        btn.disabled = true;
+        btn.textContent = '⏳ جاري الترحيل...';
+        try {
+          const r = await adminApi('/api/admin/profit/backfill', 'POST', {});
+          showToast(`تم الترحيل: ${r.debtsFixed || 0} دين، ${r.debtSalesCreated || 0} سجل بيع جديد، ${r.costsFixed || 0} تكلفة مُصححة`, 'success');
+          await loadAdminState();
+        } catch (err) {
+          showToast(err.message, 'error');
+          btn.disabled = false;
+          btn.textContent = '🔄 ترحيل رأس المال والأرباح للعمليات القديمة';
+        }
       });
 
       const prodSel = document.getElementById('salProdSel');
@@ -4656,8 +4742,8 @@
       }
     });
   </script>
-  <script src="v30_admin.js?v=143"></script>
-  <script src="v36_debts.js?v=143"></script>
+  <script src="v30_admin.js?v=169"></script>
+  <script src="v36_debts.js?v=169"></script>
   <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=143').catch(()=>{});}</script>
 <script id="rinawiUiV94">
 (function() {
