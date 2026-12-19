@@ -1053,7 +1053,7 @@
       var id = btn.getAttribute('data-id');
       if (act === 'del-item') {
         if (!confirm('\u062d\u0630\u0641 \u0647\u0630\u0627 \u0627\u0644\u062f\u064a\u0646 \u0646\u0647\u0627\u0626\u064a\u0627\u064b\u061f')) return;
-        apiReq('/api/admin/debts/' + encodeURIComponent(id), 'DELETE').then(reloadState).catch(function(e){ alert(e.message); });
+        apiReq('/api/admin/debts/' + encodeURIComponent(id), 'DELETE').then(reloadState).catch(function(e){ toast(e.message || 'Error', 'error'); });
       } else if (act === 'pay-item') {
         var d = (STATE.debts || []).find(function(x){ return x.id === id; });
         if (d) openPayModal({ mode: 'item', debt: d });
@@ -1200,7 +1200,7 @@
 
     document.getElementById('v55PSave').onclick = function(){
       var amt = parseAmt(document.getElementById('v55PAmt').value);
-      if (!(amt > 0)) { alert('\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629 \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645.'); return; }
+      if (!(amt > 0)) { toast('\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a \u0627\u0644\u062f\u0641\u0639\u0629 \u0628\u0627\u0644\u0623\u0631\u0642\u0627\u0645.', 'error'); return; }
       var note = (document.getElementById('v55PNote').value || '').trim();
       var rate = getRate();
       var saveBtn = document.getElementById('v55PSave');
@@ -1255,7 +1255,7 @@
             });
           });
         });
-        chain.then(function(){ closeModal(); return reloadState(); }).catch(function(e){ alert(e.message); saveBtn.disabled = false; });
+        chain.then(function(){ closeModal(); toast('\u062a\u0645 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u0641\u0639\u0629 \u2713', 'ok'); return reloadState(); }).catch(function(e){ toast(e.message || 'Error', 'error'); saveBtn.disabled = false; });
       }
     };
   }
